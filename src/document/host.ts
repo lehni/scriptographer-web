@@ -46,12 +46,13 @@ export function createHost(getRoot: () => Root): Host {
   }
 }
 
-// The records of the given nodes in the columns that Paper.js reads them in,
-// with `flags` added to each, as Project#invalidate() takes them.
+// The records of the given nodes in the columns that Paper.js reads them in.
+// `flags` holds what Project#invalidate() takes on top of a record's own, by
+// key.
 export function getColumns(
   root: Root,
   keys: readonly Key[],
-  flags = 0
+  flags?: ReadonlyMap<Key, number>
 ): HostColumns {
   const typeNames: string[] = []
   const columns = {
@@ -67,7 +68,7 @@ export function getColumns(
     const node = root.nodes.get(key)!
     const type = typeNames.indexOf(node.type)
     columns.types.push(type === -1 ? typeNames.push(node.type) - 1 : type)
-    columns.flags.push(node.flags | flags)
+    columns.flags.push(node.flags | (flags?.get(key) ?? 0))
     columns.boxes.push(...(node.box ?? emptyBox))
     if (node.name !== null) {
       columns.names[index] = node.name
