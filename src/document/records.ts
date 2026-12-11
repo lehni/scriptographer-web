@@ -96,3 +96,26 @@ export function getParentKey(root: Root, key: Key): Key | null {
   }
   return null
 }
+
+export function serializeRoot(root: Root): Uint8Array {
+  return new TextEncoder().encode(
+    JSON.stringify({
+      nodes: [...root.nodes.values()],
+      layers: root.layers,
+      definitions: [...root.definitions],
+      nextKey: root.nextKey
+    })
+  )
+}
+
+export function parseRoot(bytes: Uint8Array): Root {
+  const { nodes, layers, definitions, nextKey } = JSON.parse(
+    new TextDecoder().decode(bytes)
+  )
+  return {
+    nodes: new Map(nodes.map((node: NodeRecord) => [node.key, node])),
+    layers,
+    definitions: new Map(definitions),
+    nextKey
+  }
+}
