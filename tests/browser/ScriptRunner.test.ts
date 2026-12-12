@@ -240,9 +240,7 @@ describe('ScriptRunner', () => {
     expect(runner.running.value).toEqual([`${directory}Large.js`])
   })
 
-  // Core puts a script's onFrame on the view's one handler, which all scripts
-  // share, until it keeps each script's own:
-  it.fails('animates scripts side by side', async () => {
+  it('animates scripts side by side, each frame a step of each', async () => {
     const animation = (x: number) =>
       `var path = Path.circle([${x}, 0], 5)
       function onFrame() { path.position.y += 1 }`
@@ -251,6 +249,10 @@ describe('ScriptRunner', () => {
     project.view!.emit('frame', {})
     const [one, two] = project.activeLayer.children!
     expect([one.position.y, two.position.y]).toEqual([1, 1])
+    expect(project.history.undoLabel).toBe('Two')
+    runner.stop(`${directory}Two.js`)
+    project.view!.emit('frame', {})
+    expect([one.position.y, two.position.y]).toEqual([2, 1])
   })
 
   it('keeps the preferences of a script between its runs', async () => {

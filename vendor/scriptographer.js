@@ -8371,11 +8371,11 @@ ${value}\r
     "onEditOptions"
   ];
   var handlersByScope = /* @__PURE__ */ new WeakMap();
+  var listenersByScope = /* @__PURE__ */ new WeakMap();
   function executeScript(scope, source, url) {
-    let handlers = handlersByScope.get(scope);
-    if (!handlers) {
-      handlers = {};
-      handlersByScope.set(scope, handlers);
+    if (!handlersByScope.has(scope)) {
+      handlersByScope.set(scope, {});
+      listenersByScope.set(scope, {});
       inject(
         scope,
         { Palette: createPalette(scope), ...createTimers(scope) },
@@ -8388,13 +8388,32 @@ ${value}\r
       getOptions3(scope, url, true, handlerNames)
     );
     if (typeof exported?.then === "function") {
-      return exported.then((exported2) => {
-        Object.assign(handlers, exported2);
-      });
+      return exported.then((exported2) => keepHandlers(scope, exported2));
     }
-    Object.assign(handlers, exported);
+    keepHandlers(scope, exported);
   }
   __name(executeScript, "executeScript");
+  function keepHandlers(scope, exported) {
+    Object.assign(handlersByScope.get(scope), exported);
+    const { view: view2 } = scope;
+    const listeners = listenersByScope.get(scope);
+    for (const [name, type] of [
+      ["onFrame", "frame"],
+      ["onResize", "resize"]
+    ]) {
+      const handler2 = exported?.[name];
+      if (handler2) {
+        view2[name] = null;
+        if (listeners[type]) view2.off(type, listeners[type]);
+        listeners[type] = function(event) {
+          scope.activate();
+          return handler2.call(this, event);
+        };
+        view2.on(type, listeners[type]);
+      }
+    }
+  }
+  __name(keepHandlers, "keepHandlers");
   function callHandler(scope, name) {
     const handler2 = handlersByScope.get(scope)?.[name];
     if (typeof handler2 === "function") {
@@ -8412,12 +8431,13 @@ ${value}\r
       clearTimers(scope);
       closePalettes(scope);
       for (const tool of [...scope.tools]) tool.remove();
-      const { view: view2 } = scope;
-      if (view2) {
-        view2.onFrame = null;
-        view2.onResize = null;
+      for (const [type, listener] of Object.entries(
+        listenersByScope.get(scope) ?? {}
+      )) {
+        scope.view.off(type, listener);
       }
       handlersByScope.delete(scope);
+      listenersByScope.delete(scope);
       clearModules(scope);
     }
   }
