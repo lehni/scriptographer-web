@@ -4,7 +4,7 @@
       <span class="name">{{ getFileName(url) }}</span>
       <span class="spacer" />
       <button class="icon" title="Download, to share" @click="emit('download')">
-        <Icon name="export" :size="14" />
+        <Icon name="download" :size="14" />
       </button>
       <button v-if="isRunning" title="Stop" @click="emit('stop')">
         <Icon name="stop" :size="14" /> Stop

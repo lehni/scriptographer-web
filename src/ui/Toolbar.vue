@@ -9,7 +9,6 @@
       "
       @click="choose(url)"
     >
-      <Icon name="tool" :size="14" />
       {{ getScriptName(url) }}
     </button>
     <span v-if="!tools.length" class="hint">
