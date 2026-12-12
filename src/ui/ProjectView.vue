@@ -56,13 +56,7 @@ onMounted(() => {
   canvas.value!.height = clientHeight
   scope.activate()
   project = new Project(root, canvas.value!)
-  project.on(
-    'change',
-    useDebounceFn(
-      () => storage.write(url, serializeRoot(project.root)),
-      500
-    )
-  )
+  project.on('change', saveLater)
   zoomPan.value = useZoomPan(project.view!, canvas.value!)
   fit()
   emit('load', project)
@@ -96,6 +90,13 @@ useEventListener(document, 'keydown', (event: KeyboardEvent) => {
   }
 })
 
+const saveLater = useDebounceFn(save, 500)
+
+// Also before the project closes or moves, so nothing waits to be saved:
+function save() {
+  return storage.write(url, serializeRoot(project.root))
+}
+
 function fit() {
   zoomPan.value!.fit(artboard)
 }
@@ -114,12 +115,12 @@ function exportSVG() {
   const svg = project.exportSVG({ asString: true }) as string
   const link = document.createElement('a')
   link.href = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }))
-  link.download = 'Untitled.svg'
+  link.download = `${decodeURIComponent(url.split('/').at(-1)!)}.svg`
   link.click()
   URL.revokeObjectURL(link.href)
 }
 
-defineExpose({ importSVG, exportSVG, fit })
+defineExpose({ importSVG, exportSVG, fit, save })
 </script>
 
 <style scoped>

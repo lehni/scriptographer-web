@@ -4,7 +4,13 @@
       <header class="brand">
         <span class="mark">S</span>
         <div class="titles">
-          <strong>Untitled</strong>
+          <ProjectMenu
+            :storage="storage"
+            :url="projectURL"
+            @open="openProject"
+            @rename="renameProject"
+            @remove="removeProject"
+          />
           <span>Scriptographer</span>
         </div>
       </header>
@@ -53,6 +59,7 @@
     </aside>
     <main class="stage">
       <ProjectView
+        :key="projectKey"
         ref="view"
         :root="root"
         :url="projectURL"
@@ -179,14 +186,14 @@ import PaletteView from './ui/PaletteView.vue'
 import PromptDialog from './ui/PromptDialog.vue'
 import type { Component } from './ui/ComponentsForm.vue'
 import type { Palette } from './ui/PaletteView.vue'
+import ProjectMenu from './ui/ProjectMenu.vue'
 import ProjectView from './ui/ProjectView.vue'
 import PropertiesPanel from './ui/PropertiesPanel.vue'
 import ScriptEditor from './ui/ScriptEditor.vue'
 import ScriptsPanel from './ui/ScriptsPanel.vue'
 import Toolbar from './ui/Toolbar.vue'
 
-// One project, until the shell lists them:
-const projectURL = 'scriptographer://local/projects/Untitled'
+const projectsDirectory = 'scriptographer://local/projects/'
 const storage = new BrowserStorage()
 const output = new Console()
 const scripts = useScripts(storage)
@@ -204,6 +211,9 @@ const exampleScripts = Object.fromEntries(
 )
 
 const root = shallowRef<Root>()
+const projectURL = ref(`${projectsDirectory}Untitled`)
+// Changes when another project opens, for a new view:
+const projectKey = ref(0)
 const isLoaded = ref(false)
 const selected = ref<string | null>(null)
 const project = shallowRef<Project>()
@@ -235,13 +245,41 @@ const input = useTemplateRef('input')
 let core: Core
 
 Promise.all([
-  storage.read(projectURL),
+  storage.getSetting('project'),
   scripts.load(exampleScripts)
-]).then(([bytes]) => {
-  root.value = bytes ? parseRoot(bytes) : undefined
+]).then(async ([url]) => {
+  await openProject((url as string | undefined) ?? projectURL.value)
   selected.value = scripts.urls.value[0] ?? null
   isLoaded.value = true
 })
+
+async function openProject(url: string, shouldSave = true) {
+  stop()
+  if (shouldSave) {
+    await view.value?.save()
+  }
+  const bytes = await storage.read(url)
+  root.value = bytes ? parseRoot(bytes) : undefined
+  projectURL.value = url
+  projectKey.value++
+  storage.setSetting('project', url)
+}
+
+async function renameProject(to: string) {
+  await view.value!.save()
+  await storage.rename(projectURL.value, to)
+  projectURL.value = to
+  storage.setSetting('project', to)
+}
+
+async function removeProject() {
+  const url = projectURL.value
+  stop()
+  const entries = await storage.list('project', projectsDirectory)
+  const next = entries.find(entry => entry.url !== url)
+  await storage.remove(url)
+  await openProject(next?.url ?? `${projectsDirectory}Untitled`, false)
+}
 
 async function onLoadProject(loaded: Project) {
   core = await loadCore(
@@ -451,7 +489,6 @@ aside {
   display: flex;
   flex-direction: column;
   min-height: 0;
-  overflow: hidden;
 }
 
 .brand {
