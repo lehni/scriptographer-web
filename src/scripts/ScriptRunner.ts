@@ -3,6 +3,7 @@ import type { PaperScope } from 'paper/hosted'
 import type { Project } from '../project/Project.ts'
 import { createScriptScope } from '../scope.ts'
 import type { Storage } from '../storage/Storage.ts'
+import type { Step } from '../ui/ComponentsForm.vue'
 import type { Core, PaletteEventType } from './core.ts'
 import { getScriptName } from './useScripts.ts'
 
@@ -187,17 +188,22 @@ export class ScriptRunner {
     )
   }
 
+  // What the person does in a palette is a step named `label`: after the
+  // titled group of the component, or else the palette. The changes of a
+  // value while it's dragged wait for the one that ends the drag.
   handlePaletteEvent(
     url: string,
     id: number,
     type: PaletteEventType,
     name?: string,
-    value?: unknown
+    value?: unknown,
+    { label, isDragging }: Step = { isDragging: false }
   ) {
     const script = this.#scripts.get(url)
     if (script) {
+      this.#isDragging = isDragging
       this.core.handlePaletteEvent(script.scope, id, type, name, value)
-      script.commit()
+      this.#commit(script, { label })
     }
   }
 
@@ -217,10 +223,13 @@ export class ScriptRunner {
   // Ends a unit of the script's work: a step, when it changed the project,
   // and its preferences, when it changed them. A script with nothing left
   // to do, no tool, handlers, palettes or timers, ends with it.
-  #commit(script: Script, options?: { merge: boolean }) {
+  #commit(
+    script: Script,
+    { label = getScriptName(script.url), merge = false } = {}
+  ) {
     const { url, scope } = script
     if (!script.isLoading && !this.#isDragging) {
-      this.project.commit(getScriptName(url), options)
+      this.project.commit(label, { merge })
       // A script may make its tool later, in its handlers:
       if (!!scope.tool !== this.tools.value.includes(url)) {
         this.#update()

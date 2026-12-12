@@ -14,13 +14,18 @@
           v-if="!(component.title && component.collapsed)"
           :components="component.content!"
           :direction="component.direction"
-          @event="(type, name, value) => emit('event', type, name, value)"
+          :title="component.title ?? title"
+          @event="
+            (type, name, value, step) => emit('event', type, name, value, step)
+          "
         />
       </section>
       <CanvasComponent
         v-else-if="component.type === 'canvas'"
         :component="component"
-        @event="(type, value) => emit('event', type, component.name, value)"
+        @event="
+          (type, value, isDragging) => send(type, component, value, isDragging)
+        "
       />
       <hr v-else-if="component.type === 'ruler'" />
       <p v-else-if="component.type === 'text'" class="text">
@@ -30,7 +35,7 @@
         v-else-if="component.type === 'button'"
         :disabled="component.enabled === false"
         :title="component.toolTip"
-        @click="emit('event', 'click', component.name)"
+        @click="send('click', component)"
       >
         {{ component.value ?? component.label ?? component.name }}
       </button>
@@ -76,7 +81,8 @@
             type="color"
             :value="component.value"
             :disabled="component.enabled === false"
-            @input="onChange(component, getText($event))"
+            @input="onChange(component, getText($event), true)"
+            @change="onChange(component, getText($event))"
           />
           <span v-if="component.mixed">—</span>
         </template>
@@ -90,7 +96,8 @@
             :step="getStep(component)"
             :value="component.value"
             :disabled="component.enabled === false"
-            @input="onChange(component, getNumber($event))"
+            @input="onChange(component, getNumber($event), true)"
+            @change="onChange(component, getNumber($event))"
           />
           <span class="value">
             {{ component.mixed ? '—' : format(component) }}
@@ -102,7 +109,7 @@
           :min="getRange(component)[0]"
           :max="getRange(component)[1]"
           :step="getStep(component)"
-          :value="component.mixed ? '' : component.value"
+          v-shown="component.mixed ? '' : component.value"
           :placeholder="component.mixed ? '—' : undefined"
           :disabled="component.enabled === false"
           @change="onChange(component, getNumber($event))"
@@ -110,7 +117,7 @@
         <textarea
           v-else-if="component.multiline"
           :rows="component.rows ?? 3"
-          :value="component.mixed ? '' : component.value"
+          v-shown="component.mixed ? '' : component.value"
           :placeholder="component.mixed ? '—' : undefined"
           :disabled="component.enabled === false"
           @change="onChange(component, getText($event))"
@@ -118,7 +125,7 @@
         <input
           v-else
           type="text"
-          :value="component.mixed ? '' : component.value"
+          v-shown="component.mixed ? '' : component.value"
           :placeholder="component.mixed ? '—' : undefined"
           :disabled="component.enabled === false"
           @change="onChange(component, getText($event))"
@@ -130,6 +137,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
+import type { Directive } from 'vue'
 import CanvasComponent from './CanvasComponent.vue'
 import Icon from './Icon.vue'
 
@@ -172,14 +180,64 @@ export type ComponentEventType =
   | 'resize'
   | 'pointer'
 
-const { components, direction = 'column' } = defineProps<{
+// How the host makes steps of what the person does: named after the titled
+// group of the component, or else the palette, and one for all changes of a
+// value while it's dragged.
+export type Step = { label?: string; isDragging: boolean }
+
+const {
+  components,
+  direction = 'column',
+  title
+} = defineProps<{
   components: Component[]
   direction?: 'row' | 'column'
+  // The title of the nearest group around the components, or of what shows
+  // them:
+  title?: string
 }>()
 
 const emit = defineEmits<{
-  event: [type: ComponentEventType, name: string, value?: unknown]
+  event: [
+    type: ComponentEventType,
+    name: string,
+    value?: unknown,
+    step?: Step
+  ]
 }>()
+
+type Field = HTMLInputElement | HTMLTextAreaElement
+
+// The fields the person is typing in, and the values their components have
+// meanwhile:
+const typing = new WeakSet<Field>()
+const values = new WeakMap<Field, unknown>()
+
+function show(field: Field) {
+  field.value = String(values.get(field) ?? '')
+}
+
+// Shows a component's value in a field, which keeps what the person types
+// until they leave it or press Return, whatever the script sets meanwhile.
+const vShown: Directive<Field, unknown> = {
+  mounted(field, { value }) {
+    values.set(field, value)
+    show(field)
+    field.addEventListener('input', () => typing.add(field))
+    field.addEventListener('change', () => typing.delete(field))
+    field.addEventListener('blur', () => {
+      typing.delete(field)
+      show(field)
+    })
+  },
+
+  updated(field, { value }) {
+    values.set(field, value)
+    if (!typing.has(field)) {
+      show(field)
+    }
+  }
+}
 
 const visibleComponents = computed(() =>
   components.filter(component => component.visible !== false)
@@ -189,18 +247,28 @@ function isMenu(component: Component) {
   return component.type.startsWith('menu-')
 }
 
+function send(
+  type: ComponentEventType,
+  component: Component,
+  value?: unknown,
+  isDragging = false
+) {
+  emit('event', type, component.name, value, { label: title, isDragging })
+}
+
 // A fold is the panel's own state, as a field's text is: Core hears of it,
 // but doesn't report it back.
 function toggle(group: Component) {
   group.collapsed = !group.collapsed
-  emit('event', 'collapse', group.name, group.collapsed)
+  send('collapse', group, group.collapsed)
 }
 
-// The person's value is the same for all that a mixed one stood for, which
-// Core doesn't report back either:
-function onChange(component: Component, value: unknown) {
+// The person's value shows as it is, and is the same for all that a mixed one
+// stood for: Core doesn't report these back either.
+function onChange(component: Component, value: unknown, isDragging = false) {
+  component.value = value
   component.mixed = false
-  emit('event', 'change', component.name, value)
+  send('change', component, value, isDragging)
 }
 
 function getRange(component: Component) {

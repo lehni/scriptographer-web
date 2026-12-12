@@ -8,7 +8,10 @@
     </div>
     <ComponentsForm
       :components="palette.components"
-      @event="(type, name, value) => emit('event', type, name, value)"
+      :title="palette.title"
+      @event="
+        (type, name, value, step) => emit('event', type, name, value, step)
+      "
     />
   </section>
 </template>
@@ -17,6 +20,7 @@
 import { provide } from 'vue'
 import type { Palette, PaletteEventType } from '../scripts/core.ts'
 import ComponentsForm from './ComponentsForm.vue'
+import type { Step } from './ComponentsForm.vue'
 import Icon from './Icon.vue'
 
 const { palette, takeCanvas } = defineProps<{
@@ -28,7 +32,12 @@ const { palette, takeCanvas } = defineProps<{
 provide('takeCanvas', takeCanvas)
 
 const emit = defineEmits<{
-  event: [type: PaletteEventType, name?: string, value?: unknown]
+  event: [
+    type: PaletteEventType,
+    name?: string,
+    value?: unknown,
+    step?: Step
+  ]
 }>()
 </script>
 

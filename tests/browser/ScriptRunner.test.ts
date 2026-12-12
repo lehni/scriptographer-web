@@ -165,6 +165,39 @@ describe('ScriptRunner', () => {
     expect(project.undo()).toBe(false)
   })
 
+  it("makes one step of a palette value's drag, named as told", async () => {
+    await runner.run(
+      `${directory}Circle.js`,
+      `var path = ${circle}
+      new Palette('Size', {
+        width: {
+          type: 'slider',
+          range: [10, 200],
+          value: 100,
+          onChange: function (value) {
+            path.bounds.width = value
+          }
+        }
+      })`
+    )
+    const [{ url, palette }] = runner.takePalettes()
+    const [path] = project.activeLayer.children!
+    const change = (value: number, isDragging: boolean) =>
+      runner.handlePaletteEvent(url, palette.id, 'change', 'width', value, {
+        label: 'Size',
+        isDragging
+      })
+    change(120, true)
+    change(140, true)
+    expect(path.bounds.width).toBe(140)
+    expect(project.history.undoLabel).toBe('Circle')
+    change(160, false)
+    expect(project.history.undoLabel).toBe('Size')
+    project.undo()
+    expect(project.activeLayer.children![0].bounds.width).toBe(100)
+    expect(project.history.undoLabel).toBe('Circle')
+  })
+
   it('sends no mouse events to a stopped script', async () => {
     await runner.run(
       `${directory}Click.js`,

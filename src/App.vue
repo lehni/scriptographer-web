@@ -121,7 +121,8 @@
             :palette="palette"
             :take-canvas="name => runner!.takeCanvas(url, palette.id, name)"
             @event="
-              (type, name, value) => onPaletteEvent(key, type, name, value)
+              (type, name, value, step) =>
+                onPaletteEvent(key, type, name, value, step)
             "
           />
         </div>
@@ -208,7 +209,7 @@ import Icon from './ui/Icon.vue'
 import LayersPanel from './ui/LayersPanel.vue'
 import PaletteView from './ui/PaletteView.vue'
 import PromptDialog from './ui/PromptDialog.vue'
-import type { Component } from './ui/ComponentsForm.vue'
+import type { Component, Step } from './ui/ComponentsForm.vue'
 import ProjectMenu from './ui/ProjectMenu.vue'
 import ProjectView from './ui/ProjectView.vue'
 import PropertiesPanel from './ui/PropertiesPanel.vue'
@@ -583,10 +584,11 @@ function onPaletteEvent(
   key: string,
   type: PaletteEventType,
   name?: string,
-  value?: unknown
+  value?: unknown,
+  step?: Step
 ) {
   const { url, palette } = palettes.get(key)!
-  runner.value!.handlePaletteEvent(url, palette.id, type, name, value)
+  runner.value!.handlePaletteEvent(url, palette.id, type, name, value, step)
   if (type === 'close') {
     palettes.delete(key)
   }

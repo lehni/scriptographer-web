@@ -17,7 +17,7 @@ import type { Component } from './ComponentsForm.vue'
 const { component } = defineProps<{ component: Component }>()
 
 const emit = defineEmits<{
-  event: [type: 'resize' | 'pointer', value: unknown]
+  event: [type: 'resize' | 'pointer', value: unknown, isDragging?: boolean]
 }>()
 
 // What the script draws in the component of the given name, from the
@@ -47,24 +47,33 @@ useResizeObserver(canvas, ([{ contentRect }]) => {
 
 watch(() => component.revision, draw)
 
+let isPressed = false
+
 function onPointer(type: 'down' | 'move' | 'up', event: PointerEvent) {
   // A drag goes on outside of the canvas:
   if (type === 'down') {
     canvas.value!.setPointerCapture(event.pointerId)
   }
+  isPressed = type === 'down' || (type === 'move' && isPressed)
   const { left, top } = canvas.value!.getBoundingClientRect()
-  emit('event', 'pointer', {
-    type,
-    x: event.clientX - left,
-    y: event.clientY - top,
-    modifiers: {
-      shift: event.shiftKey,
-      control: event.ctrlKey,
-      alt: event.altKey,
-      meta: event.metaKey
+  emit(
+    'event',
+    'pointer',
+    {
+      type,
+      x: event.clientX - left,
+      y: event.clientY - top,
+      modifiers: {
+        shift: event.shiftKey,
+        control: event.ctrlKey,
+        alt: event.altKey,
+        meta: event.metaKey
+      },
+      count: event.detail
     },
-    count: event.detail
-  })
+    // What a drag changes is one step, made when it ends:
+    isPressed
+  )
 }
 </script>
 
