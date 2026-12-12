@@ -12,6 +12,7 @@
     "prettier": "prettier 'src/**/*.{ts,vue}' 'tests/**/*.ts' '*.{js,ts}' --check"
   },
   "dependencies": {
+    "@vueuse/core": "^15.1.0",
     "paper": "1.0.0-rc.2",
     "vue": "^3.5.47"
   },
