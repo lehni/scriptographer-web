@@ -18,7 +18,7 @@ describe('Scriptographer Core in the page', () => {
   }
 
   function run(source: string, scriptScope = createScriptScope(project)) {
-    core.setScript(null, null, null)
+    core.setScript(scriptScope, null, null, null)
     return core.executeScript(scriptScope, source, `${directory}test.js`)
   }
 
@@ -85,8 +85,9 @@ describe('Scriptographer Core in the page', () => {
   })
 
   it('calls the handlers a script exports', () => {
-    run("function onStop() { print('stopped') }")
-    expect(core.callHandler('onStop')).toBe(true)
+    const scriptScope = createScriptScope(project)
+    run("function onStop() { print('stopped') }", scriptScope)
+    expect(core.callHandler(scriptScope, 'onStop')).toBe(true)
     expect(printed).toEqual(['stopped'])
   })
 

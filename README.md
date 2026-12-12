@@ -8,7 +8,7 @@ The design is in `../PROPOSAL-web-host.md`, the plan in `../PLAN-web-host.md`.
 
 - **Projects:** the name at the top left opens the list of projects, to switch, create, rename (also by double-clicking the name) and delete. Everything is saved in the browser as you go; the project open last opens again.
 - **Scripts:** the Scripts tab lists them, with examples to start from. Hover one to run or stop it; click it to edit it in the Code tab, where ⌘↩ runs it. Drop `.js` files on the window to add scripts, and download one from the editor to share it.
-- **Tools:** scripts with mouse handlers are tools, in the toolbar at the bottom; the number keys pick them. One script runs at a time for now: running another stops the one before.
+- **Several scripts run side by side,** each stopped on its own. Scripts with mouse handlers are tools, in the toolbar at the bottom: the number keys pick them, and a running tool that isn't picked keeps a dot. The others show next to them, each with its stop button. Until Core keeps each script's `onFrame` apart, one animation runs at a time.
 - **Palettes and prompts** that scripts open show over the canvas.
 - **Layers and Design:** the Layers tab shows the items, to select, hide and lock them; the Design tab changes what is selected: position, size, opacity, fill and stroke.
 - **The canvas:** scroll to pan, ⌘-scroll or pinch to zoom, hold space to drag. ⇧1 fits the artboard, ⇧0 is 100%. Drop SVG files to import them, and Export saves the project as SVG.
@@ -44,7 +44,7 @@ Scripts run in the page, through [Scriptographer Core](https://github.com/lehni/
 
 - **The bundles are scripts, not modules.** `src/scripts/core.ts` loads them in order: acorn, `scriptographer-web.js`, `scriptographer.js`. They read `paper` (the shell's scope) and the natives (`__scriptographer`) from the global object, and the bundle adds to the natives what the shell calls: `executeScript()`, `callHandler()`, `setScript()`, `formatError()` and the rest.
 - **One Paper.js.** The bundle uses the shell's, so a script's items are the shell's classes.
-- **A scope per script,** on the shell's project (`createScriptScope()`): scripts share the project and its selection, and each has its own tools.
+- **A scope per script,** on the shell's project (`createScriptScope()`): scripts share the project and its selection, and each has its own tools, palettes, timers and handlers, which Core keeps by scope and `stopScript(scope)` ends.
 - **The natives a browser lacks** are few: `print`, `readModule`, `ask`, and `canvas.properties` and `canvas.release`, which the bundle reads as it loads although it uses the browser's canvas.
 - **What the bundle changes in the page:** it adds `Dialog`, `Palette` and `LocalFile`, and replaces `console` with its own, which writes through `print`.
 - **It only loads in a browser's realm.** Node has some of a browser's APIs and lacks others, so these tests run in headless Chromium: `pnpm test:browser`. Playwright is pinned to the version whose Chromium build is installed.

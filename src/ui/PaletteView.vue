@@ -16,10 +16,8 @@
 
 <script setup lang="ts">
 import { ref } from 'vue'
+import type { Palette } from '../scripts/core.ts'
 import ComponentsForm from './ComponentsForm.vue'
-import type { Component } from './ComponentsForm.vue'
-
-export type Palette = { id: number; title: string; components: Component[] }
 
 const { palette, position } = defineProps<{
   palette: Palette

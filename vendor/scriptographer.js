@@ -533,21 +533,21 @@
             return handlersByTarget.get(this)?.[type]?.handler ?? null;
           },
           set [`on${type}`](handler2) {
-            let handlers2 = handlersByTarget.get(this);
-            if (!handlers2) {
-              handlers2 = {};
-              handlersByTarget.set(this, handlers2);
+            let handlers = handlersByTarget.get(this);
+            if (!handlers) {
+              handlers = {};
+              handlersByTarget.set(this, handlers);
             }
-            const entry = handlers2[type];
+            const entry = handlers[type];
             if (typeof handler2 !== "function") {
               if (entry) {
                 this.removeEventListener(type, entry.listener);
-                delete handlers2[type];
+                delete handlers[type];
               }
             } else if (entry) {
               entry.handler = handler2;
             } else {
-              const entry2 = handlers2[type] = { handler: handler2 };
+              const entry2 = handlers[type] = { handler: handler2 };
               entry2.listener = function(event) {
                 if (entry2.handler.call(this, event) === false) {
                   event.preventDefault();
@@ -7083,7 +7083,7 @@ ${value}\r
   // src/artboards.js
   function setupArtboards({ Project, Rectangle }) {
     const { artboards } = natives;
-    const getEntries = /* @__PURE__ */ __name((project) => project.name ? JSON.parse(artboards.get(project)) : [], "getEntries");
+    const getEntries2 = /* @__PURE__ */ __name((project) => project.name ? JSON.parse(artboards.get(project)) : [], "getEntries");
     class Artboard {
       static {
         __name(this, "Artboard");
@@ -7092,13 +7092,13 @@ ${value}\r
         this.project = project;
         this._id = id;
       }
-      _getEntry(entries = getEntries(this.project)) {
+      _getEntry(entries = getEntries2(this.project)) {
         const entry = entries.find(({ id }) => id === this._id);
         if (entry) return entry;
         throw new TypeError("Invalid artboard: it was removed.");
       }
       get index() {
-        const entries = getEntries(this.project);
+        const entries = getEntries2(this.project);
         return entries.indexOf(this._getEntry(entries));
       }
       get name() {
@@ -7127,7 +7127,7 @@ ${value}\r
         return this._getEntry().locked;
       }
       remove() {
-        const entries = getEntries(this.project);
+        const entries = getEntries2(this.project);
         const { name, locked } = this._getEntry(entries);
         if (locked) {
           throw new Error(`Unable to remove '${name}': it is locked.`);
@@ -7142,7 +7142,7 @@ ${value}\r
     Object.defineProperties(Project.prototype, {
       artboards: {
         get() {
-          return getEntries(this).map(({ id }) => new Artboard(this, id));
+          return getEntries2(this).map(({ id }) => new Artboard(this, id));
         },
         configurable: true
       },
@@ -8140,7 +8140,7 @@ ${value}\r
         }
       }
       this.#defaults = getComponents(components);
-      palettes.set(++lastId, { palette: this, reported: "" });
+      palettes.set(++lastId, { palette: this, scope: null, reported: "" });
     }
     // Every component's value back to the one it was defined with.
     reset() {
@@ -8152,9 +8152,22 @@ ${value}\r
     }
   };
   defineInterfaces(Palette);
-  function takePalettes() {
+  function createPalette(scope) {
+    const Base = Palette;
+    return class Palette extends Base {
+      static {
+        __name(this, "Palette");
+      }
+      constructor(...args) {
+        super(...args);
+        palettes.get(lastId).scope = scope;
+      }
+    };
+  }
+  __name(createPalette, "createPalette");
+  function takePalettes(scope) {
     const changed = [];
-    for (const [id, entry] of palettes) {
+    for (const [id, entry] of getEntries(scope)) {
       const state = getState2(id, entry.palette);
       const text = JSON.stringify(state);
       if (entry.reported !== text) {
@@ -8165,14 +8178,19 @@ ${value}\r
     return changed;
   }
   __name(takePalettes, "takePalettes");
-  function hasPalettes() {
-    return palettes.size > 0;
+  function hasPalettes(scope) {
+    return getEntries(scope).length > 0;
   }
   __name(hasPalettes, "hasPalettes");
-  function handlePaletteEvent(id, type, name, value) {
+  function closePalettes(scope) {
+    for (const [id] of getEntries(scope)) palettes.delete(id);
+  }
+  __name(closePalettes, "closePalettes");
+  function handlePaletteEvent(scope, id, type, name, value) {
     const entry = palettes.get(id);
-    if (entry) {
+    if (entry?.scope === scope) {
       const { palette } = entry;
+      scope.activate();
       const { components, values } = palette;
       const definition = components[name];
       if (type === "change") {
@@ -8198,6 +8216,10 @@ ${value}\r
     }
   }
   __name(handlePaletteEvent, "handlePaletteEvent");
+  function getEntries(scope) {
+    return [...palettes].filter(([, entry]) => entry.scope === scope);
+  }
+  __name(getEntries, "getEntries");
   function getState2(id, palette) {
     const { title, components, values } = palette;
     return { id, title, components: getComponents(components, values) };
@@ -8209,7 +8231,7 @@ ${value}\r
   __name(call, "call");
 
   // src/modules.js
-  var modules = /* @__PURE__ */ new Map();
+  var modulesByScope = /* @__PURE__ */ new WeakMap();
   function getOptions3(scope, url, isPaperScript, handlerNames2) {
     return {
       url,
@@ -8220,6 +8242,10 @@ ${value}\r
     };
   }
   __name(getOptions3, "getOptions");
+  function clearModules(scope) {
+    modulesByScope.delete(scope);
+  }
+  __name(clearModules, "clearModules");
   function importModule(scope, specifier, importer, attributes) {
     const fail = /* @__PURE__ */ __name((message) => {
       throw new Error(`import '${specifier}': ${message}`);
@@ -8238,6 +8264,11 @@ ${value}\r
     }
     const isPaperScript = type ? type === "paperscript" : /\.pjs$/i.test(url.pathname);
     const key = `${isPaperScript ? "paperscript" : "javascript"} ${url.href}`;
+    let modules = modulesByScope.get(scope);
+    if (!modules) {
+      modules = /* @__PURE__ */ new Map();
+      modulesByScope.set(scope, modules);
+    }
     if (modules.has(key)) {
       return modules.get(key) ?? fail("it imports itself, through its imports");
     }
@@ -8264,27 +8295,73 @@ ${value}\r
   }
   __name(importModule, "importModule");
 
-  // src/script.js
-  function setScript(file, directory, preferences) {
-    inject(globalThis, {
-      script: {
-        file: file ? new LocalFile2(file) : null,
-        directory: directory ? new LocalFile2(directory) : null,
-        keepAlive: false,
-        preferences: preferences ? paper.importJSON(preferences) : {}
+  // src/timers.js
+  var timersByScope = /* @__PURE__ */ new WeakMap();
+  function createTimers(scope) {
+    const timers = { clearTimeout: /* @__PURE__ */ new Set(), cancelAnimationFrame: /* @__PURE__ */ new Set() };
+    timersByScope.set(scope, timers);
+    const start = /* @__PURE__ */ __name((set2, clear, isRepeating, callback, ...args) => {
+      if (typeof callback === "function") {
+        const ids = timers[clear];
+        const id = globalThis[set2](
+          (...values) => {
+            if (!isRepeating) ids.delete(id);
+            scope.activate();
+            callback(...values);
+          },
+          ...args
+        );
+        ids.add(id);
+        return id;
+      } else {
+        return globalThis[set2](callback, ...args);
       }
-    });
+    }, "start");
+    const end = /* @__PURE__ */ __name((clear, id) => {
+      timers[clear].delete(id);
+      globalThis[clear](id);
+    }, "end");
+    return {
+      setTimeout: /* @__PURE__ */ __name((callback, ...args) => start("setTimeout", "clearTimeout", false, callback, ...args), "setTimeout"),
+      setInterval: /* @__PURE__ */ __name((callback, ...args) => start("setInterval", "clearTimeout", true, callback, ...args), "setInterval"),
+      requestAnimationFrame: /* @__PURE__ */ __name((callback) => start("requestAnimationFrame", "cancelAnimationFrame", false, callback), "requestAnimationFrame"),
+      clearTimeout: /* @__PURE__ */ __name((id) => end("clearTimeout", id), "clearTimeout"),
+      clearInterval: /* @__PURE__ */ __name((id) => end("clearTimeout", id), "clearInterval"),
+      cancelAnimationFrame: /* @__PURE__ */ __name((id) => end("cancelAnimationFrame", id), "cancelAnimationFrame")
+    };
+  }
+  __name(createTimers, "createTimers");
+  function clearTimers(scope) {
+    const timers = timersByScope.get(scope);
+    if (timers) {
+      for (const [clear, ids] of Object.entries(timers)) {
+        for (const id of ids) globalThis[clear](id);
+        ids.clear();
+      }
+    }
+  }
+  __name(clearTimers, "clearTimers");
+
+  // src/script.js
+  function setScript(scope, file, directory, preferences) {
+    inject(
+      scope,
+      {
+        script: {
+          file: file ? new LocalFile2(file) : null,
+          directory: directory ? new LocalFile2(directory) : null,
+          preferences: preferences ? paper.importJSON(preferences) : {}
+        }
+      },
+      { enumerable: true }
+    );
   }
   __name(setScript, "setScript");
-  function getPreferences() {
-    const preferences = globalThis.script?.preferences;
+  function getPreferences(scope) {
+    const preferences = scope.script?.preferences;
     return preferences ? paper.exportJSON(preferences) : null;
   }
   __name(getPreferences, "getPreferences");
-  function keepsAlive() {
-    return globalThis.script?.keepAlive === true;
-  }
-  __name(keepsAlive, "keepsAlive");
   var handlerNames = [
     "onStartup",
     "onShutdown",
@@ -8293,8 +8370,18 @@ ${value}\r
     "onAppDeactivate",
     "onEditOptions"
   ];
-  var handlers = {};
+  var handlersByScope = /* @__PURE__ */ new WeakMap();
   function executeScript(scope, source, url) {
+    let handlers = handlersByScope.get(scope);
+    if (!handlers) {
+      handlers = {};
+      handlersByScope.set(scope, handlers);
+      inject(
+        scope,
+        { Palette: createPalette(scope), ...createTimers(scope) },
+        { enumerable: true }
+      );
+    }
     const exported = scope.PaperScript.execute(
       source,
       scope,
@@ -8308,15 +8395,33 @@ ${value}\r
     Object.assign(handlers, exported);
   }
   __name(executeScript, "executeScript");
-  function callHandler(name) {
-    const handler2 = handlers[name];
+  function callHandler(scope, name) {
+    const handler2 = handlersByScope.get(scope)?.[name];
     if (typeof handler2 === "function") {
+      scope.activate();
       handler2();
       return true;
     }
     return false;
   }
   __name(callHandler, "callHandler");
+  function stopScript(scope) {
+    try {
+      callHandler(scope, "onStop");
+    } finally {
+      clearTimers(scope);
+      closePalettes(scope);
+      for (const tool of [...scope.tools]) tool.remove();
+      const { view: view2 } = scope;
+      if (view2) {
+        view2.onFrame = null;
+        view2.onResize = null;
+      }
+      handlersByScope.delete(scope);
+      clearModules(scope);
+    }
+  }
+  __name(stopScript, "stopScript");
 
   // src/storage.js
   var sessions = /* @__PURE__ */ new WeakMap();
@@ -10134,7 +10239,6 @@ ${value}\r
   }
   setupDialog(globalThis.Dialog ??= {});
   setupShapes(paper.Path);
-  inject(globalThis, { Palette });
   Object.assign(natives, { takePalettes, hasPalettes, handlePaletteEvent });
   Object.assign(natives, { watchEffects, applyEffect });
   Object.assign(natives, { setupDocuments });
@@ -10149,7 +10253,7 @@ ${value}\r
     callHandler,
     setScript,
     getPreferences,
-    keepsAlive
+    stopScript
   });
   Object.assign(natives, { formatError });
   function getSelection(project) {

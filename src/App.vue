@@ -72,15 +72,20 @@
         <br />
         Drop SVG files here to bring them in.
       </p>
-      <Toolbar :scripts="scripts" :running="running" @run="run" @stop="stop" />
+      <Toolbar
+        :scripts="scripts"
+        :running="running"
+        :tool="tool"
+        @run="run"
+        @pick="url => runner!.pick(url)"
+        @stop="stop"
+      />
       <PaletteView
-        v-for="(palette, index) in palettes.values()"
-        :key="palette.id"
+        v-for="([key, { palette }], index) in palettes"
+        :key="key"
         :palette="palette"
         :position="{ x: 12, y: 12 + index * 40 }"
-        @event="
-          (type, name, value) => onPaletteEvent(palette, type, name, value)
-        "
+        @event="(type, name, value) => onPaletteEvent(key, type, name, value)"
       />
     </main>
     <aside class="right card">
@@ -138,10 +143,10 @@
           :key="selected"
           :url="selected"
           :source="scripts.read(selected) ?? ''"
-          :is-running="selected === running"
+          :is-running="running.includes(selected)"
           @change="scripts.write(selected, $event)"
           @run="run(selected)"
-          @stop="stop"
+          @stop="stop(selected)"
           @download="download(selected)"
         />
         <ConsolePanel :output="output" />
@@ -178,7 +183,7 @@ import { parseRoot } from './project/records.ts'
 import type { Root } from './project/records.ts'
 import { Console } from './scripts/Console.ts'
 import { loadCore } from './scripts/core.ts'
-import type { Core } from './scripts/core.ts'
+import type { Core, Palette } from './scripts/core.ts'
 import { createNatives } from './scripts/natives.ts'
 import { ScriptRunner } from './scripts/ScriptRunner.ts'
 import { getFileName, isTool, useScripts } from './scripts/useScripts.ts'
@@ -193,7 +198,6 @@ import LayersPanel from './ui/LayersPanel.vue'
 import PaletteView from './ui/PaletteView.vue'
 import PromptDialog from './ui/PromptDialog.vue'
 import type { Component } from './ui/ComponentsForm.vue'
-import type { Palette } from './ui/PaletteView.vue'
 import ProjectMenu from './ui/ProjectMenu.vue'
 import ProjectView from './ui/ProjectView.vue'
 import PropertiesPanel from './ui/PropertiesPanel.vue'
@@ -226,10 +230,13 @@ const isLoaded = ref(false)
 const selected = ref<string | null>(null)
 const project = shallowRef<Project>()
 const runner = shallowRef<ScriptRunner>()
-const running = computed(() => runner.value?.running.value ?? null)
-const palettes = reactive(new Map<number, Palette>())
+const running = computed(() => runner.value?.running.value ?? [])
+const tool = computed(() => runner.value?.tool.value ?? null)
+// The scripts' palettes, by their script's URL and their number:
+const palettes = reactive(new Map<string, { url: string; palette: Palette }>())
 // The prompt a script waits on, one at a time:
 const question = shallowRef<{
+  url?: string
   title: string
   components: Component[]
   resolve(values: Record<string, unknown> | null): void
@@ -269,7 +276,7 @@ Promise.all([
 })
 
 async function openProject(url: string, shouldSave = true) {
-  stop()
+  runner.value?.stopAll()
   if (shouldSave) {
     await view.value?.save()
   }
@@ -289,7 +296,7 @@ async function renameProject(to: string) {
 
 async function removeProject() {
   const url = projectURL.value
-  stop()
+  runner.value?.stopAll()
   const entries = await storage.list('project', projectsDirectory)
   const next = entries.find(entry => entry.url !== url)
   // What waits to be saved goes first, so it can't bring the project back:
@@ -311,7 +318,8 @@ async function onLoadProject(loaded: Project) {
       },
       prompt(title, components) {
         return new Promise(resolve => {
-          question.value = { title, components, resolve }
+          const url = runner.value?.loading
+          question.value = { url, title, components, resolve }
         })
       }
     })
@@ -323,10 +331,15 @@ async function onLoadProject(loaded: Project) {
     project: loaded,
     storage,
     onError: report,
-    onStop() {
-      closePalettes()
+    onStop(url) {
+      // Core closes the script's palettes itself:
+      for (const [key, entry] of palettes) {
+        if (entry.url === url) {
+          palettes.delete(key)
+        }
+      }
       // A prompt of a stopped script has no one to answer to:
-      if (question.value) {
+      if (question.value?.url === url) {
         answer(null)
       }
     }
@@ -338,8 +351,8 @@ async function onLoadProject(loaded: Project) {
   }
 }
 
-watch(running, url => {
-  if (url && isTool(scripts.read(url) ?? '')) {
+watch(tool, url => {
+  if (url) {
     storage.setSetting('tool', url)
   }
 })
@@ -407,9 +420,7 @@ useEventListener(window, 'drop', async (event: DragEvent) => {
 
 function removeScript(url: string) {
   if (confirm(`Delete '${getFileName(url)}'? This can't be undone.`)) {
-    if (url === running.value) {
-      stop()
-    }
+    stop(url)
     scripts.remove(url)
     if (url === selected.value) {
       selected.value = scripts.urls.value[0] ?? null
@@ -434,11 +445,11 @@ const commands = computed<Command[]>(() => [
     icon: 'code' as const,
     run: () => edit(url)
   })),
-  ...(
-    running.value
-      ? [{ label: 'Stop running script', icon: 'stop' as const, run: stop }]
-      : []
-  ),
+  ...running.value.map(url => ({
+    label: `Stop ${getFileName(url)}`,
+    icon: 'stop' as const,
+    run: () => stop(url)
+  })),
   { label: 'New script', icon: 'plus', run: create },
   {
     label: 'Add missing example scripts',
@@ -463,8 +474,8 @@ const commands = computed<Command[]>(() => [
   { label: 'Clear console', icon: 'close', run: () => output.clear() }
 ])
 
-function stop() {
-  runner.value?.stop()
+function stop(url: string) {
+  runner.value?.stop(url)
 }
 
 onKeyStroke(
@@ -484,30 +495,22 @@ useEventListener(window, 'error', (event: ErrorEvent) => {
 
 // The palettes that scripts open or change show in the next frame:
 useRafFn(() => {
-  if (core) {
-    for (const palette of core.takePalettes() as Palette[]) {
-      palettes.set(palette.id, palette)
-    }
+  for (const entry of runner.value?.takePalettes() ?? []) {
+    palettes.set(`${entry.url}#${entry.palette.id}`, entry)
   }
 })
 
 function onPaletteEvent(
-  palette: Palette,
+  key: string,
   type: 'change' | 'click' | 'close',
   name?: string,
   value?: unknown
 ) {
-  core.handlePaletteEvent(palette.id, type, name, value)
+  const { url, palette } = palettes.get(key)!
+  runner.value!.handlePaletteEvent(url, palette.id, type, name, value)
   if (type === 'close') {
-    palettes.delete(palette.id)
+    palettes.delete(key)
   }
-}
-
-function closePalettes() {
-  for (const id of palettes.keys()) {
-    core.handlePaletteEvent(id, 'close')
-  }
-  palettes.clear()
 }
 
 function onPickFile() {

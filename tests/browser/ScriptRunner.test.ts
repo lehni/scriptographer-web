@@ -44,7 +44,7 @@ describe('ScriptRunner', () => {
 
   it('makes one step of a run, named after the script', async () => {
     await runner.run(`${directory}Wobble.js`, circle)
-    expect(runner.running.value).toBe(`${directory}Wobble.js`)
+    expect(runner.running.value).toEqual([`${directory}Wobble.js`])
     expect(project.activeLayer.children!.length).toBe(1)
     expect(project.history.undoLabel).toBe('Wobble')
     expect(project.undo()).toBe(true)
@@ -119,9 +119,10 @@ describe('ScriptRunner', () => {
       }`
     )
     const tools = scope.tools.length
-    runner.stop()
+    runner.stop(`${directory}Tool.js`)
     expect(printed).toEqual(['stopped'])
-    expect(runner.running.value).toBeNull()
+    expect(runner.running.value).toEqual([])
+    expect(runner.tool.value).toBeNull()
     project.view!.emit('frame', {})
     expect(project.activeLayer.firstChild!.position.x).toBe(100)
     expect(scope.tools.length).toBe(tools)
@@ -175,7 +176,7 @@ describe('ScriptRunner', () => {
       `${directory}Click.js`,
       'function onMouseDown(event) { Path.circle(event.point, 10) }'
     )
-    runner.stop()
+    runner.stop(`${directory}Click.js`)
     project.view!.dispatchMouseEvent('mousedown', [50, 50])
     expect(project.activeLayer.children).toEqual([])
   })
@@ -187,40 +188,80 @@ describe('ScriptRunner', () => {
       Path.circle([0, 0], 5)`
     )
     await new Promise(resolve => setTimeout(resolve, 10))
-    runner.stop()
+    expect(runner.loading).toBe(`${directory}Wait.js`)
+    runner.stop(`${directory}Wait.js`)
     ;(globalThis as any).resume()
     await running
-    expect(runner.running.value).toBeNull()
+    expect(runner.running.value).toEqual([])
     expect(project.history.canUndo).toBe(false)
   })
 
-  it('stops the script before when another one runs', async () => {
+  it('runs scripts side by side, and stops each on its own', async () => {
     await runner.run(`${directory}One.js`, "function onStop() { print('one') }")
-    await runner.run(`${directory}Two.js`, "print('two')")
-    expect(printed).toEqual(['one', 'two'])
-    expect(runner.running.value).toBe(`${directory}Two.js`)
+    await runner.run(`${directory}Two.js`, "function onStop() { print('two') }")
+    expect(runner.running.value).toEqual([
+      `${directory}One.js`,
+      `${directory}Two.js`
+    ])
+    runner.stop(`${directory}Two.js`)
+    expect(printed).toEqual(['two'])
+    runner.stopAll()
+    expect(printed).toEqual(['two', 'one'])
+    expect(runner.running.value).toEqual([])
   })
 
-  // Core keeps the exported handlers of all scripts that ran in the page in
-  // one table, until it keeps them per script:
-  it.fails('calls onStop only for the script that exported it', async () => {
-    await runner.run(`${directory}One.js`, "function onStop() { print('one') }")
-    await runner.run(`${directory}Two.js`, "print('two')")
-    runner.stop()
-    expect(printed).toEqual(['one', 'two'])
+  it('runs a script anew when it runs already', async () => {
+    const source = "print('run'); function onStop() { print('stop') }"
+    await runner.run(`${directory}One.js`, source)
+    await runner.run(`${directory}One.js`, source)
+    expect(printed).toEqual(['run', 'stop', 'run'])
+    expect(runner.running.value).toEqual([`${directory}One.js`])
+  })
+
+  it('uses the tool picked last, and keeps the others running', async () => {
+    const tool = (radius: number) =>
+      `function onMouseDown(event) { Path.circle(event.point, ${radius}) }`
+    await runner.run(`${directory}Small.js`, tool(5))
+    await runner.run(`${directory}Large.js`, tool(50))
+    const view = project.view!
+    const click = () => {
+      view.dispatchMouseEvent('mousedown', [100, 100])
+      view.dispatchMouseEvent('mouseup', [100, 100])
+      return project.activeLayer.lastChild!.bounds.width
+    }
+    expect(runner.tool.value).toBe(`${directory}Large.js`)
+    expect(click()).toBe(100)
+    expect(project.history.undoLabel).toBe('Large')
+    runner.pick(`${directory}Small.js`)
+    expect(click()).toBe(10)
+    expect(project.history.undoLabel).toBe('Small')
+    runner.stop(`${directory}Small.js`)
+    expect(runner.tool.value).toBeNull()
+    expect(runner.running.value).toEqual([`${directory}Large.js`])
+  })
+
+  // Core puts a script's onFrame on the view's one handler, which all scripts
+  // share, until it keeps each script's own:
+  it.fails('animates scripts side by side', async () => {
+    const animation = (x: number) =>
+      `var path = Path.circle([${x}, 0], 5)
+      function onFrame() { path.position.y += 1 }`
+    await runner.run(`${directory}One.js`, animation(0))
+    await runner.run(`${directory}Two.js`, animation(100))
+    project.view!.emit('frame', {})
+    const [one, two] = project.activeLayer.children!
+    expect([one.position.y, two.position.y]).toEqual([1, 1])
   })
 
   it('keeps the preferences of a script between its runs', async () => {
     const url = `${directory}Count.js`
-    // With an onStop of their own, see above:
     const source = `script.preferences.count = (script.preferences.count || 0) + 1
-      print(script.preferences.count)
-      function onStop() {}`
+      print(script.preferences.count)`
     await runner.run(url, source)
     await runner.run(url, source)
     await runner.run(
       `${directory}Other.js`,
-      'print(script.preferences.count); function onStop() {}'
+      'print(script.preferences.count)'
     )
     expect(printed).toEqual(['1', '2', 'undefined'])
   })

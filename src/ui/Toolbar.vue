@@ -3,28 +3,32 @@
     <button
       v-for="(url, index) in tools"
       :key="url"
-      :class="{ active: url === running }"
+      :class="{ active: url === tool, running: running.includes(url) }"
       :title="
         index < 9 ? `${getFileName(url)} (${index + 1})` : getFileName(url)
       "
-      @click="url === running ? emit('stop') : emit('run', url)"
+      @click="choose(url)"
     >
       <Icon name="tool" :size="14" />
       {{ getScriptName(url) }}
     </button>
-    <template v-if="running && !tools.includes(running)">
-      <span class="divider" />
-      <span class="running">
-        <span class="pulse" />
-        {{ getScriptName(running) }}
-      </span>
-      <button class="icon" title="Stop" @click="emit('stop')">
-        <Icon name="stop" :size="14" />
-      </button>
-    </template>
-    <span v-if="!tools.length && !running" class="hint">
+    <span v-if="!tools.length" class="hint">
       Scripts with mouse handlers show here as tools
     </span>
+    <template v-for="url in others" :key="url">
+      <span class="divider" />
+      <span class="chip">
+        <span class="pulse" />
+        {{ getScriptName(url) }}
+        <button
+          class="icon stop"
+          :title="`Stop ${getFileName(url)}`"
+          @click="emit('stop', url)"
+        >
+          <Icon name="stop" :size="12" />
+        </button>
+      </span>
+    </template>
   </nav>
 </template>
 
@@ -32,20 +36,37 @@
 import { computed } from 'vue'
 import { onKeyStroke } from '@vueuse/core'
 import { getFileName, getScriptName, isTool } from '../scripts/useScripts.ts'
-import { isEditing } from './dom.ts'
 import type { Scripts } from '../scripts/useScripts.ts'
+import { isEditing } from './dom.ts'
 import Icon from './Icon.vue'
 
-const { scripts, running } = defineProps<{
+const { scripts, running, tool } = defineProps<{
   scripts: Scripts
-  running: string | null
+  running: string[]
+  tool: string | null
 }>()
 
-const emit = defineEmits<{ run: [url: string]; stop: [] }>()
+const emit = defineEmits<{
+  run: [url: string]
+  pick: [url: string]
+  stop: [url: string]
+}>()
 
 const tools = computed(() =>
   scripts.urls.value.filter(url => isTool(scripts.read(url) ?? ''))
 )
+
+// The running scripts that aren't tools, each with its stop button:
+const others = computed(() => running.filter(url => !tools.value.includes(url)))
+
+// A running tool is picked again, without running it anew:
+function choose(url: string) {
+  if (running.includes(url)) {
+    emit('pick', url)
+  } else {
+    emit('run', url)
+  }
+}
 
 // The number keys pick the tools, outside of fields:
 onKeyStroke(
@@ -60,7 +81,7 @@ onKeyStroke(
     const url = tools.value[+event.key - 1]
     if (url) {
       event.preventDefault()
-      emit('run', url)
+      choose(url)
     }
   }
 )
@@ -85,8 +106,21 @@ button {
   padding: 0 10px;
 }
 
-button.icon {
-  width: 32px;
+button.running {
+  position: relative;
+}
+
+/* A running tool that isn't picked keeps a dot: */
+button.running:not(.active)::after {
+  content: '';
+  position: absolute;
+  bottom: 4px;
+  left: 50%;
+  width: 4px;
+  height: 4px;
+  margin-left: -2px;
+  border-radius: 50%;
+  background: var(--accent);
 }
 
 button.active {
@@ -101,12 +135,17 @@ button.active {
   background: var(--border);
 }
 
-.running {
+.chip {
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 0 4px 0 6px;
+  padding-left: 6px;
   font-weight: 500;
+}
+
+.stop {
+  width: 26px;
+  height: 26px;
 }
 
 .pulse {

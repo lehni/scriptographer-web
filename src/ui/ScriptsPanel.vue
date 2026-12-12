@@ -4,7 +4,7 @@
       <li
         v-for="url in scripts.urls.value"
         :key="url"
-        :class="{ selected: url === selected, running: url === running }"
+        :class="{ selected: url === selected, running: running.includes(url) }"
         @click="emit('select', url)"
         @dblclick="startRename(url)"
       >
@@ -32,10 +32,12 @@
           </button>
           <button
             class="icon action run"
-            :title="url === running ? 'Stop' : 'Run'"
-            @click.stop="url === running ? emit('stop') : emit('run', url)"
+            :title="running.includes(url) ? 'Stop' : 'Run'"
+            @click.stop="
+              running.includes(url) ? emit('stop', url) : emit('run', url)
+            "
           >
-            <Icon :name="url === running ? 'stop' : 'play'" :size="14" />
+            <Icon :name="running.includes(url) ? 'stop' : 'play'" :size="14" />
           </button>
         </template>
       </li>
@@ -52,13 +54,13 @@ import Icon from './Icon.vue'
 const { scripts, selected, running } = defineProps<{
   scripts: Scripts
   selected: string | null
-  running: string | null
+  running: string[]
 }>()
 
 const emit = defineEmits<{
   select: [url: string]
   run: [url: string]
-  stop: []
+  stop: [url: string]
   remove: [url: string]
 }>()
 

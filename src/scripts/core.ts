@@ -1,30 +1,37 @@
 import type { PaperScope } from 'paper/hosted'
 import { scope } from '../scope.ts'
+import type { Component } from '../ui/ComponentsForm.vue'
 import type { Natives } from './natives.ts'
+
+// A palette as Core reports it, for the shell to show:
+export type Palette = { id: number; title: string; components: Component[] }
 
 // What Core's bundle adds to the natives, for the shell to call:
 export type Core = {
+  // Each script runs in a scope of its own, and Core keeps its state there:
   executeScript(
     scope: PaperScope,
     source: string,
     url: string
   ): Promise<void> | void
-  callHandler(name: string): boolean
   setScript(
+    scope: PaperScope,
     file: string | null,
     directory: string | null,
     preferences: string | null
   ): void
-  getPreferences(): string | null
-  keepsAlive(): boolean
-  formatError(error: unknown): string
-  takePalettes(): unknown[]
+  getPreferences(scope: PaperScope): string | null
+  callHandler(scope: PaperScope, name: string): boolean
+  stopScript(scope: PaperScope): void
+  takePalettes(scope: PaperScope): Palette[]
   handlePaletteEvent(
+    scope: PaperScope,
     id: number,
     type: 'change' | 'click' | 'close',
     name?: string,
     value?: unknown
   ): void
+  formatError(error: unknown): string
 }
 
 let core: Promise<Core> | null = null
