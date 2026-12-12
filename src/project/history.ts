@@ -23,6 +23,11 @@ export class History {
     return this.#redo.length > 0
   }
 
+  // What undo would undo, for menus and tests:
+  get undoLabel() {
+    return this.#undo.at(-1)?.label ?? null
+  }
+
   // Adds the step back to the project as it was before a change, which ends
   // what could be redone. Past the budget, the oldest steps go.
   push(step: Step) {

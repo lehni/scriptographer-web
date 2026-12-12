@@ -6,6 +6,8 @@ import { getPaperAlias } from './paper.ts'
 export default defineConfig({
   plugins: [vue()],
   resolve: { alias: getPaperAlias() },
+  // Found before the browser tests start, so that they don't reload:
+  optimizeDeps: { include: ['vue', '@vueuse/core'] },
   test: {
     projects: [
       {
