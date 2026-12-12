@@ -207,7 +207,7 @@ function getNumber(event: Event) {
 <style scoped>
 .group {
   padding: 4px 12px 10px;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--divider);
 }
 
 .group:last-child {
@@ -219,7 +219,7 @@ function getNumber(event: Event) {
   align-items: center;
   justify-content: space-between;
   height: 26px;
-  color: var(--text-muted);
+  color: var(--muted);
   font-weight: 500;
 }
 
@@ -238,7 +238,7 @@ function getNumber(event: Event) {
   top: 0;
   left: 8px;
   line-height: 26px;
-  color: var(--text-muted);
+  color: var(--muted);
   pointer-events: none;
 }
 
@@ -277,7 +277,7 @@ function getNumber(event: Event) {
 .empty {
   margin: 0;
   padding: 0 12px 12px;
-  color: var(--text-muted);
+  color: var(--muted);
 }
 
 input[type='number']::-webkit-inner-spin-button {

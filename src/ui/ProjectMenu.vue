@@ -178,7 +178,7 @@ li {
 
 li:hover,
 .menu button:hover {
-  background: var(--accent-soft);
+  background: var(--selected);
 }
 
 li.current {
@@ -189,7 +189,7 @@ hr {
   width: 100%;
   margin: 4px 0;
   border: none;
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--divider);
 }
 
 .menu button {
@@ -197,6 +197,6 @@ hr {
 }
 
 .danger {
-  color: var(--error);
+  color: var(--bad);
 }
 </style>

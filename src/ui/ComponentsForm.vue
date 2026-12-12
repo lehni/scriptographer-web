@@ -200,7 +200,7 @@ function getChecked(event: Event) {
 
 .label {
   flex: 0 0 64px;
-  color: var(--text-muted);
+  color: var(--muted);
 }
 
 .row input:not([type='checkbox']),
@@ -218,7 +218,7 @@ function getChecked(event: Event) {
 }
 
 button {
-  background: var(--field);
+  background: var(--sunken);
 }
 
 .text {
@@ -229,6 +229,6 @@ hr {
   width: 100%;
   margin: 0;
   border: none;
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--divider);
 }
 </style>

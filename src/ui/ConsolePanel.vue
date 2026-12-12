@@ -1,18 +1,29 @@
 <template>
-  <section class="console-panel">
+  <section class="console-panel" :class="{ open }">
     <div class="section-title">
+      <button
+        class="icon"
+        :title="open ? 'Hide Console' : 'Show Console'"
+        @click="open = !open"
+      >
+        <Icon name="chevron" :size="14" :class="{ open }" />
+      </button>
       Console
+      <span v-if="!open && last" class="last" :class="last.kind">
+        {{ last.text }}
+      </span>
+      <span class="spacer" />
       <button :disabled="!output.lines.value.length" @click="output.clear()">
         Clear
       </button>
     </div>
-    <pre ref="text" @scroll="onScroll"><span
+    <pre v-show="open" ref="text" @scroll="onScroll"><span
       v-for="(line, index) in output.lines.value"
       :key="index"
       :class="line.kind"
     >{{ line.text }}
 </span></pre>
-    <label class="entry">
+    <label v-show="open" class="entry">
       <span>›</span>
       <input
         v-model="code"
@@ -27,13 +38,18 @@
 </template>
 
 <script setup lang="ts">
-import { nextTick, ref, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import type { Console } from '../scripts/Console.ts'
+import Icon from './Icon.vue'
 
 // Not `console`, which templates read as the global:
 const { output } = defineProps<{ output: Console }>()
 
 const emit = defineEmits<{ evaluate: [code: string] }>()
+
+// Closed, the console is its head, showing the last line:
+const open = defineModel<boolean>('open', { required: true })
+const last = computed(() => output.lines.value.at(-1))
 
 const code = ref('')
 // What was typed before, to recall with the arrow keys:
@@ -64,7 +80,7 @@ function onScroll() {
   isFollowing = scrollHeight - scrollTop - clientHeight < 4
 }
 
-watch(output.lines, async () => {
+watch([output.lines, open], async () => {
   if (isFollowing) {
     await nextTick()
     text.value!.scrollTop = text.value!.scrollHeight
@@ -77,25 +93,54 @@ watch(output.lines, async () => {
   display: flex;
   flex-direction: column;
   min-height: 0;
+  background: var(--panel);
+}
+
+.console-panel.open {
+  height: 200px;
+}
+
+.section-title {
+  justify-content: flex-start;
+  gap: 4px;
+  flex: none;
+  height: 28px;
+  padding-left: 4px;
+}
+
+.icon svg.open {
+  transform: rotate(90deg);
+}
+
+.last {
+  min-width: 0;
+  margin-left: 6px;
+  overflow: hidden;
+  color: var(--faint);
+  font: 11px var(--mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.spacer {
+  flex: 1;
 }
 
 pre {
   flex: 1;
-  margin: 0 6px 6px;
-  padding: 6px 10px;
+  margin: 0;
+  padding: 2px 10px 6px;
   overflow: auto;
-  border-radius: var(--radius);
-  background: var(--field);
-  font: 11px/1.5 var(--mono);
+  font: 11px/1.65 var(--mono);
   white-space: pre-wrap;
 }
 
 .error {
-  color: var(--error);
+  color: var(--bad);
 }
 
 .input {
-  color: var(--text-muted);
+  color: var(--muted);
 }
 
 .input::before {
@@ -106,16 +151,17 @@ label.entry {
   display: flex;
   align-items: center;
   gap: 6px;
-  margin: 0 6px 6px;
-  padding: 0 10px;
+  margin: 0 8px 8px;
+  padding: 0 8px;
+  border: 1px solid var(--edge);
   border-radius: var(--radius);
-  background: var(--field);
+  background: var(--sunken);
   font: 11px/1.5 var(--mono);
 }
 
 label.entry input {
   flex: 1;
-  height: 28px;
+  height: 24px;
   border: 0;
   outline: 0;
   background: none;

@@ -3,13 +3,6 @@
     <!-- The artboard is the shell's, not an item of the project: -->
     <div class="artboard" :style="artboardStyle" />
     <canvas ref="canvas" />
-    <div v-if="zoomPan" class="zoom card">
-      <button class="icon" title="Zoom out (−)" @click="zoomBy(0.5)">−</button>
-      <button title="Zoom to fit (⇧1)" @click="fit">
-        {{ Math.round(zoomPan.zoom.value * 100) }}%
-      </button>
-      <button class="icon" title="Zoom in (+)" @click="zoomBy(2)">+</button>
-    </div>
   </div>
 </template>
 
@@ -276,7 +269,18 @@ async function exportPNG(scale = 2) {
   downloadFile(blob, `${getFileName(url)}.png`)
 }
 
-defineExpose({ commands, importSVG, exportSVG, exportPNG, fit, save })
+const zoom = computed(() => zoomPan.value?.zoom.value ?? 1)
+
+defineExpose({
+  commands,
+  importSVG,
+  exportSVG,
+  exportPNG,
+  fit,
+  zoom,
+  zoomBy,
+  save
+})
 
 // Whether the keys of a command, as the palette shows them, are pressed.
 // Digits go by their place, since shift changes what they type:
@@ -304,37 +308,14 @@ const keyNames: Record<string, string[]> = {
 .project-view {
   position: relative;
   overflow: hidden;
+  background: var(--canvas);
 }
 
 .artboard {
   position: absolute;
   transform-origin: 0 0;
   background: white;
-  box-shadow:
-    0 1px 3px rgb(0 0 0 / 0.08),
-    0 8px 30px rgb(0 0 0 / 0.06);
-}
-
-.zoom {
-  position: absolute;
-  right: 12px;
-  bottom: 12px;
-  display: flex;
-  padding: 3px;
-  font-variant-numeric: tabular-nums;
-}
-
-.zoom button {
-  height: 28px;
-}
-
-.zoom button:not(.icon) {
-  min-width: 52px;
-}
-
-.zoom .icon {
-  width: 28px;
-  font-size: 15px;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.12);
 }
 
 canvas {

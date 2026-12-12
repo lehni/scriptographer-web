@@ -9,6 +9,9 @@
       <button class="icon" title="Download" @click="emit('download')">
         <Icon name="download" :size="14" />
       </button>
+      <button title="Back to the panels" @click="emit('close')">
+        <Icon name="panel" :size="14" /> Design
+      </button>
       <button v-if="isRunning" title="Stop" @click="emit('stop')">
         <Icon name="stop" :size="14" /> Stop
       </button>
@@ -48,6 +51,7 @@ const emit = defineEmits<{
   stop: []
   download: []
   share: []
+  close: []
 }>()
 
 const container = useTemplateRef('container')
@@ -91,7 +95,7 @@ onMounted(() => {
 const theme = EditorView.theme({
   '&': {
     height: '100%',
-    background: 'var(--field)',
+    background: 'var(--sunken)',
     color: 'var(--text)',
     fontSize: '12px'
   },
@@ -99,33 +103,33 @@ const theme = EditorView.theme({
   '.cm-scroller': { fontFamily: 'var(--mono)', lineHeight: '1.6' },
   '.cm-content': { caretColor: 'var(--accent)' },
   '.cm-gutters': {
-    background: 'var(--field)',
-    color: 'var(--text-muted)',
+    background: 'var(--sunken)',
+    color: 'var(--muted)',
     border: 'none'
   },
   '.cm-activeLine, .cm-activeLineGutter': { background: 'transparent' },
-  '&.cm-focused .cm-activeLine': { background: 'var(--hover)' },
+  '&.cm-focused .cm-activeLine': { background: 'var(--control)' },
   '.cm-selectionBackground, &.cm-focused .cm-selectionBackground, ::selection':
-    { background: 'var(--accent-soft) !important' },
+    { background: 'var(--selected) !important' },
   '.cm-cursor': { borderLeftColor: 'var(--accent)' },
   '.cm-tooltip': {
     border: 'none',
     borderRadius: 'var(--radius)',
-    background: 'var(--surface)',
+    background: 'var(--panel)',
     boxShadow: 'var(--shadow-raised)'
   },
   '.cm-tooltip-autocomplete > ul > li[aria-selected]': {
-    background: 'var(--accent-soft)',
+    background: 'var(--selected)',
     color: 'var(--text)'
   },
-  '.cm-matchingBracket': { background: 'var(--accent-soft)' }
+  '.cm-matchingBracket': { background: 'var(--selected)' }
 })
 
 const highlightStyle = HighlightStyle.define([
   { tag: [tags.keyword, tags.operatorKeyword], color: 'var(--code-keyword)' },
   { tag: [tags.string, tags.regexp], color: 'var(--code-string)' },
   { tag: [tags.number, tags.bool, tags.null], color: 'var(--code-number)' },
-  { tag: tags.comment, color: 'var(--text-muted)', fontStyle: 'italic' },
+  { tag: tags.comment, color: 'var(--muted)', fontStyle: 'italic' },
   {
     tag: [tags.function(tags.variableName), tags.function(tags.propertyName)],
     color: 'var(--code-function)'

@@ -180,15 +180,15 @@ li {
 }
 
 li:hover {
-  background: var(--hover);
+  background: var(--control);
 }
 
 li.selected {
-  background: var(--selection);
+  background: var(--selected);
 }
 
 .kind {
-  color: var(--text-muted);
+  color: var(--muted);
 }
 
 li.running .kind,
@@ -216,7 +216,7 @@ input {
 .action {
   width: 22px;
   height: 22px;
-  color: var(--text-muted);
+  color: var(--muted);
   visibility: hidden;
 }
 
@@ -227,7 +227,7 @@ li.running .run {
 
 .startup {
   display: flex;
-  color: var(--text-muted);
+  color: var(--muted);
 }
 
 .backdrop {
@@ -252,7 +252,7 @@ li.running .run {
 }
 
 .menu button:hover {
-  background: var(--accent-soft);
+  background: var(--selected);
 }
 
 .check {
@@ -264,10 +264,10 @@ hr {
   width: 100%;
   margin: 4px 0;
   border: none;
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--divider);
 }
 
 .danger {
-  color: var(--error);
+  color: var(--bad);
 }
 </style>

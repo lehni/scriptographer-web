@@ -20,6 +20,7 @@ import {
   BringToFront,
   Check,
   ChevronRight,
+  Circle,
   Code,
   Copy,
   Download,
@@ -33,7 +34,10 @@ import {
   Link,
   Lock,
   LockOpen,
+  MousePointer2,
   MousePointerClick,
+  PanelRight,
+  PenTool,
   Play,
   Plus,
   Power,
@@ -41,9 +45,11 @@ import {
   Redo2,
   Search,
   SendToBack,
+  Slash,
   Spline,
   Square,
   SquareDashed,
+  SquareTerminal,
   Trash2,
   Type,
   Undo2,
@@ -90,7 +96,13 @@ const icons = {
   link: Link,
   chevron: ChevronRight,
   check: Check,
-  startup: Power
+  startup: Power,
+  pointer: MousePointer2,
+  ellipse: Circle,
+  line: Slash,
+  pen: PenTool,
+  console: SquareTerminal,
+  panel: PanelRight
 }
 
 export type Name = keyof typeof icons

@@ -53,14 +53,14 @@ const shown = computed(() =>
 
 .prompt {
   width: 280px;
-  border-radius: var(--radius-card);
-  background: var(--surface);
+  border-radius: var(--radius-surface);
+  background: var(--panel);
   box-shadow: var(--shadow-raised);
 }
 
 header {
   padding: 8px;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--divider);
   font-weight: 600;
 }
 

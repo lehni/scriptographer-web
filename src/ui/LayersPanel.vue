@@ -283,7 +283,7 @@ li {
 }
 
 li:hover {
-  background: var(--hover);
+  background: var(--control);
 }
 
 .layer {
@@ -295,7 +295,7 @@ li:hover {
 }
 
 .item.selected {
-  background: var(--selection);
+  background: var(--selected);
 }
 
 .disclosure {
@@ -304,7 +304,7 @@ li:hover {
   height: 20px;
   margin-left: -6px;
   padding: 0;
-  color: var(--text-muted);
+  color: var(--muted);
   transition: transform 0.1s;
 }
 
@@ -319,7 +319,7 @@ input.name {
   padding: 0 4px;
   border: 1px solid var(--accent);
   border-radius: 4px;
-  background: var(--field);
+  background: var(--sunken);
   font: inherit;
 }
 
@@ -336,7 +336,7 @@ li.drop-into {
 }
 
 .kind {
-  color: var(--text-muted);
+  color: var(--muted);
 }
 
 .name {
@@ -353,7 +353,7 @@ li.drop-into {
 :deep(.toggle) {
   width: 22px;
   height: 22px;
-  color: var(--text-muted);
+  color: var(--muted);
   visibility: hidden;
 }
 

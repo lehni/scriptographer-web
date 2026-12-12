@@ -1,11 +1,11 @@
 <template>
-  <section class="palette" :style="{ left: `${x}px`, top: `${y}px` }">
-    <header @pointerdown="startMove">
-      <span>{{ palette.title }}</span>
-      <button title="Close" @pointerdown.stop @click="emit('event', 'close')">
-        ×
+  <section class="palette">
+    <div class="section-title">
+      {{ palette.title }}
+      <button class="icon" title="Close" @click="emit('event', 'close')">
+        <Icon name="close" :size="14" />
       </button>
-    </header>
+    </div>
     <ComponentsForm
       :components="palette.components"
       @change="(name, value) => emit('event', 'change', name, value)"
@@ -15,63 +15,19 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
 import type { Palette } from '../scripts/core.ts'
 import ComponentsForm from './ComponentsForm.vue'
+import Icon from './Icon.vue'
 
-const { palette, position } = defineProps<{
-  palette: Palette
-  position: { x: number; y: number }
-}>()
+const { palette } = defineProps<{ palette: Palette }>()
 
 const emit = defineEmits<{
   event: [type: 'change' | 'click' | 'close', name?: string, value?: unknown]
 }>()
-
-const x = ref(position.x)
-const y = ref(position.y)
-
-function startMove(event: PointerEvent) {
-  const header = event.currentTarget as HTMLElement
-  const from = { x: event.clientX - x.value, y: event.clientY - y.value }
-  header.setPointerCapture(event.pointerId)
-  const move = (event: PointerEvent) => {
-    x.value = event.clientX - from.x
-    y.value = event.clientY - from.y
-  }
-  header.addEventListener('pointermove', move)
-  header.addEventListener(
-    'pointerup',
-    () => header.removeEventListener('pointermove', move),
-    { once: true }
-  )
-}
 </script>
 
 <style scoped>
 .palette {
-  position: absolute;
-  z-index: 10;
-  width: 220px;
-  border-radius: var(--radius-card);
-  background: var(--surface);
-  box-shadow: var(--shadow-raised);
-}
-
-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 4px 4px 4px 8px;
-  border-bottom: 1px solid var(--border);
-  font-weight: 600;
-  cursor: move;
-  user-select: none;
-}
-
-header button {
-  padding: 0 6px;
-  border: none;
-  background: none;
+  border-top: 1px solid var(--divider);
 }
 </style>

@@ -104,8 +104,8 @@ function choose(command?: Command) {
   align-items: center;
   gap: 8px;
   padding: 0 14px;
-  border-bottom: 1px solid var(--border);
-  color: var(--text-muted);
+  border-bottom: 1px solid var(--divider);
+  color: var(--muted);
 }
 
 .search input {
@@ -136,11 +136,11 @@ li {
 }
 
 li.active {
-  background: var(--accent-soft);
+  background: var(--selected);
 }
 
 .kind {
-  color: var(--text-muted);
+  color: var(--muted);
 }
 
 .label {
@@ -148,6 +148,6 @@ li.active {
 }
 
 .none {
-  color: var(--text-muted);
+  color: var(--muted);
 }
 </style>

@@ -1,52 +1,60 @@
-/* The shell's look: quiet cards around the work, one accent for what's live. */
+/* VectorCraft's look: its Modern tokens, light and dark, and compact sizes. */
 :root {
-  --background: #ececea;
-  --surface: #ffffff;
-  --field: #f3f3f1;
-  --hover: #f0f0ee;
-  --text: #1b1b19;
-  --text-muted: #77776f;
-  --border: #e3e3df;
-  --accent: #3355ff;
-  --accent-soft: #e9edff;
+  --background: #e6e9ee;
+  --canvas: #dfe3e9;
+  --panel: #f3f5f8;
+  --sunken: #ffffff;
+  --control: #e3e7ed;
+  --selected: #eed2d0;
+  --pressed: #edcbc8;
+  --accent: #d9472f;
   --accent-text: #ffffff;
-  --error: #d92d20;
-  --selection: #e9edff;
-  --code-keyword: #9b2fae;
-  --code-string: #1a7f37;
-  --code-number: #0b6bcb;
-  --code-function: #3355ff;
+  --text: #1b1f27;
+  --muted: #464c58;
+  --faint: #545b68;
+  --disabled: #9aa1ad;
+  --divider: #dde1e8;
+  --edge: #c3c9d3;
+  --border: #d0d5dd;
+  --bad: #e34850;
+  --code-keyword: #b03fc4;
+  --code-string: #16955a;
+  --code-number: #c0621a;
+  --code-function: #2f6fe0;
   --code-definition: #b35900;
-  --shadow: 0 1px 2px rgb(0 0 0 / 0.06), 0 4px 16px rgb(0 0 0 / 0.06);
-  --shadow-raised: 0 2px 4px rgb(0 0 0 / 0.08), 0 12px 40px rgb(0 0 0 / 0.16);
-  --radius: 6px;
-  --radius-card: 12px;
+  --shadow-raised: 0 4px 14px rgb(0 0 0 / 0.12);
+  --radius: 5px;
+  --radius-surface: 8px;
   --mono: ui-monospace, 'SF Mono', Menlo, monospace;
-  font: 12px/1.4 system-ui, -apple-system, sans-serif;
+  font: 12px/17px Inter, system-ui, -apple-system, sans-serif;
   color: var(--text);
   -webkit-font-smoothing: antialiased;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #161615;
-    --surface: #222221;
-    --field: #2c2c2a;
-    --hover: #2c2c2a;
-    --text: #ececea;
-    --text-muted: #94948c;
-    --border: #333331;
-    --accent: #5b78ff;
-    --accent-soft: #283058;
-    --error: #ff7b72;
-    --selection: #283058;
+    --background: #0b0d12;
+    --canvas: #101217;
+    --panel: #181b22;
+    --sunken: #0f1116;
+    --control: #282d37;
+    --selected: #4c2e2e;
+    --pressed: #593330;
+    --accent: #f06a52;
+    --text: #dfe4ec;
+    --muted: #b5bcc7;
+    --faint: #a1a8b4;
+    --disabled: #5a6271;
+    --divider: #232832;
+    --edge: #2c323e;
+    --border: #06070a;
+    --bad: #ff7b72;
     --code-keyword: #d68cf0;
-    --code-string: #7ee0a1;
-    --code-number: #79c0ff;
-    --code-function: #8da2ff;
+    --code-string: #6fd39b;
+    --code-number: #f5b06b;
+    --code-function: #7aa8ff;
     --code-definition: #ffb86b;
-    --shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 4px 16px rgb(0 0 0 / 0.25);
-    --shadow-raised: 0 2px 4px rgb(0 0 0 / 0.3), 0 12px 40px rgb(0 0 0 / 0.5);
+    --shadow-raised: 0 4px 14px rgb(0 0 0 / 0.5);
   }
 }
 
@@ -67,10 +75,10 @@ button {
   align-items: center;
   justify-content: center;
   gap: 4px;
-  height: 26px;
+  height: 24px;
   padding: 0 8px;
   border: none;
-  border-radius: var(--radius);
+  border-radius: 4px;
   background: none;
   color: inherit;
   font: inherit;
@@ -78,7 +86,7 @@ button {
 }
 
 button:hover:not(:disabled) {
-  background: var(--hover);
+  background: var(--control);
 }
 
 button:disabled {
@@ -107,10 +115,10 @@ textarea {
   box-sizing: border-box;
   height: 26px;
   padding: 0 6px;
-  border: 1px solid transparent;
+  border: 1px solid var(--edge);
   border-radius: var(--radius);
   outline: none;
-  background: var(--field);
+  background: var(--sunken);
   color: inherit;
   font: inherit;
 }
@@ -130,7 +138,7 @@ input[type='color'] {
   width: 26px;
   height: 26px;
   padding: 0;
-  border: 1px solid var(--border);
+  border: 1px solid var(--edge);
   border-radius: var(--radius);
   background: none;
 }
@@ -156,31 +164,40 @@ input[type='checkbox'] {
 kbd {
   padding: 1px 4px;
   border-radius: 4px;
-  background: var(--field);
-  color: var(--text-muted);
-  font: 11px system-ui, sans-serif;
+  background: var(--control);
+  color: var(--faint);
+  font: 10.5px Inter, system-ui, sans-serif;
 }
 
-/* A panel that floats over the stage: */
+/* A surface that floats over the work, as menus do: */
 .card {
-  border-radius: var(--radius-card);
-  background: var(--surface);
-  box-shadow: var(--shadow);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-surface);
+  background: var(--panel);
+  box-shadow: var(--shadow-raised);
 }
 
-/* Tabs on a panel's head, as plain words: */
+/* The tabs on a panel's head: */
 .tabs {
   display: flex;
+  align-items: center;
   gap: 2px;
+  flex: none;
+  height: 35px;
+  padding: 0 6px 0 8px;
 }
 
 .tabs button {
-  color: var(--text-muted);
-  font-weight: 500;
+  height: 25px;
+  padding: 0 10px;
+  border-radius: var(--radius);
+  color: var(--muted);
 }
 
 .tabs button.active {
+  background: var(--control);
   color: var(--text);
+  font-weight: 600;
 }
 
 .section-title {
@@ -188,6 +205,6 @@ kbd {
   align-items: center;
   justify-content: space-between;
   height: 32px;
-  padding: 0 8px 0 12px;
+  padding: 0 6px 0 10px;
   font-weight: 600;
 }
