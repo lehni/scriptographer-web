@@ -15,7 +15,7 @@ export default defineConfig({
         test: {
           name: 'node',
           include: ['tests/**/*.test.ts'],
-          exclude: ['tests/scripts/**'],
+          exclude: ['tests/browser/**'],
           setupFiles: ['tests/setup.ts']
         }
       },
@@ -24,7 +24,7 @@ export default defineConfig({
         extends: true,
         test: {
           name: 'browser',
-          include: ['tests/scripts/**/*.test.ts'],
+          include: ['tests/browser/**/*.test.ts'],
           browser: {
             enabled: true,
             headless: true,

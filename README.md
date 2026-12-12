@@ -29,7 +29,7 @@ The shell holds the project as records and is a Paper.js host through `paper/hos
 
 ## Scripts
 
-Scripts run in the page, through [Scriptographer Core](https://github.com/lehni/scriptographer-core)'s bundle, which `pnpm core <folder>` copies from a checkout into `vendor/`, with the commit it comes from. `tests/scripts/core.test.ts` pins how it loads and runs scripts:
+Scripts run in the page, through [Scriptographer Core](https://github.com/lehni/scriptographer-core)'s bundle, which `pnpm core <folder>` copies from a checkout into `vendor/`, with the commit it comes from. `tests/browser/core.test.ts` pins how it loads and runs scripts:
 
 - **The bundles are scripts, not modules.** `src/scripts/core.ts` loads them in order: acorn, `scriptographer-web.js`, `scriptographer.js`. They read `paper` (the shell's scope) and the natives (`__scriptographer`) from the global object, and the bundle adds to the natives what the shell calls: `executeScript()`, `callHandler()`, `setScript()`, `formatError()` and the rest.
 - **One Paper.js.** The bundle uses the shell's, so a script's items are the shell's classes.
