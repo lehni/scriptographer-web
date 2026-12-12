@@ -217,6 +217,10 @@ function getChecked(event: Event) {
   font-variant-numeric: tabular-nums;
 }
 
+button {
+  background: var(--field);
+}
+
 .text {
   margin: 0;
 }

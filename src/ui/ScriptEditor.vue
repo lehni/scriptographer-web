@@ -13,18 +13,23 @@
         <Icon name="play" :size="14" /> Run
       </button>
     </div>
-    <textarea
-      :value="source"
-      spellcheck="false"
-      autocapitalize="off"
-      autocomplete="off"
-      @input="onInput"
-      @keydown="onKeyDown"
-    />
+    <div ref="container" class="code" />
   </section>
 </template>
 
 <script setup lang="ts">
+import { onBeforeUnmount, onMounted, useTemplateRef } from 'vue'
+import { indentWithTab } from '@codemirror/commands'
+import { javascript } from '@codemirror/lang-javascript'
+import {
+  HighlightStyle,
+  indentUnit,
+  syntaxHighlighting
+} from '@codemirror/language'
+import { EditorState } from '@codemirror/state'
+import { EditorView, keymap } from '@codemirror/view'
+import { tags } from '@lezer/highlight'
+import { basicSetup } from 'codemirror'
 import { getFileName } from '../scripts/useScripts.ts'
 import Icon from './Icon.vue'
 
@@ -41,22 +46,88 @@ const emit = defineEmits<{
   download: []
 }>()
 
-function onInput(event: Event) {
-  emit('change', (event.target as HTMLTextAreaElement).value)
-}
+const container = useTemplateRef('container')
 
-function onKeyDown(event: KeyboardEvent) {
-  const textarea = event.target as HTMLTextAreaElement
-  if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
-    event.preventDefault()
-    emit('run')
-  } else if (event.key === 'Tab' && !event.metaKey && !event.ctrlKey) {
-    event.preventDefault()
-    // As typed, so that the textarea's own undo keeps it:
-    document.execCommand('insertText', false, '  ')
-    emit('change', textarea.value)
-  }
-}
+onMounted(() => {
+  const view = new EditorView({
+    parent: container.value!,
+    state: EditorState.create({
+      doc: source,
+      extensions: [
+        keymap.of([
+          {
+            key: 'Mod-Enter',
+            run: () => {
+              emit('run')
+              return true
+            }
+          },
+          indentWithTab
+        ]),
+        basicSetup,
+        javascript(),
+        syntaxHighlighting(highlightStyle),
+        EditorState.tabSize.of(2),
+        indentUnit.of('  '),
+        EditorView.updateListener.of(update => {
+          if (update.docChanged) {
+            emit('change', update.state.doc.toString())
+          }
+        }),
+        theme
+      ]
+    })
+  })
+  onBeforeUnmount(() => view.destroy())
+})
+</script>
+
+<script lang="ts">
+// The editor in the shell's colours, which follow light and dark:
+const theme = EditorView.theme({
+  '&': {
+    height: '100%',
+    background: 'var(--field)',
+    color: 'var(--text)',
+    fontSize: '12px'
+  },
+  '&.cm-focused': { outline: 'none' },
+  '.cm-scroller': { fontFamily: 'var(--mono)', lineHeight: '1.6' },
+  '.cm-content': { caretColor: 'var(--accent)' },
+  '.cm-gutters': {
+    background: 'var(--field)',
+    color: 'var(--text-muted)',
+    border: 'none'
+  },
+  '.cm-activeLine, .cm-activeLineGutter': { background: 'transparent' },
+  '&.cm-focused .cm-activeLine': { background: 'var(--hover)' },
+  '.cm-selectionBackground, &.cm-focused .cm-selectionBackground, ::selection':
+    { background: 'var(--accent-soft) !important' },
+  '.cm-cursor': { borderLeftColor: 'var(--accent)' },
+  '.cm-tooltip': {
+    border: 'none',
+    borderRadius: 'var(--radius)',
+    background: 'var(--surface)',
+    boxShadow: 'var(--shadow-raised)'
+  },
+  '.cm-tooltip-autocomplete > ul > li[aria-selected]': {
+    background: 'var(--accent-soft)',
+    color: 'var(--text)'
+  },
+  '.cm-matchingBracket': { background: 'var(--accent-soft)' }
+})
+
+const highlightStyle = HighlightStyle.define([
+  { tag: [tags.keyword, tags.operatorKeyword], color: 'var(--code-keyword)' },
+  { tag: [tags.string, tags.regexp], color: 'var(--code-string)' },
+  { tag: [tags.number, tags.bool, tags.null], color: 'var(--code-number)' },
+  { tag: tags.comment, color: 'var(--text-muted)', fontStyle: 'italic' },
+  {
+    tag: [tags.function(tags.variableName), tags.function(tags.propertyName)],
+    color: 'var(--code-function)'
+  },
+  { tag: tags.definition(tags.variableName), color: 'var(--code-definition)' }
+])
 </script>
 
 <style scoped>
@@ -75,15 +146,11 @@ function onKeyDown(event: KeyboardEvent) {
   text-overflow: ellipsis;
 }
 
-textarea {
+.code {
   flex: 1;
-  resize: none;
+  min-height: 0;
   margin: 0 6px;
-  padding: 8px 10px;
-  border: 1px solid transparent;
-  background: var(--field);
-  font: 12px/1.55 var(--mono);
-  tab-size: 2;
-  white-space: pre;
+  overflow: hidden;
+  border-radius: var(--radius);
 }
 </style>
