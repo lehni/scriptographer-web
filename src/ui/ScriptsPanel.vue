@@ -26,7 +26,7 @@
           <button
             class="icon action"
             title="Delete"
-            @click.stop="onRemove(url)"
+            @click.stop="emit('remove', url)"
           >
             <Icon name="close" :size="12" />
           </button>
@@ -59,6 +59,7 @@ const emit = defineEmits<{
   select: [url: string]
   run: [url: string]
   stop: []
+  remove: [url: string]
 }>()
 
 const renaming = ref<string | null>(null)
@@ -88,12 +89,6 @@ function finishRename(event: Event) {
         alert((error as Error).message)
       }
     }
-  }
-}
-
-function onRemove(url: string) {
-  if (confirm(`Delete '${getFileName(url)}'? This can't be undone.`)) {
-    scripts.remove(url)
   }
 }
 </script>

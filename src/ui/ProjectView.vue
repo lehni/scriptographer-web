@@ -14,9 +14,14 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, shallowRef, useTemplateRef } from 'vue'
 import {
-  useDebounceFn,
+  computed,
+  onBeforeUnmount,
+  onMounted,
+  shallowRef,
+  useTemplateRef
+} from 'vue'
+import {
   useEventListener,
   useResizeObserver
 } from '@vueuse/core'
@@ -26,6 +31,8 @@ import { serializeRoot } from '../project/records.ts'
 import type { Root } from '../project/records.ts'
 import type { Storage } from '../storage/Storage.ts'
 import { scope } from '../scope.ts'
+import { getFileName } from '../scripts/useScripts.ts'
+import { downloadFile, isEditing } from './dom.ts'
 import { useZoomPan } from './useZoomPan.ts'
 
 const { root, url, storage } = defineProps<{
@@ -68,8 +75,7 @@ useResizeObserver(container, ([{ contentRect }]) => {
 
 useEventListener(document, 'keydown', (event: KeyboardEvent) => {
   // Fields keep their own keys:
-  const target = event.target as Element
-  if (!target.closest('input, textarea, [contenteditable]')) {
+  if (!isEditing(event.target)) {
     const isCommand = event.metaKey || event.ctrlKey
     if (isCommand && event.key.toLowerCase() === 'z') {
       event.preventDefault()
@@ -90,12 +96,21 @@ useEventListener(document, 'keydown', (event: KeyboardEvent) => {
   }
 })
 
-const saveLater = useDebounceFn(save, 500)
+// Saves at most every 500 ms, also while an animation changes the project:
+let saveTimer: ReturnType<typeof setTimeout> | null = null
 
-// Also before the project closes or moves, so nothing waits to be saved:
+function saveLater() {
+  saveTimer ??= setTimeout(save, 500)
+}
+
+// Also before the project closes, moves or goes, so nothing waits:
 function save() {
+  clearTimeout(saveTimer!)
+  saveTimer = null
   return storage.write(url, serializeRoot(project.root))
 }
+
+onBeforeUnmount(() => clearTimeout(saveTimer!))
 
 function fit() {
   zoomPan.value!.fit(artboard)
@@ -113,11 +128,10 @@ async function importSVG(file: File) {
 
 function exportSVG() {
   const svg = project.exportSVG({ asString: true }) as string
-  const link = document.createElement('a')
-  link.href = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }))
-  link.download = `${decodeURIComponent(url.split('/').at(-1)!)}.svg`
-  link.click()
-  URL.revokeObjectURL(link.href)
+  downloadFile(
+    new Blob([svg], { type: 'image/svg+xml' }),
+    `${getFileName(url)}.svg`
+  )
 }
 
 defineExpose({ importSVG, exportSVG, fit, save })

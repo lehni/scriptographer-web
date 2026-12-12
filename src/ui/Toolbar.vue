@@ -10,13 +10,13 @@
       @click="url === running ? emit('stop') : emit('run', url)"
     >
       <Icon name="tool" :size="14" />
-      {{ getName(url) }}
+      {{ getScriptName(url) }}
     </button>
     <template v-if="running && !tools.includes(running)">
       <span class="divider" />
       <span class="running">
         <span class="pulse" />
-        {{ getName(running) }}
+        {{ getScriptName(running) }}
       </span>
       <button class="icon" title="Stop" @click="emit('stop')">
         <Icon name="stop" :size="14" />
@@ -31,7 +31,8 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { onKeyStroke } from '@vueuse/core'
-import { getFileName, isTool } from '../scripts/useScripts.ts'
+import { getFileName, getScriptName, isTool } from '../scripts/useScripts.ts'
+import { isEditing } from './dom.ts'
 import type { Scripts } from '../scripts/useScripts.ts'
 import Icon from './Icon.vue'
 
@@ -53,7 +54,7 @@ onKeyStroke(
     !event.metaKey &&
     !event.ctrlKey &&
     !event.shiftKey &&
-    !(event.target as Element).closest('input, textarea, [contenteditable]')
+    !isEditing(event.target)
   ),
   event => {
     const url = tools.value[+event.key - 1]
@@ -63,10 +64,6 @@ onKeyStroke(
     }
   }
 )
-
-function getName(url: string) {
-  return getFileName(url).replace(/\.js$/, '')
-}
 </script>
 
 <style scoped>

@@ -180,6 +180,20 @@ describe('ScriptRunner', () => {
     expect(project.activeLayer.children).toEqual([])
   })
 
+  it('leaves a script that was stopped while it waited', async () => {
+    const running = runner.run(
+      `${directory}Wait.js`,
+      `await new Promise(resolve => { globalThis.resume = resolve })
+      Path.circle([0, 0], 5)`
+    )
+    await new Promise(resolve => setTimeout(resolve, 10))
+    runner.stop()
+    ;(globalThis as any).resume()
+    await running
+    expect(runner.running.value).toBeNull()
+    expect(project.history.canUndo).toBe(false)
+  })
+
   it('stops the script before when another one runs', async () => {
     await runner.run(`${directory}One.js`, "function onStop() { print('one') }")
     await runner.run(`${directory}Two.js`, "print('two')")

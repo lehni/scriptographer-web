@@ -8,14 +8,14 @@
       />
       <footer>
         <button type="button" @click="emit('answer', null)">Cancel</button>
-        <button type="submit" autofocus>OK</button>
+        <button ref="ok" type="submit">OK</button>
       </footer>
     </form>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, reactive } from 'vue'
+import { computed, onMounted, reactive, useTemplateRef } from 'vue'
 import ComponentsForm from './ComponentsForm.vue'
 import type { Component } from './ComponentsForm.vue'
 
@@ -30,6 +30,10 @@ const emit = defineEmits<{ answer: [values: Record<string, unknown> | null] }>()
 const values = reactive(
   Object.fromEntries(components.map(({ name, value }) => [name, value]))
 )
+
+// `autofocus` works only once in a page, so for the keys to reach the form:
+const ok = useTemplateRef('ok')
+onMounted(() => ok.value!.focus())
 
 const shown = computed(() =>
   components.map(component => ({ ...component, value: values[component.name] }))

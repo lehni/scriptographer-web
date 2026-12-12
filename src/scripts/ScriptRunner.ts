@@ -2,6 +2,7 @@ import { shallowRef } from 'vue'
 import type { PaperScope } from 'paper/hosted'
 import type { Project } from '../project/Project.ts'
 import { createScriptScope } from '../scope.ts'
+import { getScriptName } from './useScripts.ts'
 import type { Storage } from '../storage/Storage.ts'
 import type { Core } from './core.ts'
 
@@ -43,26 +44,30 @@ export class ScriptRunner {
     this.#preferences = (
       ((await this.storage.getSetting(`preferences:${url}`)) as string) ?? null
     )
-    this.#scope = createScriptScope(project)
+    const scope = createScriptScope(project)
+    this.#scope = scope
     this.running.value = url
     this.#isLoading = true
     core.setScript(null, null, this.#preferences)
     try {
-      await core.executeScript(this.#scope, source, url)
+      await core.executeScript(scope, source, url)
     } catch (error) {
       this.onError(error, url)
     }
-    this.#isLoading = false
-    this.#commit()
-    // The view sends its mouse and key events to its scope's tool:
-    view.scope.tool = this.#scope.tool
-    // After the script's own frame handler, so that each frame's changes are
-    // a step:
-    view.on({
-      frame: this.#commit,
-      mousedown: this.#startDrag,
-      mouseup: this.#endDrag
-    })
+    // Unless it was stopped while it waited, as for a prompt:
+    if (this.#scope === scope) {
+      this.#isLoading = false
+      this.#commit()
+      // The view sends its mouse and key events to its scope's tool:
+      view.scope.tool = scope.tool
+      // After the script's own frame handler, so that each frame's changes
+      // are a step:
+      view.on({
+        frame: this.#commit,
+        mousedown: this.#startDrag,
+        mouseup: this.#endDrag
+      })
+    }
   }
 
   stop() {
@@ -104,7 +109,7 @@ export class ScriptRunner {
   #commit = () => {
     const url = this.running.value
     if (url && !this.#isLoading && !this.#isDragging) {
-      this.project.commit(getName(url))
+      this.project.commit(getScriptName(url))
       const preferences = this.core.getPreferences()
       if (preferences !== this.#preferences) {
         this.#preferences = preferences
@@ -112,9 +117,4 @@ export class ScriptRunner {
       }
     }
   }
-}
-
-// 'scriptographer://local/scripts/tools/Wobble.js' is 'Wobble':
-function getName(url: string) {
-  return decodeURIComponent(url.split('/').at(-1)!).replace(/\.[^.]+$/, '')
 }

@@ -45,8 +45,7 @@
 </template>
 
 <script setup lang="ts">
-import { nextTick, ref, useTemplateRef } from 'vue'
-import { computed } from 'vue'
+import { computed, nextTick, ref, useTemplateRef } from 'vue'
 import type { Storage } from '../storage/Storage.ts'
 import Icon from './Icon.vue'
 
@@ -83,7 +82,7 @@ function choose(entry: string) {
   }
 }
 
-async function create() {
+function create() {
   isOpen.value = false
   const taken = new Set(projects.value)
   let to = `${directory}Untitled`

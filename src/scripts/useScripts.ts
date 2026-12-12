@@ -149,3 +149,8 @@ export function isTool(source: string) {
 export function getFileName(url: string) {
   return decodeURIComponent(url.split('/').at(-1)!)
 }
+
+// 'scriptographer://local/scripts/tools/Wobble.js' is 'Wobble':
+export function getScriptName(url: string) {
+  return getFileName(url).replace(/\.[^.]+$/, '')
+}

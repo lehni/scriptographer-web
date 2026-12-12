@@ -55,6 +55,7 @@
         @select="edit"
         @run="run"
         @stop="stop"
+        @remove="removeScript"
       />
     </aside>
     <main class="stage">
@@ -182,6 +183,7 @@ import { createNatives } from './scripts/natives.ts'
 import { ScriptRunner } from './scripts/ScriptRunner.ts'
 import { getFileName, isTool, useScripts } from './scripts/useScripts.ts'
 import { scope } from './scope.ts'
+import { downloadFile } from './ui/dom.ts'
 import { BrowserStorage } from './storage/BrowserStorage.ts'
 import CommandPalette from './ui/CommandPalette.vue'
 import type { Command } from './ui/CommandPalette.vue'
@@ -239,18 +241,19 @@ const hasUnseenError = ref(false)
 const isCommandPaletteOpen = ref(false)
 // Counts the project's changes, for what reads its history:
 const projectVersion = ref(0)
-const isEmpty = computed(
-  () => (
-    projectVersion.value >= 0 &&
-    !!project.value?.layers.every(layer => !layer.children!.length)
-  )
-)
-const undoLabel = computed(
-  () => projectVersion.value && project.value?.history.undoLabel
-)
-const redoLabel = computed(
-  () => projectVersion.value && project.value?.history.redoLabel
-)
+// These read the project's version to update with its changes:
+const isEmpty = computed(() => {
+  projectVersion.value
+  return !!project.value?.layers.every(layer => !layer.children!.length)
+})
+const undoLabel = computed(() => {
+  projectVersion.value
+  return project.value?.history.undoLabel ?? null
+})
+const redoLabel = computed(() => {
+  projectVersion.value
+  return project.value?.history.redoLabel ?? null
+})
 const view = useTemplateRef('view')
 const scriptsPanel = useTemplateRef('scriptsPanel')
 const input = useTemplateRef('input')
@@ -289,6 +292,8 @@ async function removeProject() {
   stop()
   const entries = await storage.list('project', projectsDirectory)
   const next = entries.find(entry => entry.url !== url)
+  // What waits to be saved goes first, so it can't bring the project back:
+  await view.value!.save()
   await storage.remove(url)
   await openProject(next?.url ?? `${projectsDirectory}Untitled`, false)
 }
@@ -318,7 +323,13 @@ async function onLoadProject(loaded: Project) {
     project: loaded,
     storage,
     onError: report,
-    onStop: closePalettes
+    onStop() {
+      closePalettes()
+      // A prompt of a stopped script has no one to answer to:
+      if (question.value) {
+        answer(null)
+      }
+    }
   })
   // The tool used last comes back with the project:
   const tool = (await storage.getSetting('tool')) as string | undefined
@@ -367,14 +378,17 @@ async function create() {
 
 // Shares a script as a file, for others to drop into theirs:
 function download(url: string) {
-  const link = document.createElement('a')
-  link.href = URL.createObjectURL(
-    new Blob([scripts.read(url)!], { type: 'text/javascript' })
+  downloadFile(
+    new Blob([scripts.read(url)!], { type: 'text/javascript' }),
+    getFileName(url)
   )
-  link.download = getFileName(url)
-  link.click()
-  URL.revokeObjectURL(link.href)
 }
+
+// Nothing that waits to be saved is lost when the page goes:
+useEventListener(window, 'pagehide', () => {
+  scripts.flush()
+  view.value?.save()
+})
 
 // Dropped SVG files go into the project, and scripts into the scripts:
 useEventListener(window, 'dragover', event => event.preventDefault())
@@ -390,6 +404,18 @@ useEventListener(window, 'drop', async (event: DragEvent) => {
     }
   }
 })
+
+function removeScript(url: string) {
+  if (confirm(`Delete '${getFileName(url)}'? This can't be undone.`)) {
+    if (url === running.value) {
+      stop()
+    }
+    scripts.remove(url)
+    if (url === selected.value) {
+      selected.value = scripts.urls.value[0] ?? null
+    }
+  }
+}
 
 function addLayer() {
   scope.activate()
