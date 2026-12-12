@@ -11,7 +11,7 @@ The design is in `../PROPOSAL-web-host.md`, the plan in `../PLAN-web-host.md`.
 - **Several scripts run side by side,** each stopped on its own. Scripts with mouse handlers are tools, in the toolbar at the bottom: the number keys pick them, and a running tool that isn't picked keeps a dot. The others show next to them, each with its stop button.
 - **Palettes and prompts** that scripts open show over the canvas.
 - **Layers and Design:** the Layers tab shows the items, to select, hide and lock them; the Design tab changes what is selected: position, size, opacity, fill and stroke.
-- **The canvas:** scroll to pan, ⌘-scroll or pinch to zoom, hold space to drag. ⇧1 fits the artboard, ⇧0 is 100%. Drop SVG files to import them, and Export saves the project as SVG.
+- **The canvas:** scroll to pan, ⌘-scroll or pinch to zoom, hold space to drag. ⇧1 fits the artboard, ⇧0 is 100%. Drop SVG files to import them. Export saves the artboard as SVG, and ⌘K also has Export PNG, at twice the size.
 - **Editing,** for every tool: ⌫ deletes, ⌘A selects all, Escape none, ⌘D duplicates, ⌘G and ⇧⌘G group and ungroup, ⌘] and ⌘[ (with ⇧, to the end) arrange, the arrow keys nudge (with ⇧, by 10). Copy and paste go through the clipboard as SVG, so they also work to and from other apps.
 - **⌘K** finds and runs any script or command. Each script run, drag and change is one undo step, named in the undo button's tooltip.
 

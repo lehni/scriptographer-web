@@ -496,6 +496,7 @@ const commands = computed<Command[]>(() => [
   },
   { label: 'Import SVG…', icon: 'import', run: () => input.value!.click() },
   { label: 'Export SVG', icon: 'export', run: () => view.value!.exportSVG() },
+  { label: 'Export PNG', icon: 'export', run: () => view.value!.exportPNG() },
   { label: 'Undo', icon: 'undo', keys: '⌘Z', run: () => project.value?.undo() },
   {
     label: 'Redo',

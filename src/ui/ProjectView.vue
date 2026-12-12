@@ -187,15 +187,40 @@ async function importSVG(file: File) {
   project.commit('Import SVG')
 }
 
+// Both export the artboard, as it shows:
+function getSVG() {
+  return project.exportSVG({ asString: true, bounds: artboard }) as string
+}
+
 function exportSVG() {
-  const svg = project.exportSVG({ asString: true }) as string
   downloadFile(
-    new Blob([svg], { type: 'image/svg+xml' }),
+    new Blob([getSVG()], { type: 'image/svg+xml' }),
     `${getFileName(url)}.svg`
   )
 }
 
-defineExpose({ importSVG, exportSVG, fit, save })
+// At twice the size, for screens that have twice the pixels:
+async function exportPNG(scale = 2) {
+  const image = new Image()
+  image.src = URL.createObjectURL(
+    new Blob([getSVG()], { type: 'image/svg+xml' })
+  )
+  await image.decode()
+  URL.revokeObjectURL(image.src)
+  const canvas = document.createElement('canvas')
+  canvas.width = artboard.width * scale
+  canvas.height = artboard.height * scale
+  const context = canvas.getContext('2d')!
+  context.fillStyle = 'white'
+  context.fillRect(0, 0, canvas.width, canvas.height)
+  context.drawImage(image, 0, 0, canvas.width, canvas.height)
+  const blob = await new Promise<Blob>(resolve =>
+    canvas.toBlob(blob => resolve(blob!), 'image/png')
+  )
+  downloadFile(blob, `${getFileName(url)}.png`)
+}
+
+defineExpose({ importSVG, exportSVG, exportPNG, fit, save })
 </script>
 
 <style scoped>
