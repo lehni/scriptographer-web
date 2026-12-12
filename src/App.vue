@@ -162,7 +162,8 @@ import {
   reactive,
   ref,
   shallowRef,
-  useTemplateRef
+  useTemplateRef,
+  watch
 } from 'vue'
 import { Layer } from 'paper/hosted'
 import { onKeyStroke, useEventListener, useRafFn } from '@vueuse/core'
@@ -174,7 +175,7 @@ import { loadCore } from './scripts/core.ts'
 import type { Core } from './scripts/core.ts'
 import { createNatives } from './scripts/natives.ts'
 import { ScriptRunner } from './scripts/ScriptRunner.ts'
-import { getFileName, useScripts } from './scripts/useScripts.ts'
+import { getFileName, isTool, useScripts } from './scripts/useScripts.ts'
 import { scope } from './scope.ts'
 import { BrowserStorage } from './storage/BrowserStorage.ts'
 import CommandPalette from './ui/CommandPalette.vue'
@@ -308,7 +309,18 @@ async function onLoadProject(loaded: Project) {
     onError: report,
     onStop: closePalettes
   })
+  // The tool used last comes back with the project:
+  const tool = (await storage.getSetting('tool')) as string | undefined
+  if (tool && isTool(scripts.read(tool) ?? '')) {
+    run(tool)
+  }
 }
+
+watch(running, url => {
+  if (url && isTool(scripts.read(url) ?? '')) {
+    storage.setSetting('tool', url)
+  }
+})
 
 function answer(values: Record<string, unknown> | null) {
   question.value!.resolve(values)
