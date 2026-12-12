@@ -6,6 +6,7 @@
   --text-muted: #6f6f6a;
   --border: #d4d4d0;
   --error: #c42b1c;
+  --selection: #dcdcd8;
   --radius: 6px;
   font: 12px/1.4 system-ui, sans-serif;
   color: var(--text);
@@ -19,6 +20,7 @@
     --text-muted: #9a9a94;
     --border: #3d3d3a;
     --error: #ff7b72;
+    --selection: #3a3a37;
   }
 }
 

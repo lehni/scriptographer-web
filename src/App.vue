@@ -1,6 +1,11 @@
 <template>
-  <header>
+  <header class="toolbar">
+    <strong>Scriptographer</strong>
     <button @click="input?.click()">Import SVG…</button>
+    <button :disabled="!project" @click="view?.exportSVG()">Export SVG</button>
+    <span class="spacer" />
+    <button :disabled="!project" @click="project?.undo()">Undo</button>
+    <button :disabled="!project" @click="project?.redo()">Redo</button>
     <input
       ref="input"
       type="file"
@@ -9,34 +14,169 @@
       @change="onPickFile"
     />
   </header>
-  <ProjectView
-    v-if="isLoaded"
-    ref="view"
-    :root="root"
-    :url="url"
-    :storage="storage"
-  />
+  <main v-if="isLoaded">
+    <aside class="left">
+      <ScriptsPanel
+        :scripts="scripts"
+        :selected="selected"
+        :running="running"
+        @select="selected = $event"
+        @run="run"
+        @stop="runner?.stop()"
+      />
+    </aside>
+    <div class="center">
+      <ProjectView
+        ref="view"
+        :root="root"
+        :url="projectURL"
+        :storage="storage"
+        @load="onLoadProject"
+      />
+      <PaletteView
+        v-for="(palette, index) in palettes.values()"
+        :key="palette.id"
+        :palette="palette"
+        :position="{ x: 16, y: 16 + index * 40 }"
+        @event="
+          (type, name, value) => onPaletteEvent(palette, type, name, value)
+        "
+      />
+    </div>
+    <aside class="right">
+      <ScriptEditor
+        v-if="selected"
+        :key="selected"
+        :url="selected"
+        :source="scripts.read(selected) ?? ''"
+        @change="scripts.write(selected, $event)"
+        @run="run(selected)"
+      />
+      <p v-else class="empty">Select a script, or make one with +.</p>
+      <ConsolePanel :output="output" />
+    </aside>
+  </main>
 </template>
 
 <script setup lang="ts">
-import { ref, shallowRef, useTemplateRef } from 'vue'
+import { computed, reactive, ref, shallowRef, useTemplateRef } from 'vue'
+import { useEventListener, useRafFn } from '@vueuse/core'
+import type { Project } from './project/Project.ts'
 import { parseRoot } from './project/records.ts'
 import type { Root } from './project/records.ts'
+import { Console } from './scripts/Console.ts'
+import { loadCore } from './scripts/core.ts'
+import type { Core } from './scripts/core.ts'
+import { createNatives } from './scripts/natives.ts'
+import { ScriptRunner } from './scripts/ScriptRunner.ts'
+import { useScripts } from './scripts/useScripts.ts'
 import { BrowserStorage } from './storage/BrowserStorage.ts'
+import ConsolePanel from './ui/ConsolePanel.vue'
+import PaletteView from './ui/PaletteView.vue'
+import type { Palette } from './ui/PaletteView.vue'
 import ProjectView from './ui/ProjectView.vue'
+import ScriptEditor from './ui/ScriptEditor.vue'
+import ScriptsPanel from './ui/ScriptsPanel.vue'
 
 // One project, until the shell lists them:
-const url = 'scriptographer://local/projects/Untitled'
+const projectURL = 'scriptographer://local/projects/Untitled'
 const storage = new BrowserStorage()
+const output = new Console()
+const scripts = useScripts(storage)
+const examples = import.meta.glob<string>('./scripts/examples/*.js', {
+  query: '?raw',
+  import: 'default',
+  eager: true
+})
+
 const root = shallowRef<Root>()
 const isLoaded = ref(false)
+const selected = ref<string | null>(null)
+const project = shallowRef<Project>()
+const runner = shallowRef<ScriptRunner>()
+const running = computed(() => runner.value?.running.value ?? null)
+const palettes = reactive(new Map<number, Palette>())
 const view = useTemplateRef('view')
 const input = useTemplateRef('input')
+let core: Core
 
-storage.read(url).then(bytes => {
+Promise.all([
+  storage.read(projectURL),
+  scripts.load(
+    Object.fromEntries(
+      Object.entries(examples).map(([path, source]) => [
+        path.split('/').at(-1)!,
+        source
+      ])
+    )
+  )
+]).then(([bytes]) => {
   root.value = bytes ? parseRoot(bytes) : undefined
+  selected.value = scripts.urls.value[0] ?? null
   isLoaded.value = true
 })
+
+async function onLoadProject(loaded: Project) {
+  core = await loadCore(
+    createNatives({
+      print: output.print,
+      readModule(url) {
+        const source = scripts.read(url)
+        if (source === null) {
+          throw new Error(`Unable to read '${url}'.`)
+        }
+        return source
+      }
+    })
+  )
+  project.value = loaded
+  runner.value = new ScriptRunner({
+    core,
+    project: loaded,
+    storage,
+    onError: error => output.report(core.formatError(error)),
+    onStop: closePalettes
+  })
+}
+
+function run(url: string) {
+  runner.value?.run(url, scripts.read(url) ?? '')
+}
+
+// What the scripts' handlers throw later, in frames and tools:
+useEventListener(window, 'error', (event: ErrorEvent) => {
+  if (core) {
+    output.report(core.formatError(event.error ?? event.message))
+  }
+})
+
+// The palettes that scripts open or change show in the next frame:
+useRafFn(() => {
+  if (core) {
+    for (const palette of core.takePalettes() as Palette[]) {
+      palettes.set(palette.id, palette)
+    }
+  }
+})
+
+function onPaletteEvent(
+  palette: Palette,
+  type: 'change' | 'click' | 'close',
+  name?: string,
+  value?: unknown
+) {
+  core.handlePaletteEvent(palette.id, type, name, value)
+  if (type === 'close') {
+    palettes.delete(palette.id)
+  }
+}
+
+function closePalettes() {
+  for (const id of palettes.keys()) {
+    core.handlePaletteEvent(id, 'close')
+  }
+  palettes.clear()
+}
 
 function onPickFile() {
   const [file] = input.value!.files!
@@ -48,15 +188,63 @@ function onPickFile() {
 </script>
 
 <style scoped>
-header {
+.toolbar {
   display: flex;
+  align-items: center;
   gap: 8px;
   padding: 6px 8px;
   border-bottom: 1px solid var(--border);
   background: var(--surface);
 }
 
-.project-view {
+.spacer {
   flex: 1;
+}
+
+main {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+}
+
+aside {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--surface);
+}
+
+.left {
+  flex: 0 0 200px;
+  border-right: 1px solid var(--border);
+}
+
+.right {
+  flex: 0 0 380px;
+  border-left: 1px solid var(--border);
+}
+
+.right > :first-child {
+  flex: 3;
+}
+
+.right > .console-panel {
+  flex: 2;
+}
+
+.center {
+  position: relative;
+  flex: 1;
+  display: flex;
+  min-width: 0;
+}
+
+.center > .project-view {
+  flex: 1;
+}
+
+.empty {
+  padding: 8px;
+  color: var(--text-muted);
 }
 </style>

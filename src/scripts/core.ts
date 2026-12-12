@@ -18,6 +18,13 @@ export type Core = {
   getPreferences(): string | null
   keepsAlive(): boolean
   formatError(error: unknown): string
+  takePalettes(): unknown[]
+  handlePaletteEvent(
+    id: number,
+    type: 'change' | 'click' | 'close',
+    name?: string,
+    value?: unknown
+  ): void
 }
 
 let core: Promise<Core> | null = null

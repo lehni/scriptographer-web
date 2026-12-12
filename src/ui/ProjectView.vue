@@ -27,6 +27,8 @@ const { root, url, storage } = defineProps<{
   storage: Storage
 }>()
 
+const emit = defineEmits<{ load: [project: Project] }>()
+
 // One artboard of a fixed size, until projects hold their own:
 const artboard = new Rectangle(0, 0, 800, 600)
 
@@ -56,6 +58,7 @@ onMounted(() => {
   )
   zoomPan.value = useZoomPan(project.view!, canvas.value!)
   zoomPan.value.fit(artboard)
+  emit('load', project)
 })
 
 useResizeObserver(container, ([{ contentRect }]) => {
@@ -63,7 +66,13 @@ useResizeObserver(container, ([{ contentRect }]) => {
 })
 
 useEventListener(document, 'keydown', (event: KeyboardEvent) => {
-  if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'z') {
+  // Fields undo their own text:
+  const target = event.target as Element
+  if (
+    (event.metaKey || event.ctrlKey) &&
+    event.key.toLowerCase() === 'z' &&
+    !target.closest('input, textarea, [contenteditable]')
+  ) {
     event.preventDefault()
     if (event.shiftKey) {
       project.redo()
@@ -79,7 +88,16 @@ async function importSVG(file: File) {
   project.commit('Import SVG')
 }
 
-defineExpose({ importSVG })
+function exportSVG() {
+  const svg = project.exportSVG({ asString: true }) as string
+  const link = document.createElement('a')
+  link.href = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }))
+  link.download = 'Untitled.svg'
+  link.click()
+  URL.revokeObjectURL(link.href)
+}
+
+defineExpose({ importSVG, exportSVG })
 </script>
 
 <style scoped>

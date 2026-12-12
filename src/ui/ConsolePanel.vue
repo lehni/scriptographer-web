@@ -2,10 +2,10 @@
   <section class="console-panel">
     <header>
       <span>Console</span>
-      <button @click="console.clear()">Clear</button>
+      <button @click="output.clear()">Clear</button>
     </header>
-    <pre ref="output" @scroll="onScroll"><span
-      v-for="(line, index) in console.lines.value"
+    <pre ref="text" @scroll="onScroll"><span
+      v-for="(line, index) in output.lines.value"
       :key="index"
       :class="line.kind"
     >{{ line.text }}
@@ -17,21 +17,22 @@
 import { nextTick, useTemplateRef, watch } from 'vue'
 import type { Console } from '../scripts/Console.ts'
 
-const { console } = defineProps<{ console: Console }>()
+// Not `console`, which templates read as the global:
+const { output } = defineProps<{ output: Console }>()
 
-const output = useTemplateRef('output')
+const text = useTemplateRef('text')
 // Follow new lines, unless the person scrolled up to read older ones:
 let isFollowing = true
 
 function onScroll() {
-  const { scrollTop, scrollHeight, clientHeight } = output.value!
+  const { scrollTop, scrollHeight, clientHeight } = text.value!
   isFollowing = scrollHeight - scrollTop - clientHeight < 4
 }
 
-watch(console.lines, async () => {
+watch(output.lines, async () => {
   if (isFollowing) {
     await nextTick()
-    output.value!.scrollTop = output.value!.scrollHeight
+    text.value!.scrollTop = text.value!.scrollHeight
   }
 })
 </script>
