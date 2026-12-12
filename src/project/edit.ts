@@ -68,6 +68,8 @@ export function arrange(
   to: 'forward' | 'backward' | 'front' | 'back'
 ) {
   const items = getSelection(project)
+  // How many items went to the back of each parent, to stack them in order:
+  const sent = new Map<Item, number>()
   // Moving up, the top one goes first, so they keep their order:
   for (const item of to === 'forward' || to === 'front'
     ? items.reverse()
@@ -76,7 +78,9 @@ export function arrange(
     if (to === 'front') {
       parent!.addChild(item)
     } else if (to === 'back') {
-      parent!.insertChild(items.indexOf(item), item)
+      const index = sent.get(parent!) ?? 0
+      parent!.insertChild(index, item)
+      sent.set(parent!, index + 1)
     } else {
       const sibling = to === 'forward' ? item.nextSibling : item.previousSibling
       if (sibling && !sibling.selected) {

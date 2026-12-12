@@ -1,52 +1,63 @@
 <template>
   <section class="layers-panel">
     <ul>
-      <li
+      <template
         v-for="row in rows"
-        :key="row.item.id"
-        :class="[
-          row.item instanceof Layer ? 'layer' : 'item',
-          {
-            active: row.item === project.activeLayer,
-            selected: !(row.item instanceof Layer) && row.item.selected,
-            [`drop-${dropAt}`]: row.item === dropTarget
-          }
-        ]"
-        :style="{ paddingLeft: `${8 + row.depth * 16}px` }"
-        :draggable="!(row.item instanceof Layer) && renaming !== row.item"
-        @click="onClick(row.item, $event)"
-        @dragstart="dragged = row.item"
-        @dragover.prevent="onDragOver(row.item, $event)"
-        @dragleave="dropTarget = null"
-        @drop.prevent="onDrop"
-        @dragend="dragged = dropTarget = null"
+        :key="`${row.item.id}${row.more ? '+' : ''}`"
       >
-        <button
-          v-if="row.canOpen"
-          class="disclosure"
-          :class="{ open: row.isOpen }"
-          :title="row.isOpen ? 'Collapse' : 'Expand'"
-          @click.stop="open.set(row.item.id, !row.isOpen)"
+        <li
+          v-if="row.more"
+          class="item more"
+          :style="{ paddingLeft: `${8 + row.depth * 16}px` }"
         >
-          <Icon name="chevron" :size="12" />
-        </button>
-        <span v-else class="disclosure" />
-        <Icon :name="getIcon(row.item)" class="kind" />
-        <input
-          v-if="renaming === row.item"
-          class="name"
-          :value="getName(row.item)"
-          @vue:mounted="({ el }: { el: HTMLInputElement }) => el.select()"
-          @click.stop
-          @keydown.enter="($event.target as HTMLInputElement).blur()"
-          @keydown.escape="renaming = null"
-          @blur="rename(row.item, $event)"
-        />
-        <span v-else class="name" @dblclick.stop="renaming = row.item">
-          {{ getName(row.item) }}
-        </span>
-        <ItemToggles :item="row.item" @toggle="toggle" />
-      </li>
+          {{ row.more }} more
+        </li>
+        <li
+          v-else
+          :class="[
+            row.item instanceof Layer ? 'layer' : 'item',
+            {
+              active: row.item === project.activeLayer,
+              selected: !(row.item instanceof Layer) && row.item.selected,
+              [`drop-${dropAt}`]: row.item === dropTarget
+            }
+          ]"
+          :style="{ paddingLeft: `${8 + row.depth * 16}px` }"
+          :draggable="!(row.item instanceof Layer) && renaming !== row.item"
+          @click="onClick(row.item, $event)"
+          @dragstart="dragged = row.item"
+          @dragover.prevent="onDragOver(row.item, $event)"
+          @dragleave="dropTarget = null"
+          @drop.prevent="onDrop"
+          @dragend="dragged = dropTarget = null"
+        >
+          <button
+            v-if="row.canOpen"
+            class="disclosure"
+            :class="{ open: row.isOpen }"
+            :title="row.isOpen ? 'Collapse' : 'Expand'"
+            @click.stop="open.set(row.item.id, !row.isOpen)"
+          >
+            <Icon name="chevron" :size="12" />
+          </button>
+          <span v-else class="disclosure" />
+          <Icon :name="getIcon(row.item)" class="kind" />
+          <input
+            v-if="renaming === row.item"
+            class="name"
+            :value="getName(row.item)"
+            @vue:mounted="({ el }: { el: HTMLInputElement }) => el.select()"
+            @click.stop
+            @keydown.enter="($event.target as HTMLInputElement).blur()"
+            @keydown.escape="renaming = null"
+            @blur="rename(row.item, $event)"
+          />
+          <span v-else class="name" @dblclick.stop="renaming = row.item">
+            {{ getName(row.item) }}
+          </span>
+          <ItemToggles :item="row.item" @toggle="toggle" />
+        </li>
+      </template>
     </ul>
   </section>
 </template>
@@ -70,7 +81,14 @@ const names: Record<string, string> = {
   SymbolItem: 'Symbol'
 }
 
-type Row = { item: Item; depth: number; canOpen: boolean; isOpen: boolean }
+// A row of an item, or of how many more items its container holds:
+type Row = {
+  item: Item
+  depth: number
+  canOpen?: boolean
+  isOpen?: boolean
+  more?: number
+}
 
 // Long layers and groups show their first items:
 const maxItems = 200
@@ -91,8 +109,12 @@ const rows = computed(() => {
     const isOpen = canOpen && (open.get(item.id) ?? item instanceof Layer)
     rows.push({ item, depth, canOpen, isOpen })
     if (isOpen) {
-      for (const child of [...item.children!].reverse().slice(0, maxItems)) {
+      const { children } = item
+      for (const child of [...children!].reverse().slice(0, maxItems)) {
         add(child, depth + 1)
+      }
+      if (children!.length > maxItems) {
+        rows.push({ item, depth: depth + 1, more: children!.length - maxItems })
       }
     }
   }
@@ -189,8 +211,8 @@ function rename(item: Item, event: Event) {
   }
 }
 
-// Items drop above or below others, and into layers and open groups, at
-// their top:
+// Items drop above or below others, and into layers and groups, at their
+// top:
 function onDragOver(target: Item, event: DragEvent) {
   const item = dragged.value
   if (item && target !== item && !target.isDescendant(item)) {
@@ -198,17 +220,23 @@ function onDragOver(target: Item, event: DragEvent) {
       event.currentTarget as Element
     ).getBoundingClientRect()
     const y = (event.clientY - top) / height
-    const canHold = (
-      target instanceof Layer ||
-      (target instanceof Group && open.get(target.id))
-    )
-    dropAt.value =
-      canHold && y > 0.3 && y < 0.7 || target instanceof Layer
+    // Into layers, and into open groups from their lower half, since below
+    // their row come their items:
+    const at =
+      (
+        target instanceof Layer ||
+        target instanceof Group && open.get(target.id) && y > 0.5
+      )
         ? 'into'
         : y < 0.5
           ? 'above'
           : 'below'
-    dropTarget.value = target
+    // Nothing goes into what is locked:
+    const container = at === 'into' ? target : target.parent!
+    if (!container.locked) {
+      dropAt.value = at
+      dropTarget.value = target
+    }
   }
 }
 

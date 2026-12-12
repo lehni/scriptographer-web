@@ -53,9 +53,13 @@ export class ScriptRunner {
     this.onStop = onStop
   }
 
-  // The URL of the script that loads last, to which a prompt belongs:
-  get loading() {
-    return [...this.#scripts.values()].findLast(script => script.isLoading)?.url
+  // The URL of the script a prompt belongs to: the one that loads last, or
+  // else the picked tool, from whose handlers prompts come later.
+  get asking() {
+    return (
+      [...this.#scripts.values()].findLast(script => script.isLoading)?.url ??
+      this.tool.value
+    )
   }
 
   // Runs the script at `url`, anew when it runs already.
@@ -65,23 +69,28 @@ export class ScriptRunner {
     const script: Script = {
       url,
       scope: createScriptScope(project),
-      preferences: (
-        ((await storage.getSetting(`preferences:${url}`)) as string) ?? null
-      ),
+      preferences: null,
       isLoading: true,
       commit: () => this.#commit(script),
       commitFrame: () => this.#commit(script, { merge: true })
     }
+    // Before waiting, so that a run started meanwhile stops this one:
     this.#scripts.set(url, script)
     this.#update()
-    core.setScript(script.scope, null, null, script.preferences)
-    try {
-      await core.executeScript(script.scope, source, url)
-    } catch (error) {
-      this.onError(error, url)
+    script.preferences = (
+      ((await storage.getSetting(`preferences:${url}`)) as string) ?? null
+    )
+    // Unless it was stopped while it waited, for its preferences or a prompt:
+    const isRunning = () => this.#scripts.get(url) === script
+    if (isRunning()) {
+      core.setScript(script.scope, null, null, script.preferences)
+      try {
+        await core.executeScript(script.scope, source, url)
+      } catch (error) {
+        this.onError(error, url)
+      }
     }
-    // Unless it was stopped while it waited, as for a prompt:
-    if (this.#scripts.get(url) === script) {
+    if (isRunning()) {
       script.isLoading = false
       script.commit()
       // After the script's own handlers, so that what each frame, drag or
@@ -109,17 +118,30 @@ export class ScriptRunner {
   }
 
   // Makes the tool of the script at `url` the one the view uses, and tells
-  // both tools, as Tool#activate() does within one scope.
-  pick(url: string) {
+  // both tools, as Tool#activate() does within one scope. Returns whether
+  // the script has a tool, which it may have gained only in its source.
+  pick(url: string): boolean {
     const { scope } = this.project.view!
     const previous = scope.tool
-    const tool = this.#scripts.get(url)!.scope.tool!
-    if (tool !== previous) {
-      previous?.emit('deactivate')
-      scope.tool = tool
-      tool.emit('activate', previous)
+    const tool = this.#scripts.get(url)?.scope.tool
+    if (tool) {
+      if (tool !== previous) {
+        previous?.emit('deactivate')
+        scope.tool = tool
+        tool.emit('activate', previous)
+      }
+      this.tool.value = url
     }
-    this.tool.value = url
+    return !!tool
+  }
+
+  // Ends a unit of work of the script at `url` that the runner can't see
+  // end, as after a prompt of its handlers.
+  commit(url: string) {
+    const script = this.#scripts.get(url)
+    if (script) {
+      script.commit()
+    }
   }
 
   stop(url: string) {

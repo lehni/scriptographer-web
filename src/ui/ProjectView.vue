@@ -147,8 +147,13 @@ useEventListener(document, 'paste', (event: ClipboardEvent) => {
   }
 })
 
+// Text that is selected, as in the console, is copied as text:
 function onCopy(event: ClipboardEvent) {
-  const svg = isEditing(event.target) ? null : copy(project)
+  const isText = (
+    isEditing(event.target) ||
+    !document.getSelection()!.isCollapsed
+  )
+  const svg = isText ? null : copy(project)
   if (svg) {
     event.preventDefault()
     event.clipboardData!.setData('text/plain', svg)

@@ -14,9 +14,11 @@ describe('share', () => {
     expect(await readShareHash('#other')).toBeNull()
   })
 
-  it('takes no names that would leave the scripts folder', async () => {
-    const hash = await createShareHash('../projects/Untitled', '')
-    expect(await readShareHash(hash)).toBeNull()
+  it('takes only plain file names', async () => {
+    for (const name of ['../projects/Untitled', '..', 'x?.js', 'a#b.js']) {
+      const hash = await createShareHash(name, '')
+      expect(await readShareHash(hash)).toBeNull()
+    }
   })
 
   it('reads nothing from a broken link', async () => {

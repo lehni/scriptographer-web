@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { Group, Path } from 'paper/hosted'
+import { Group, Layer, Path } from 'paper/hosted'
 import type { Item } from 'paper/hosted'
 import {
   arrange,
@@ -80,6 +80,16 @@ describe('edit', () => {
     arrange(project, 'back')
     expect(names(project.activeLayer.children!)).toEqual([0, 1, 2])
     expect(project.history.undoLabel).toBe('Arrange')
+  })
+
+  it('sends items to the back of each of their layers', () => {
+    const layer = new Layer()
+    const d = Path.rectangle([0, 0], [5, 5])
+    const e = Path.rectangle([0, 0], [5, 5])
+    c.selected = e.selected = true
+    arrange(project, 'back')
+    expect(names(project.layers[0].children!)).toEqual([2, 0, 1])
+    expect(layer.children).toEqual([e, d])
   })
 
   it('nudges the selection', () => {

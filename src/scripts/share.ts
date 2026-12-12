@@ -24,10 +24,10 @@ export async function readShareHash(
         new DecompressionStream('deflate-raw')
       )
       const { name, source } = JSON.parse(new TextDecoder().decode(bytes))
-      // A file name, without folders:
+      // A plain file name, which stays one in a URL:
       if (
         typeof name === 'string' &&
-        /^[^/\\]+$/.test(name) &&
+        /^[^./\\?#%\s][^/\\?#%\n]*$/.test(name) &&
         typeof source === 'string'
       ) {
         return { name, source }

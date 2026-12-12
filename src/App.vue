@@ -77,7 +77,7 @@
         :running="running"
         :tool="tool"
         @run="run"
-        @pick="url => runner!.pick(url)"
+        @pick="url => runner!.pick(url) || run(url)"
         @stop="stop"
       />
       <PaletteView
@@ -356,7 +356,7 @@ async function onLoadProject(loaded: Project) {
       },
       prompt(title, components) {
         return new Promise(resolve => {
-          const url = runner.value?.loading
+          const url = runner.value?.asking ?? undefined
           question.value = { url, title, components, resolve }
         })
       }
@@ -396,8 +396,14 @@ watch(tool, url => {
 })
 
 function answer(values: Record<string, unknown> | null) {
-  question.value!.resolve(values)
+  const { url, resolve } = question.value!
+  resolve(values)
   question.value = undefined
+  // What a handler does with the answer is a step of its script, once the
+  // script went on after its await:
+  if (url) {
+    setTimeout(() => runner.value?.commit(url))
+  }
 }
 
 function run(url: string) {

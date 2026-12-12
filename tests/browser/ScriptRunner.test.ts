@@ -183,7 +183,7 @@ describe('ScriptRunner', () => {
       Path.circle([0, 0], 5)`
     )
     await new Promise(resolve => setTimeout(resolve, 10))
-    expect(runner.loading).toBe(`${directory}Wait.js`)
+    expect(runner.asking).toBe(`${directory}Wait.js`)
     runner.stop(`${directory}Wait.js`)
     ;(globalThis as any).resume()
     await running
@@ -211,6 +211,29 @@ describe('ScriptRunner', () => {
     await runner.run(`${directory}One.js`, source)
     expect(printed).toEqual(['run', 'stop', 'run'])
     expect(runner.running.value).toEqual([`${directory}One.js`])
+  })
+
+  it('runs a script once when run twice at the same time', async () => {
+    const source = "print('run'); function onStop() { print('stop') }"
+    await Promise.all([
+      runner.run(`${directory}One.js`, source),
+      runner.run(`${directory}One.js`, source)
+    ])
+    expect(printed).toEqual(['run'])
+    runner.stopAll()
+    expect(printed).toEqual(['run', 'stop'])
+  })
+
+  it('gives prompts to the picked tool once its script has loaded', async () => {
+    await runner.run(`${directory}Tool.js`, 'function onMouseDown() {}')
+    expect(runner.asking).toBe(`${directory}Tool.js`)
+  })
+
+  it('picks no tool of a script that has none', async () => {
+    await runner.run(`${directory}Tool.js`, 'function onMouseDown() {}')
+    await runner.run(`${directory}Still.js`, circle)
+    expect(runner.pick(`${directory}Still.js`)).toBe(false)
+    expect(runner.tool.value).toBe(`${directory}Tool.js`)
   })
 
   it('uses the tool picked last, and keeps the others running', async () => {
