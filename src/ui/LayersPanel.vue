@@ -66,6 +66,7 @@
 import { computed, defineComponent, h, reactive, shallowRef } from 'vue'
 import { Group, Layer } from 'paper/hosted'
 import type { Item } from 'paper/hosted'
+import { toggleLock } from '../project/edit.ts'
 import type { Project } from '../project/Project.ts'
 import Icon from './Icon.vue'
 import type { Name } from './Icon.vue'
@@ -182,15 +183,19 @@ function getIcon(item: Item): Name {
 }
 
 function toggle(item: Item, key: 'visible' | 'locked') {
-  item[key] = !item[key]
-  project.commit(key === 'visible' ? 'Visibility' : 'Lock')
+  if (key === 'locked') {
+    toggleLock(project, item)
+  } else {
+    item.visible = !item.visible
+    project.commit('Visibility')
+  }
 }
 
 function onClick(item: Item, event: MouseEvent) {
   if (item instanceof Layer) {
     item.activate()
     version.value++
-  } else {
+  } else if (!isLocked(item)) {
     if (!event.shiftKey) {
       project.deselectAll()
     }
@@ -198,6 +203,11 @@ function onClick(item: Item, event: MouseEvent) {
     project.commit('Select')
     version.value++
   }
+}
+
+// Items are locked by their layers and groups as well:
+function isLocked(item: Item): boolean {
+  return item.locked || !!item.parent && isLocked(item.parent)
 }
 
 function rename(item: Item, event: Event) {

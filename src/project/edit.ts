@@ -39,7 +39,8 @@ export function duplicate(project: Project) {
 
 export function group(project: Project) {
   const items = getSelection(project)
-  if (items.length) {
+  // A group on its own is grouped already:
+  if (items.length > 1 || items.length && !(items[0] instanceof Group)) {
     scope.activate()
     const grouped = new Group({ insert: false })
     grouped.insertAbove(items.at(-1)!)
@@ -104,6 +105,14 @@ export function lock(project: Project) {
     item.selected = false
   }
   project.commit('Lock')
+}
+
+export function toggleLock(project: Project, item: Item) {
+  item.locked = !item.locked
+  if (item.locked) {
+    item.selected = false
+  }
+  project.commit(item.locked ? 'Lock' : 'Unlock')
 }
 
 export function nudge(project: Project, delta: [number, number]) {

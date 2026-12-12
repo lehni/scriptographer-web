@@ -11,6 +11,7 @@ import {
   nudge,
   paste,
   selectAll,
+  toggleLock,
   ungroup
 } from '../../src/project/edit.ts'
 import { Project } from '../../src/project/Project.ts'
@@ -40,6 +41,28 @@ describe('edit', () => {
     expect(project.history.undoLabel).toBe('Delete')
     project.undo()
     expect(project.activeLayer.children!.length).toBe(3)
+  })
+
+  it('leaves a group on its own as it is', () => {
+    b.selected = c.selected = true
+    group(project)
+    group(project)
+    const [, grouped] = project.activeLayer.children!
+    expect(names(grouped.children!)).toEqual([1, 2])
+    expect(project.history.undoLabel).toBe('Group')
+    project.undo()
+    expect(project.activeLayer.children!.length).toBe(3)
+  })
+
+  it('locks and unlocks an item, which leaves the selection', () => {
+    a.selected = b.selected = true
+    toggleLock(project, a)
+    expect(a.locked).toBe(true)
+    expect(names(project.selectedItems)).toEqual([1])
+    expect(project.history.undoLabel).toBe('Lock')
+    toggleLock(project, a)
+    expect(a.locked).toBe(false)
+    expect(project.history.undoLabel).toBe('Unlock')
   })
 
   it('leaves hidden and locked items out of select all', () => {

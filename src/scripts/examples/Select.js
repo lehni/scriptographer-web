@@ -41,6 +41,8 @@ function onMouseDrag(event) {
     marquee = Path.rectangle({
       from: event.downPoint,
       to: event.point,
+      // New items take the current style, but this one has no fill:
+      fillColor: null,
       strokeColor: '#3584e4',
       dashArray: [4, 4],
       guide: true
@@ -55,8 +57,9 @@ function onMouseUp(event) {
     marquee = null
     var items = project.activeLayer.children
     for (var i = 0; i < items.length; i++) {
-      if (bounds.intersects(items[i].bounds)) {
-        items[i].selected = true
+      var item = items[i]
+      if (item.visible && !item.locked && bounds.intersects(item.bounds)) {
+        item.selected = true
       }
     }
   }

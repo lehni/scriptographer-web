@@ -96,8 +96,9 @@ watch([output.lines, open], async () => {
   background: var(--panel);
 }
 
+/* As tall as what it holds, up to a limit: */
 .console-panel.open {
-  height: 200px;
+  max-height: 200px;
 }
 
 .section-title {
@@ -127,12 +128,15 @@ watch([output.lines, open], async () => {
 }
 
 pre {
-  flex: 1;
   margin: 0;
   padding: 2px 10px 6px;
   overflow: auto;
   font: 11px/1.65 var(--mono);
   white-space: pre-wrap;
+}
+
+pre:empty {
+  display: none;
 }
 
 .error {
