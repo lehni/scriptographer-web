@@ -1,26 +1,15 @@
 <template>
   <section class="layers-panel">
-    <header>Layers</header>
     <ul>
       <template v-for="layer in layers" :key="layer.id">
-        <li class="layer" :class="{ active: layer === project.activeLayer }">
-          <button
-            class="toggle"
-            :title="layer.visible ? 'Hide' : 'Show'"
-            @click="toggle(layer, 'visible')"
-          >
-            {{ layer.visible ? '●' : '○' }}
-          </button>
-          <span class="name" @click="activate(layer)">{{
-            getName(layer)
-          }}</span>
-          <button
-            class="toggle"
-            :title="layer.locked ? 'Unlock' : 'Lock'"
-            @click="toggle(layer, 'locked')"
-          >
-            {{ layer.locked ? '🔒' : '·' }}
-          </button>
+        <li
+          class="layer"
+          :class="{ active: layer === project.activeLayer }"
+          @click="activate(layer)"
+        >
+          <Icon name="layer" class="kind" />
+          <span class="name">{{ getName(layer) }}</span>
+          <ItemToggles :item="layer" @toggle="toggle" />
         </li>
         <li
           v-for="item in getChildren(layer)"
@@ -29,32 +18,24 @@
           :class="{ selected: item.selected || item.fullySelected }"
           @click="select(item, $event)"
         >
-          <button
-            class="toggle"
-            :title="item.visible ? 'Hide' : 'Show'"
-            @click.stop="toggle(item, 'visible')"
-          >
-            {{ item.visible ? '●' : '○' }}
-          </button>
+          <Icon :name="getIcon(item)" class="kind" />
           <span class="name">{{ getName(item) }}</span>
+          <ItemToggles :item="item" @toggle="toggle" />
         </li>
-        <li v-if="layer.children!.length > maxItems" class="more">
+        <li v-if="layer.children!.length > maxItems" class="item more">
           {{ layer.children!.length - maxItems }} more
         </li>
       </template>
     </ul>
-    <footer>
-      <button @click="addLayer">New Layer</button>
-    </footer>
   </section>
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
-import { Layer } from 'paper/hosted'
-import type { Item } from 'paper/hosted'
+import { computed, defineComponent, h } from 'vue'
+import type { Item, Layer } from 'paper/hosted'
 import type { Project } from '../project/Project.ts'
-import { scope } from '../scope.ts'
+import Icon from './Icon.vue'
+import type { Name } from './Icon.vue'
 import { useProjectState } from './useProjectState.ts'
 
 const { project } = defineProps<{ project: Project }>()
@@ -68,13 +49,65 @@ const layers = computed(() => {
   return [...project.layers].reverse()
 })
 
+// The eye and the lock, shown on hover and while they're set:
+const ItemToggles = defineComponent({
+  props: { item: { type: Object, required: true } },
+  emits: ['toggle'],
+  setup(props, { emit }) {
+    return () => {
+      const item = props.item as Item
+      return h('span', { class: 'toggles' }, [
+        h(
+          'button',
+          {
+            class: ['icon', 'toggle', { set: item.locked }],
+            title: item.locked ? 'Unlock' : 'Lock',
+            onClick: (event: Event) => {
+              event.stopPropagation()
+              emit('toggle', item, 'locked')
+            }
+          },
+          h(Icon, { name: item.locked ? 'lock' : 'unlock', size: 14 })
+        ),
+        h(
+          'button',
+          {
+            class: ['icon', 'toggle', { set: !item.visible }],
+            title: item.visible ? 'Hide' : 'Show',
+            onClick: (event: Event) => {
+              event.stopPropagation()
+              emit('toggle', item, 'visible')
+            }
+          },
+          h(Icon, { name: item.visible ? 'eye' : 'hidden', size: 14 })
+        )
+      ])
+    }
+  }
+})
+
 function getChildren(layer: Layer) {
   version.value
   return [...layer.children!].reverse().slice(0, maxItems)
 }
 
 function getName(item: Item) {
-  return item.name || `<${item.className}>`
+  return item.name || item.className
+}
+
+function getIcon(item: Item): Name {
+  return (
+    (
+      {
+        Group: 'group',
+        CompoundPath: 'path',
+        Path: 'path',
+        Shape: 'shape',
+        PointText: 'text',
+        Raster: 'image'
+      } as Record<string, Name>
+    )[item.className] ?? 'shape'
+  )
 }
 
 function toggle(item: Item, key: 'visible' | 'locked') {
@@ -95,12 +128,6 @@ function select(item: Item, event: MouseEvent) {
   project.commit('Select')
   version.value++
 }
-
-function addLayer() {
-  scope.activate()
-  new Layer()
-  project.commit('New Layer')
-}
 </script>
 
 <style scoped>
@@ -108,19 +135,12 @@ function addLayer() {
   display: flex;
   flex-direction: column;
   min-height: 0;
-  border-top: 1px solid var(--border);
-}
-
-header,
-footer {
-  padding: 4px 8px;
-  color: var(--text-muted);
 }
 
 ul {
   flex: 1;
   margin: 0;
-  padding: 0;
+  padding: 6px;
   overflow: auto;
   list-style: none;
 }
@@ -128,29 +148,38 @@ ul {
 li {
   display: flex;
   align-items: center;
-  gap: 4px;
-  padding: 1px 8px;
+  gap: 6px;
+  height: 28px;
+  padding: 0 2px 0 8px;
+  border-radius: var(--radius);
   cursor: default;
+}
+
+li:hover {
+  background: var(--hover);
 }
 
 .layer {
   font-weight: 600;
 }
 
-.layer.active {
-  background: var(--selection);
+.layer.active .kind {
+  color: var(--accent);
 }
 
 .item {
-  padding-left: 20px;
+  padding-left: 26px;
 }
 
-.item.selected .name {
-  color: #3584e4;
+.item.selected {
+  background: var(--selection);
 }
 
 .more {
-  padding-left: 32px;
+  color: var(--text-muted);
+}
+
+.kind {
   color: var(--text-muted);
 }
 
@@ -161,11 +190,19 @@ li {
   white-space: nowrap;
 }
 
-.toggle {
-  width: 18px;
-  padding: 0;
-  border: none;
-  background: none;
-  font-size: 9px;
+:deep(.toggles) {
+  display: flex;
+}
+
+:deep(.toggle) {
+  width: 22px;
+  height: 22px;
+  color: var(--text-muted);
+  visibility: hidden;
+}
+
+li:hover :deep(.toggle),
+:deep(.toggle.set) {
+  visibility: visible;
 }
 </style>

@@ -1,0 +1,153 @@
+<template>
+  <div class="backdrop" @pointerdown.self="emit('close')">
+    <div class="command-palette card">
+      <label class="search">
+        <Icon name="search" />
+        <input
+          ref="input"
+          v-model="query"
+          placeholder="Run a script, or a command…"
+          @keydown.down.prevent="move(1)"
+          @keydown.up.prevent="move(-1)"
+          @keydown.enter.prevent="choose(matches[index])"
+          @keydown.escape="emit('close')"
+        />
+      </label>
+      <ul>
+        <li
+          v-for="(command, i) in matches"
+          :key="command.label"
+          :class="{ active: i === index }"
+          @pointermove="index = i"
+          @click="choose(command)"
+        >
+          <Icon :name="command.icon" class="kind" />
+          <span class="label">{{ command.label }}</span>
+          <kbd v-if="command.keys">{{ command.keys }}</kbd>
+        </li>
+        <li v-if="!matches.length" class="none">Nothing matches</li>
+      </ul>
+    </div>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { computed, onMounted, ref, useTemplateRef, watch } from 'vue'
+import Icon from './Icon.vue'
+import type { Name } from './Icon.vue'
+
+export type Command = {
+  label: string
+  icon: Name
+  keys?: string
+  run(): void
+}
+
+const { commands } = defineProps<{ commands: Command[] }>()
+
+const emit = defineEmits<{ close: [] }>()
+
+const query = ref('')
+const index = ref(0)
+const input = useTemplateRef('input')
+
+// The letters of the query in order, as in 'rtr' for 'Run Tree':
+const matches = computed(() => {
+  const letters = query.value.toLowerCase().replace(/\s+/g, '')
+  return commands.filter(({ label }) => {
+    let position = 0
+    for (const letter of letters) {
+      position = label.toLowerCase().indexOf(letter, position) + 1
+      if (!position) return false
+    }
+    return true
+  })
+})
+
+watch(query, () => (index.value = 0))
+
+onMounted(() => input.value!.focus())
+
+function move(step: number) {
+  const { length } = matches.value
+  index.value = (index.value + step + length) % length
+}
+
+function choose(command?: Command) {
+  if (command) {
+    emit('close')
+    command.run()
+  }
+}
+</script>
+
+<style scoped>
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding-top: 14vh;
+  background: rgb(0 0 0 / 0.12);
+}
+
+.command-palette {
+  width: 480px;
+  overflow: hidden;
+  box-shadow: var(--shadow-raised);
+}
+
+.search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 14px;
+  border-bottom: 1px solid var(--border);
+  color: var(--text-muted);
+}
+
+.search input {
+  flex: 1;
+  height: 44px;
+  padding: 0;
+  border: none;
+  background: none;
+  font-size: 14px;
+}
+
+ul {
+  max-height: 320px;
+  margin: 0;
+  padding: 6px;
+  overflow: auto;
+  list-style: none;
+}
+
+li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 8px;
+  border-radius: var(--radius);
+  cursor: default;
+}
+
+li.active {
+  background: var(--accent-soft);
+}
+
+.kind {
+  color: var(--text-muted);
+}
+
+.label {
+  flex: 1;
+}
+
+.none {
+  color: var(--text-muted);
+}
+</style>

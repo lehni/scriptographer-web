@@ -1,4 +1,4 @@
-import { shallowRef } from 'vue'
+import { reactive, shallowRef } from 'vue'
 import type { Storage } from '../storage/Storage.ts'
 
 const directory = 'scriptographer://local/scripts/'
@@ -7,7 +7,8 @@ const saveDelay = 500
 // The person's scripts, kept in memory, as Core's bundle reads the modules
 // that scripts import synchronously, and saved to the storage as they change.
 export function useScripts(storage: Storage) {
-  const sources = new Map<string, string>()
+  // Reactive, so that what is derived from the sources follows edits:
+  const sources = reactive(new Map<string, string>())
   const urls = shallowRef<string[]>([])
   // What waits to be saved, by URL: the timer, and the work once it runs.
   const timers = new Map<string, ReturnType<typeof setTimeout>>()
@@ -128,3 +129,13 @@ export function useScripts(storage: Storage) {
 }
 
 export type Scripts = ReturnType<typeof useScripts>
+
+// A script that handles the mouse is a tool, and shows in the toolbar:
+export function isTool(source: string) {
+  return /\bfunction\s+onMouse(Down|Drag|Up|Move)\b/.test(source)
+}
+
+// The file name of a script's URL, as people see it:
+export function getFileName(url: string) {
+  return decodeURIComponent(url.split('/').at(-1)!)
+}

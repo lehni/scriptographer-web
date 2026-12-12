@@ -1,26 +1,42 @@
-/* The shell's look, after shadcn's reka-rhea: neutral greys, small type. */
+/* The shell's look: quiet cards around the work, one accent for what's live. */
 :root {
-  --background: #e9e9e7;
+  --background: #ececea;
   --surface: #ffffff;
-  --text: #1c1c1a;
-  --text-muted: #6f6f6a;
-  --border: #d4d4d0;
-  --error: #c42b1c;
-  --selection: #dcdcd8;
+  --field: #f3f3f1;
+  --hover: #f0f0ee;
+  --text: #1b1b19;
+  --text-muted: #77776f;
+  --border: #e3e3df;
+  --accent: #3355ff;
+  --accent-soft: #e9edff;
+  --accent-text: #ffffff;
+  --error: #d92d20;
+  --selection: #e9edff;
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.06), 0 4px 16px rgb(0 0 0 / 0.06);
+  --shadow-raised: 0 2px 4px rgb(0 0 0 / 0.08), 0 12px 40px rgb(0 0 0 / 0.16);
   --radius: 6px;
-  font: 12px/1.4 system-ui, sans-serif;
+  --radius-card: 12px;
+  --mono: ui-monospace, 'SF Mono', Menlo, monospace;
+  font: 12px/1.4 system-ui, -apple-system, sans-serif;
   color: var(--text);
+  -webkit-font-smoothing: antialiased;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #1c1c1a;
-    --surface: #2a2a28;
-    --text: #ededea;
-    --text-muted: #9a9a94;
-    --border: #3d3d3a;
+    --background: #161615;
+    --surface: #222221;
+    --field: #2c2c2a;
+    --hover: #2c2c2a;
+    --text: #ececea;
+    --text-muted: #94948c;
+    --border: #333331;
+    --accent: #5b78ff;
+    --accent-soft: #283058;
     --error: #ff7b72;
-    --selection: #3a3a37;
+    --selection: #283058;
+    --shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 4px 16px rgb(0 0 0 / 0.25);
+    --shadow-raised: 0 2px 4px rgb(0 0 0 / 0.3), 0 12px 40px rgb(0 0 0 / 0.5);
   }
 }
 
@@ -31,21 +47,137 @@ body,
   margin: 0;
 }
 
-#app {
-  display: flex;
-  flex-direction: column;
-}
-
 body {
   background: var(--background);
   overscroll-behavior: none;
 }
 
 button {
-  font: inherit;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 8px;
+  border: none;
+  border-radius: var(--radius);
+  background: none;
   color: inherit;
-  padding: 4px 10px;
+  font: inherit;
+  white-space: nowrap;
+}
+
+button:hover:not(:disabled) {
+  background: var(--hover);
+}
+
+button:disabled {
+  opacity: 0.4;
+}
+
+button.primary {
+  background: var(--accent);
+  color: var(--accent-text);
+  font-weight: 500;
+}
+
+button.primary:hover:not(:disabled) {
+  background: var(--accent);
+  filter: brightness(1.08);
+}
+
+button.icon {
+  width: 26px;
+  padding: 0;
+}
+
+input:not([type='checkbox'], [type='range'], [type='color']),
+select,
+textarea {
+  box-sizing: border-box;
+  height: 26px;
+  padding: 0 6px;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  outline: none;
+  background: var(--field);
+  color: inherit;
+  font: inherit;
+}
+
+textarea {
+  height: auto;
+  padding: 6px;
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  border-color: var(--accent);
+}
+
+input[type='color'] {
+  width: 26px;
+  height: 26px;
+  padding: 0;
   border: 1px solid var(--border);
   border-radius: var(--radius);
+  background: none;
+}
+
+input[type='color']::-webkit-color-swatch-wrapper {
+  padding: 2px;
+}
+
+input[type='color']::-webkit-color-swatch {
+  border: none;
+  border-radius: 4px;
+}
+
+input[type='range'] {
+  accent-color: var(--accent);
+}
+
+input[type='checkbox'] {
+  accent-color: var(--accent);
+  margin: 0;
+}
+
+kbd {
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: var(--field);
+  color: var(--text-muted);
+  font: 11px system-ui, sans-serif;
+}
+
+/* A panel that floats over the stage: */
+.card {
+  border-radius: var(--radius-card);
   background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+/* Tabs on a panel's head, as plain words: */
+.tabs {
+  display: flex;
+  gap: 2px;
+}
+
+.tabs button {
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.tabs button.active {
+  color: var(--text);
+}
+
+.section-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 32px;
+  padding: 0 8px 0 12px;
+  font-weight: 600;
 }

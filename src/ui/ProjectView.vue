@@ -3,6 +3,13 @@
     <!-- The artboard is the shell's, not an item of the project: -->
     <div class="artboard" :style="artboardStyle" />
     <canvas ref="canvas" />
+    <div v-if="zoomPan" class="zoom card">
+      <button class="icon" title="Zoom out (−)" @click="zoomBy(0.5)">−</button>
+      <button title="Zoom to fit (⇧1)" @click="fit">
+        {{ Math.round(zoomPan.zoom.value * 100) }}%
+      </button>
+      <button class="icon" title="Zoom in (+)" @click="zoomBy(2)">+</button>
+    </div>
   </div>
 </template>
 
@@ -57,7 +64,7 @@ onMounted(() => {
     )
   )
   zoomPan.value = useZoomPan(project.view!, canvas.value!)
-  zoomPan.value.fit(artboard)
+  fit()
   emit('load', project)
 })
 
@@ -66,21 +73,36 @@ useResizeObserver(container, ([{ contentRect }]) => {
 })
 
 useEventListener(document, 'keydown', (event: KeyboardEvent) => {
-  // Fields undo their own text:
+  // Fields keep their own keys:
   const target = event.target as Element
-  if (
-    (event.metaKey || event.ctrlKey) &&
-    event.key.toLowerCase() === 'z' &&
-    !target.closest('input, textarea, [contenteditable]')
-  ) {
-    event.preventDefault()
-    if (event.shiftKey) {
-      project.redo()
-    } else {
-      project.undo()
+  if (!target.closest('input, textarea, [contenteditable]')) {
+    const isCommand = event.metaKey || event.ctrlKey
+    if (isCommand && event.key.toLowerCase() === 'z') {
+      event.preventDefault()
+      if (event.shiftKey) {
+        project.redo()
+      } else {
+        project.undo()
+      }
+    } else if (event.shiftKey && event.code === 'Digit1') {
+      fit()
+    } else if (event.shiftKey && event.code === 'Digit0') {
+      zoomPan.value!.zoomTo(1)
+    } else if (!isCommand && (event.key === '+' || event.key === '=')) {
+      zoomBy(2)
+    } else if (!isCommand && event.key === '-') {
+      zoomBy(0.5)
     }
   }
 })
+
+function fit() {
+  zoomPan.value!.fit(artboard)
+}
+
+function zoomBy(factor: number) {
+  zoomPan.value!.zoomTo(zoomPan.value!.zoom.value * factor)
+}
 
 async function importSVG(file: File) {
   scope.activate()
@@ -97,7 +119,7 @@ function exportSVG() {
   URL.revokeObjectURL(link.href)
 }
 
-defineExpose({ importSVG, exportSVG })
+defineExpose({ importSVG, exportSVG, fit })
 </script>
 
 <style scoped>
@@ -110,7 +132,31 @@ defineExpose({ importSVG, exportSVG })
   position: absolute;
   transform-origin: 0 0;
   background: white;
-  box-shadow: 0 0 0 1px var(--border);
+  box-shadow:
+    0 1px 3px rgb(0 0 0 / 0.08),
+    0 8px 30px rgb(0 0 0 / 0.06);
+}
+
+.zoom {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  display: flex;
+  padding: 3px;
+  font-variant-numeric: tabular-nums;
+}
+
+.zoom button {
+  height: 28px;
+}
+
+.zoom button:not(.icon) {
+  min-width: 52px;
+}
+
+.zoom .icon {
+  width: 28px;
+  font-size: 15px;
 }
 
 canvas {

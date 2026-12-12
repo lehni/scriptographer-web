@@ -1,9 +1,5 @@
 <template>
   <section class="scripts-panel">
-    <header>
-      <span>Scripts</span>
-      <button title="New script" @click="onCreate">+</button>
-    </header>
     <ul>
       <li
         v-for="url in scripts.urls.value"
@@ -12,36 +8,46 @@
         @click="emit('select', url)"
         @dblclick="startRename(url)"
       >
+        <Icon
+          :name="isTool(scripts.read(url) ?? '') ? 'tool' : 'script'"
+          class="kind"
+        />
         <input
           v-if="url === renaming"
           ref="nameInput"
-          :value="getName(url)"
+          :value="getFileName(url)"
+          @click.stop
           @keydown.enter="finishRename"
           @keydown.escape="renaming = null"
           @blur="finishRename"
         />
         <template v-else>
-          <span class="name">{{ getName(url) }}</span>
+          <span class="name">{{ getFileName(url) }}</span>
           <button
-            class="run"
+            class="icon action"
+            title="Delete"
+            @click.stop="onRemove(url)"
+          >
+            <Icon name="close" :size="12" />
+          </button>
+          <button
+            class="icon action run"
             :title="url === running ? 'Stop' : 'Run'"
             @click.stop="url === running ? emit('stop') : emit('run', url)"
           >
-            {{ url === running ? '■' : '▶' }}
+            <Icon :name="url === running ? 'stop' : 'play'" :size="14" />
           </button>
         </template>
       </li>
     </ul>
-    <footer v-if="selected">
-      <button @click="startRename(selected)">Rename</button>
-      <button @click="onRemove(selected)">Delete</button>
-    </footer>
   </section>
 </template>
 
 <script setup lang="ts">
 import { nextTick, ref, useTemplateRef } from 'vue'
+import { getFileName, isTool } from '../scripts/useScripts.ts'
 import type { Scripts } from '../scripts/useScripts.ts'
+import Icon from './Icon.vue'
 
 const { scripts, selected, running } = defineProps<{
   scripts: Scripts
@@ -58,15 +64,8 @@ const emit = defineEmits<{
 const renaming = ref<string | null>(null)
 const nameInput = useTemplateRef<HTMLInputElement[]>('nameInput')
 
-function getName(url: string) {
-  return decodeURIComponent(url.split('/').at(-1)!)
-}
-
-function onCreate() {
-  const url = scripts.create()
-  emit('select', url)
-  startRename(url)
-}
+// The app creates scripts, and has their names edited here:
+defineExpose({ startRename })
 
 async function startRename(url: string) {
   renaming.value = url
@@ -82,7 +81,7 @@ function finishRename(event: Event) {
   if (url) {
     renaming.value = null
     const name = (event.target as HTMLInputElement).value.trim()
-    if (name && name !== getName(url)) {
+    if (name && name !== getFileName(url)) {
       try {
         emit('select', scripts.rename(url, name))
       } catch (error) {
@@ -93,7 +92,7 @@ function finishRename(event: Event) {
 }
 
 function onRemove(url: string) {
-  if (confirm(`Delete '${getName(url)}'? This can't be undone.`)) {
+  if (confirm(`Delete '${getFileName(url)}'? This can't be undone.`)) {
     scripts.remove(url)
   }
 }
@@ -106,20 +105,10 @@ function onRemove(url: string) {
   min-height: 0;
 }
 
-header,
-footer {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 4px;
-  padding: 4px 8px;
-  color: var(--text-muted);
-}
-
 ul {
   flex: 1;
   margin: 0;
-  padding: 0;
+  padding: 6px;
   overflow: auto;
   list-style: none;
 }
@@ -127,13 +116,28 @@ ul {
 li {
   display: flex;
   align-items: center;
-  gap: 4px;
-  padding: 2px 8px;
+  gap: 6px;
+  height: 28px;
+  padding: 0 2px 0 8px;
+  border-radius: var(--radius);
   cursor: default;
+}
+
+li:hover {
+  background: var(--hover);
 }
 
 li.selected {
   background: var(--selection);
+}
+
+.kind {
+  color: var(--text-muted);
+}
+
+li.running .kind,
+li.running .run {
+  color: var(--accent);
 }
 
 li.running .name {
@@ -150,21 +154,17 @@ li.running .name {
 input {
   flex: 1;
   min-width: 0;
-  font: inherit;
+  height: 22px;
 }
 
-button {
-  padding: 0 6px;
-}
-
-.run {
-  border: none;
-  background: none;
-  font-size: 10px;
+.action {
+  width: 22px;
+  height: 22px;
+  color: var(--text-muted);
   visibility: hidden;
 }
 
-li:hover .run,
+li:hover .action,
 li.running .run {
   visibility: visible;
 }

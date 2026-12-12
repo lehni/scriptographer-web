@@ -55,10 +55,9 @@ function startMove(event: PointerEvent) {
   position: absolute;
   z-index: 10;
   width: 220px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-card);
   background: var(--surface);
-  box-shadow: 0 4px 16px rgb(0 0 0 / 0.15);
+  box-shadow: var(--shadow-raised);
 }
 
 header {

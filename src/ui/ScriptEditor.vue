@@ -1,9 +1,14 @@
 <template>
   <section class="script-editor">
-    <header>
-      <span>{{ name }}</span>
-      <button title="Run (⌘↩)" @click="emit('run')">Run</button>
-    </header>
+    <div class="section-title">
+      <span class="name">{{ getFileName(url) }}</span>
+      <button v-if="isRunning" title="Stop" @click="emit('stop')">
+        <Icon name="stop" :size="14" /> Stop
+      </button>
+      <button v-else class="primary" title="Run (⌘↩)" @click="emit('run')">
+        <Icon name="play" :size="14" /> Run
+      </button>
+    </div>
     <textarea
       :value="source"
       spellcheck="false"
@@ -16,16 +21,20 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { getFileName } from '../scripts/useScripts.ts'
+import Icon from './Icon.vue'
 
-const { url, source } = defineProps<{ url: string; source: string }>()
+const { url, source, isRunning } = defineProps<{
+  url: string
+  source: string
+  isRunning: boolean
+}>()
 
 const emit = defineEmits<{
   change: [source: string]
   run: []
+  stop: []
 }>()
-
-const name = computed(() => decodeURIComponent(url.split('/').at(-1)!))
 
 function onInput(event: Event) {
   emit('change', (event.target as HTMLTextAreaElement).value)
@@ -52,27 +61,20 @@ function onKeyDown(event: KeyboardEvent) {
   min-height: 0;
 }
 
-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 4px 8px;
-  color: var(--text-muted);
+.name {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 textarea {
   flex: 1;
   resize: none;
-  margin: 0;
-  padding: 8px;
-  border: none;
-  border-top: 1px solid var(--border);
-  outline: none;
-  background: var(--surface);
-  color: var(--text);
-  font:
-    12px/1.5 ui-monospace,
-    monospace;
+  margin: 0 6px;
+  padding: 8px 10px;
+  border: 1px solid transparent;
+  background: var(--field);
+  font: 12px/1.55 var(--mono);
   tab-size: 2;
+  white-space: pre;
 }
 </style>

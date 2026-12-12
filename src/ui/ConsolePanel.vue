@@ -1,9 +1,11 @@
 <template>
   <section class="console-panel">
-    <header>
-      <span>Console</span>
-      <button @click="output.clear()">Clear</button>
-    </header>
+    <div class="section-title">
+      Console
+      <button :disabled="!output.lines.value.length" @click="output.clear()">
+        Clear
+      </button>
+    </div>
     <pre ref="text" @scroll="onScroll"><span
       v-for="(line, index) in output.lines.value"
       :key="index"
@@ -42,26 +44,16 @@ watch(output.lines, async () => {
   display: flex;
   flex-direction: column;
   min-height: 0;
-  border-top: 1px solid var(--border);
-  background: var(--surface);
-}
-
-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 4px 8px;
-  color: var(--text-muted);
 }
 
 pre {
   flex: 1;
-  margin: 0;
-  padding: 4px 8px;
+  margin: 0 6px 6px;
+  padding: 6px 10px;
   overflow: auto;
-  font:
-    11px/1.5 ui-monospace,
-    monospace;
+  border-radius: var(--radius);
+  background: var(--field);
+  font: 11px/1.5 var(--mono);
   white-space: pre-wrap;
 }
 

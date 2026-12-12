@@ -1,78 +1,127 @@
 <template>
   <section class="properties-panel">
-    <header>
-      Properties
-      <span v-if="items.length" class="count">
-        {{ items.length }} selected
-      </span>
-    </header>
-    <div v-if="items.length" class="rows">
-      <label class="row">
-        <span class="label">Fill</span>
-        <input
-          type="checkbox"
-          :checked="!!first.fillColor"
-          @change="setColor('fillColor', getChecked($event) ? '#000000' : null)"
-        />
-        <input
-          type="color"
-          :value="toHex(first.fillColor)"
-          :disabled="!first.fillColor"
-          @input="apply('fillColor', getText($event))"
-          @change="project.commit('Fill')"
-        />
-      </label>
-      <label class="row">
-        <span class="label">Stroke</span>
-        <input
-          type="checkbox"
-          :checked="!!first.strokeColor"
-          @change="
-            setColor('strokeColor', getChecked($event) ? '#000000' : null)
-          "
-        />
-        <input
-          type="color"
-          :value="toHex(first.strokeColor)"
-          :disabled="!first.strokeColor"
-          @input="apply('strokeColor', getText($event))"
-          @change="project.commit('Stroke')"
-        />
-      </label>
-      <label class="row">
-        <span class="label">Width</span>
-        <input
-          type="number"
-          min="0"
-          step="0.5"
-          :value="first.strokeWidth"
-          @change="set('strokeWidth', +getText($event), 'Stroke Width')"
-        />
-      </label>
-      <label class="row">
-        <span class="label">Opacity</span>
-        <input
-          type="range"
-          min="0"
-          max="1"
-          step="0.01"
-          :value="first.opacity"
-          @input="apply('opacity', +getText($event))"
-          @change="project.commit('Opacity')"
-        />
-      </label>
-    </div>
-    <p v-else class="empty">Nothing selected</p>
+    <template v-if="items.length">
+      <div class="section-title">
+        {{ items.length === 1 ? getName(first) : `${items.length} items` }}
+      </div>
+      <div class="group">
+        <div class="label">Position</div>
+        <div class="fields">
+          <label class="field">
+            <span>X</span>
+            <input
+              type="number"
+              :value="round(bounds.x)"
+              @change="move('x', getNumber($event))"
+            />
+          </label>
+          <label class="field">
+            <span>Y</span>
+            <input
+              type="number"
+              :value="round(bounds.y)"
+              @change="move('y', getNumber($event))"
+            />
+          </label>
+          <label class="field">
+            <span>W</span>
+            <input
+              type="number"
+              min="0.01"
+              :value="round(bounds.width)"
+              @change="resize('width', getNumber($event))"
+            />
+          </label>
+          <label class="field">
+            <span>H</span>
+            <input
+              type="number"
+              min="0.01"
+              :value="round(bounds.height)"
+              @change="resize('height', getNumber($event))"
+            />
+          </label>
+        </div>
+      </div>
+      <div class="group">
+        <div class="label">Layer</div>
+        <label class="row">
+          <input
+            type="range"
+            min="0"
+            max="1"
+            step="0.01"
+            :value="first.opacity"
+            @input="apply('opacity', getNumber($event))"
+            @change="project.commit('Opacity')"
+          />
+          <span class="value">{{ Math.round(first.opacity * 100) }}%</span>
+        </label>
+      </div>
+      <div v-for="paint in paints" :key="paint.key" class="group">
+        <div class="label">
+          {{ paint.label }}
+          <button
+            class="icon"
+            :title="
+              first[paint.key] ? `Remove ${paint.label}` : `Add ${paint.label}`
+            "
+            @click="
+              set(paint.key, first[paint.key] ? null : '#000000', paint.label)
+            "
+          >
+            <Icon :name="first[paint.key] ? 'close' : 'plus'" :size="14" />
+          </button>
+        </div>
+        <div v-if="first[paint.key]" class="row">
+          <input
+            type="color"
+            :value="toHex(first[paint.key])"
+            @input="apply(paint.key, getText($event))"
+            @change="project.commit(paint.label)"
+          />
+          <input
+            class="hex"
+            :value="toHex(first[paint.key]).slice(1).toUpperCase()"
+            @change="set(paint.key, `#${getText($event)}`, paint.label)"
+          />
+          <template v-if="paint.key === 'strokeColor'">
+            <input
+              class="width"
+              type="number"
+              min="0"
+              step="0.5"
+              title="Stroke width"
+              :value="first.strokeWidth"
+              @change="set('strokeWidth', getNumber($event), 'Stroke Width')"
+            />
+          </template>
+        </div>
+      </div>
+    </template>
+    <template v-else>
+      <div class="section-title">Artboard</div>
+      <p class="empty">
+        Select items on the canvas or in the layers to change them here.
+      </p>
+    </template>
   </section>
 </template>
 
 <script setup lang="ts">
 import { computed } from 'vue'
+import { Rectangle } from 'paper/hosted'
 import type { Color, Item } from 'paper/hosted'
 import type { Project } from '../project/Project.ts'
+import Icon from './Icon.vue'
 import { useProjectState } from './useProjectState.ts'
 
 const { project } = defineProps<{ project: Project }>()
+
+const paints = [
+  { key: 'fillColor', label: 'Fill' },
+  { key: 'strokeColor', label: 'Stroke' }
+] as const
 
 const version = useProjectState(project)
 
@@ -83,12 +132,41 @@ const items = computed(() => {
 
 const first = computed(() => items.value[0])
 
+const bounds = computed(() =>
+  items.value.reduce(
+    (bounds, item) => bounds.unite(item.bounds),
+    items.value[0].bounds.clone()
+  )
+)
+
+function getName(item: Item) {
+  return item.name || item.className
+}
+
+function round(value: number) {
+  return Math.round(value * 100) / 100
+}
+
 function toHex(color: Color | null) {
   return color ? color.toCSS(true) : '#000000'
 }
 
-function setColor(key: 'fillColor' | 'strokeColor', value: string | null) {
-  set(key, value, key === 'fillColor' ? 'Fill' : 'Stroke')
+function move(key: 'x' | 'y', value: number) {
+  const delta = value - bounds.value[key]
+  for (const item of items.value) {
+    item.position = item.position.add(key === 'x' ? [delta, 0] : [0, delta])
+  }
+  project.commit('Move')
+}
+
+function resize(key: 'width' | 'height', value: number) {
+  const from = bounds.value
+  const to = new Rectangle(from)
+  to[key] = value
+  for (const item of items.value) {
+    item.scale(to.width / from.width, to.height / from.height, from.topLeft)
+  }
+  project.commit('Resize')
 }
 
 // While a color or a slider is dragged, its changes wait for one step:
@@ -107,28 +185,52 @@ function getText(event: Event) {
   return (event.target as HTMLInputElement).value
 }
 
-function getChecked(event: Event) {
-  return (event.target as HTMLInputElement).checked
+function getNumber(event: Event) {
+  return +(event.target as HTMLInputElement).value
 }
 </script>
 
 <style scoped>
-.properties-panel {
+.group {
+  padding: 4px 12px 10px;
   border-bottom: 1px solid var(--border);
 }
 
-header {
-  display: flex;
-  justify-content: space-between;
-  padding: 4px 8px;
-  color: var(--text-muted);
+.group:last-child {
+  border-bottom: none;
 }
 
-.rows {
+.label {
   display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 4px 8px 8px;
+  align-items: center;
+  justify-content: space-between;
+  height: 26px;
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.field {
+  position: relative;
+}
+
+.field span {
+  position: absolute;
+  top: 0;
+  left: 8px;
+  line-height: 26px;
+  color: var(--text-muted);
+  pointer-events: none;
+}
+
+.field input {
+  width: 100%;
+  padding-left: 22px;
 }
 
 .row {
@@ -137,21 +239,34 @@ header {
   gap: 6px;
 }
 
-.label {
-  flex: 0 0 56px;
-  color: var(--text-muted);
-}
-
-.row input[type='color'],
-.row input[type='number'],
 .row input[type='range'] {
   flex: 1;
+}
+
+.hex {
+  flex: 1;
   min-width: 0;
+  font-family: var(--mono);
+  font-size: 11px;
+}
+
+.width {
+  width: 56px;
+}
+
+.value {
+  width: 36px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
 }
 
 .empty {
   margin: 0;
-  padding: 4px 8px 8px;
+  padding: 0 12px 12px;
   color: var(--text-muted);
+}
+
+input[type='number']::-webkit-inner-spin-button {
+  display: none;
 }
 </style>

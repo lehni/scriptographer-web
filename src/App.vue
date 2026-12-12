@@ -1,32 +1,57 @@
 <template>
-  <header class="toolbar">
-    <strong>Scriptographer</strong>
-    <button @click="input?.click()">Import SVG…</button>
-    <button :disabled="!project" @click="view?.exportSVG()">Export SVG</button>
-    <span class="spacer" />
-    <button :disabled="!project" @click="project?.undo()">Undo</button>
-    <button :disabled="!project" @click="project?.redo()">Redo</button>
-    <input
-      ref="input"
-      type="file"
-      accept=".svg,image/svg+xml"
-      hidden
-      @change="onPickFile"
-    />
-  </header>
-  <main v-if="isLoaded">
-    <aside class="left">
+  <div v-if="isLoaded" class="shell" :class="{ coding: rightTab === 'code' }">
+    <aside class="left card">
+      <header class="brand">
+        <span class="mark">S</span>
+        <div class="titles">
+          <strong>Untitled</strong>
+          <span>Scriptographer</span>
+        </div>
+      </header>
+      <button class="search" @click="isCommandPaletteOpen = true">
+        <Icon name="search" :size="14" />
+        <span>Search and run</span>
+        <kbd>⌘K</kbd>
+      </button>
+      <nav class="tabs">
+        <button
+          :class="{ active: leftTab === 'layers' }"
+          @click="leftTab = 'layers'"
+        >
+          Layers
+        </button>
+        <button
+          :class="{ active: leftTab === 'scripts' }"
+          @click="leftTab = 'scripts'"
+        >
+          Scripts
+        </button>
+        <span class="spacer" />
+        <button
+          v-if="leftTab === 'layers'"
+          class="icon"
+          title="New layer"
+          @click="addLayer"
+        >
+          <Icon name="plus" />
+        </button>
+        <button v-else class="icon" title="New script" @click="create">
+          <Icon name="plus" />
+        </button>
+      </nav>
+      <LayersPanel v-if="leftTab === 'layers' && project" :project="project" />
       <ScriptsPanel
+        v-else-if="leftTab === 'scripts'"
+        ref="scriptsPanel"
         :scripts="scripts"
         :selected="selected"
         :running="running"
-        @select="selected = $event"
+        @select="edit"
         @run="run"
-        @stop="runner?.stop()"
+        @stop="stop"
       />
-      <LayersPanel v-if="project" :project="project" />
     </aside>
-    <div class="center">
+    <main class="stage">
       <ProjectView
         ref="view"
         :root="root"
@@ -34,41 +59,105 @@
         :storage="storage"
         @load="onLoadProject"
       />
+      <Toolbar :scripts="scripts" :running="running" @run="run" @stop="stop" />
       <PaletteView
         v-for="(palette, index) in palettes.values()"
         :key="palette.id"
         :palette="palette"
-        :position="{ x: 16, y: 16 + index * 40 }"
+        :position="{ x: 12, y: 12 + index * 40 }"
         @event="
           (type, name, value) => onPaletteEvent(palette, type, name, value)
         "
       />
-    </div>
-    <aside class="right">
-      <PropertiesPanel v-if="project" :project="project" />
-      <ScriptEditor
-        v-if="selected"
-        :key="selected"
-        :url="selected"
-        :source="scripts.read(selected) ?? ''"
-        @change="scripts.write(selected, $event)"
-        @run="run(selected)"
+    </main>
+    <aside class="right card">
+      <header class="actions">
+        <button
+          class="icon"
+          title="Undo (⌘Z)"
+          :disabled="!project"
+          @click="project?.undo()"
+        >
+          <Icon name="undo" />
+        </button>
+        <button
+          class="icon"
+          title="Redo (⇧⌘Z)"
+          :disabled="!project"
+          @click="project?.redo()"
+        >
+          <Icon name="redo" />
+        </button>
+        <span class="spacer" />
+        <button class="icon" title="Import SVG…" @click="input?.click()">
+          <Icon name="import" />
+        </button>
+        <button class="primary" :disabled="!project" @click="view?.exportSVG()">
+          <Icon name="export" :size="14" /> Export
+        </button>
+        <input
+          ref="input"
+          type="file"
+          accept=".svg,image/svg+xml"
+          hidden
+          @change="onPickFile"
+        />
+      </header>
+      <nav class="tabs">
+        <button
+          :class="{ active: rightTab === 'design' }"
+          @click="rightTab = 'design'"
+        >
+          Design
+        </button>
+        <button :class="{ active: rightTab === 'code' }" @click="showCode">
+          Code
+          <span v-if="hasUnseenError" class="badge" />
+        </button>
+      </nav>
+      <PropertiesPanel
+        v-if="rightTab === 'design' && project"
+        :project="project"
       />
-      <p v-else class="empty">Select a script, or make one with +.</p>
-      <ConsolePanel :output="output" />
+      <template v-else-if="rightTab === 'code'">
+        <ScriptEditor
+          v-if="selected"
+          :key="selected"
+          :url="selected"
+          :source="scripts.read(selected) ?? ''"
+          :is-running="selected === running"
+          @change="scripts.write(selected, $event)"
+          @run="run(selected)"
+          @stop="stop"
+        />
+        <ConsolePanel :output="output" />
+      </template>
     </aside>
-  </main>
+  </div>
   <PromptDialog
     v-if="question"
     :title="question.title"
     :components="question.components"
     @answer="answer"
   />
+  <CommandPalette
+    v-if="isCommandPaletteOpen"
+    :commands="commands"
+    @close="isCommandPaletteOpen = false"
+  />
 </template>
 
 <script setup lang="ts">
-import { computed, reactive, ref, shallowRef, useTemplateRef } from 'vue'
-import { useEventListener, useRafFn } from '@vueuse/core'
+import {
+  computed,
+  nextTick,
+  reactive,
+  ref,
+  shallowRef,
+  useTemplateRef
+} from 'vue'
+import { Layer } from 'paper/hosted'
+import { onKeyStroke, useEventListener, useRafFn } from '@vueuse/core'
 import type { Project } from './project/Project.ts'
 import { parseRoot } from './project/records.ts'
 import type { Root } from './project/records.ts'
@@ -77,9 +166,13 @@ import { loadCore } from './scripts/core.ts'
 import type { Core } from './scripts/core.ts'
 import { createNatives } from './scripts/natives.ts'
 import { ScriptRunner } from './scripts/ScriptRunner.ts'
-import { useScripts } from './scripts/useScripts.ts'
+import { getFileName, useScripts } from './scripts/useScripts.ts'
+import { scope } from './scope.ts'
 import { BrowserStorage } from './storage/BrowserStorage.ts'
+import CommandPalette from './ui/CommandPalette.vue'
+import type { Command } from './ui/CommandPalette.vue'
 import ConsolePanel from './ui/ConsolePanel.vue'
+import Icon from './ui/Icon.vue'
 import LayersPanel from './ui/LayersPanel.vue'
 import PaletteView from './ui/PaletteView.vue'
 import PromptDialog from './ui/PromptDialog.vue'
@@ -89,6 +182,7 @@ import ProjectView from './ui/ProjectView.vue'
 import PropertiesPanel from './ui/PropertiesPanel.vue'
 import ScriptEditor from './ui/ScriptEditor.vue'
 import ScriptsPanel from './ui/ScriptsPanel.vue'
+import Toolbar from './ui/Toolbar.vue'
 
 // One project, until the shell lists them:
 const projectURL = 'scriptographer://local/projects/Untitled'
@@ -114,7 +208,13 @@ const question = shallowRef<{
   components: Component[]
   resolve(values: Record<string, unknown> | null): void
 }>()
+const leftTab = ref<'layers' | 'scripts'>('layers')
+const rightTab = ref<'design' | 'code'>('design')
+// Errors that came while the console wasn't shown:
+const hasUnseenError = ref(false)
+const isCommandPaletteOpen = ref(false)
 const view = useTemplateRef('view')
+const scriptsPanel = useTemplateRef('scriptsPanel')
 const input = useTemplateRef('input')
 let core: Core
 
@@ -157,7 +257,7 @@ async function onLoadProject(loaded: Project) {
     core,
     project: loaded,
     storage,
-    onError: error => output.report(core.formatError(error)),
+    onError: report,
     onStop: closePalettes
   })
 }
@@ -171,10 +271,86 @@ function run(url: string) {
   runner.value?.run(url, scripts.read(url) ?? '')
 }
 
+function edit(url: string) {
+  selected.value = url
+  leftTab.value = 'scripts'
+  showCode()
+}
+
+function showCode() {
+  rightTab.value = 'code'
+  hasUnseenError.value = false
+}
+
+function report(error: unknown) {
+  output.report(core.formatError(error))
+  hasUnseenError.value = rightTab.value !== 'code'
+}
+
+async function create() {
+  const url = scripts.create()
+  edit(url)
+  await nextTick()
+  scriptsPanel.value!.startRename(url)
+}
+
+function addLayer() {
+  scope.activate()
+  new Layer()
+  project.value!.commit('New Layer')
+}
+
+const commands = computed<Command[]>(() => [
+  ...scripts.urls.value.map(url => ({
+    label: `Run ${getFileName(url)}`,
+    icon: 'play' as const,
+    run: () => run(url)
+  })),
+  ...scripts.urls.value.map(url => ({
+    label: `Edit ${getFileName(url)}`,
+    icon: 'code' as const,
+    run: () => edit(url)
+  })),
+  ...(
+    running.value
+      ? [{ label: 'Stop running script', icon: 'stop' as const, run: stop }]
+      : []
+  ),
+  { label: 'New script', icon: 'plus', run: create },
+  { label: 'Import SVG…', icon: 'import', run: () => input.value!.click() },
+  { label: 'Export SVG', icon: 'export', run: () => view.value!.exportSVG() },
+  { label: 'Undo', icon: 'undo', keys: '⌘Z', run: () => project.value?.undo() },
+  {
+    label: 'Redo',
+    icon: 'redo',
+    keys: '⇧⌘Z',
+    run: () => project.value?.redo()
+  },
+  {
+    label: 'Zoom to fit',
+    icon: 'zoom',
+    keys: '⇧1',
+    run: () => view.value!.fit()
+  },
+  { label: 'Clear console', icon: 'close', run: () => output.clear() }
+])
+
+function stop() {
+  runner.value?.stop()
+}
+
+onKeyStroke(
+  event => (event.metaKey || event.ctrlKey) && event.key === 'k',
+  event => {
+    event.preventDefault()
+    isCommandPaletteOpen.value = !isCommandPaletteOpen.value
+  }
+)
+
 // What the scripts' handlers throw later, in frames and tools:
 useEventListener(window, 'error', (event: ErrorEvent) => {
   if (core) {
-    output.report(core.formatError(event.error ?? event.message))
+    report(event.error ?? event.message)
   }
 })
 
@@ -216,52 +392,107 @@ function onPickFile() {
 </script>
 
 <style scoped>
-.toolbar {
-  display: flex;
-  align-items: center;
+.shell.coding {
+  grid-template-columns: 240px 1fr 440px;
+}
+
+.shell {
+  display: grid;
+  grid-template-columns: 240px 1fr 264px;
+  transition: grid-template-columns 0.2s ease;
   gap: 8px;
-  padding: 6px 8px;
-  border-bottom: 1px solid var(--border);
-  background: var(--surface);
-}
-
-.spacer {
-  flex: 1;
-}
-
-main {
-  flex: 1;
-  display: flex;
-  min-height: 0;
+  height: 100%;
+  padding: 8px;
+  box-sizing: border-box;
 }
 
 aside {
   display: flex;
   flex-direction: column;
   min-height: 0;
-  background: var(--surface);
+  overflow: hidden;
 }
 
-.left > .scripts-panel {
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 12px 8px;
+}
+
+.mark {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--accent-text);
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.titles {
+  display: flex;
+  flex-direction: column;
+}
+
+.titles span {
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.search {
+  justify-content: flex-start;
+  gap: 8px;
+  height: 30px;
+  margin: 4px 8px 8px;
+  padding: 0 8px;
+  background: var(--field);
+  color: var(--text-muted);
+}
+
+.search span {
+  flex: 1;
+  text-align: left;
+}
+
+.tabs {
+  display: flex;
+  align-items: center;
+  padding: 0 6px;
+  border-bottom: 1px solid var(--border);
+}
+
+.tabs button {
+  position: relative;
+  height: 34px;
+}
+
+.tabs button.active::after {
+  content: '';
+  position: absolute;
+  right: 8px;
+  bottom: -1px;
+  left: 8px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--text);
+}
+
+.badge {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--error);
+}
+
+.left > :last-child,
+.right > .console-panel {
   flex: 1;
 }
 
-.left > .layers-panel {
-  flex: 1;
-}
-
-.left {
-  flex: 0 0 200px;
-  border-right: 1px solid var(--border);
-}
-
-.right {
-  flex: 0 0 380px;
-  border-left: 1px solid var(--border);
-}
-
-.right > .script-editor,
-.right > .empty {
+.right > .script-editor {
   flex: 3;
 }
 
@@ -269,19 +500,26 @@ aside {
   flex: 2;
 }
 
-.center {
-  position: relative;
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 8px;
+}
+
+.spacer {
   flex: 1;
+}
+
+.stage {
+  position: relative;
   display: flex;
   min-width: 0;
+  overflow: hidden;
+  border-radius: var(--radius-card);
 }
 
-.center > .project-view {
+.stage > .project-view {
   flex: 1;
-}
-
-.empty {
-  padding: 8px;
-  color: var(--text-muted);
 }
 </style>

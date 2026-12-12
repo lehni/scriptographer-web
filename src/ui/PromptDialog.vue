@@ -49,10 +49,9 @@ const shown = computed(() =>
 
 .prompt {
   width: 280px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-card);
   background: var(--surface);
-  box-shadow: 0 8px 32px rgb(0 0 0 / 0.25);
+  box-shadow: var(--shadow-raised);
 }
 
 header {
