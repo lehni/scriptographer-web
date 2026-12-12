@@ -28,18 +28,33 @@ const { title, components } = defineProps<{
 
 const emit = defineEmits<{ answer: [values: Record<string, unknown> | null] }>()
 
-// What the person enters, by name, given back on OK:
+// What the person enters, by name, given back on OK. The components in
+// groups give theirs like the others:
 const values = reactive(
-  Object.fromEntries(components.map(({ name, value }) => [name, value]))
+  Object.fromEntries(
+    flatten(components).map(({ name, value }) => [name, value])
+  )
 )
 
 // `autofocus` works only once in a page, so for the keys to reach the form:
 const ok = useTemplateRef('ok')
 onMounted(() => ok.value!.focus())
 
-const shown = computed(() =>
-  components.map(component => ({ ...component, value: values[component.name] }))
-)
+const shown = computed(() => show(components))
+
+function show(components: Component[]): Component[] {
+  return components.map(component =>
+    component.content
+      ? { ...component, content: show(component.content) }
+      : { ...component, value: values[component.name] }
+  )
+}
+
+function flatten(components: Component[]): Component[] {
+  return components.flatMap(component =>
+    component.content ? flatten(component.content) : component
+  )
+}
 </script>
 
 <style scoped>
