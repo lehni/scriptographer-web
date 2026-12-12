@@ -7,6 +7,7 @@ import {
   deleteSelection,
   duplicate,
   group,
+  lock,
   nudge,
   paste,
   selectAll,
@@ -99,6 +100,16 @@ describe('edit', () => {
     arrange(project, 'back')
     expect(names(project.layers[0].children!)).toEqual([2, 0, 1])
     expect(layer.children).toEqual([e, d])
+  })
+
+  it('locks the selection, which deselects it', () => {
+    a.selected = true
+    lock(project)
+    expect(a.locked).toBe(true)
+    expect(project.selectedItems).toEqual([])
+    expect(project.history.undoLabel).toBe('Lock')
+    project.undo()
+    expect(project.activeLayer.children![0].locked).toBe(false)
   })
 
   it('nudges the selection', () => {

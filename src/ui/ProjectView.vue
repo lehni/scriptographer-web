@@ -3,6 +3,24 @@
     <!-- The artboard is the shell's, not an item of the project: -->
     <div class="artboard" :style="artboardStyle" />
     <canvas ref="canvas" />
+    <nav v-if="taskBarStyle" class="task-bar card" :style="taskBarStyle">
+      <button title="Duplicate (⌘D)" @click="duplicate(project)">
+        <Icon name="duplicate" :size="13" /> Duplicate
+      </button>
+      <button title="Group (⌘G)" @click="group(project)">
+        <Icon name="group" :size="13" /> Group
+      </button>
+      <button
+        class="icon"
+        title="Bring to Front (⇧⌘])"
+        @click="arrange(project, 'front')"
+      >
+        <Icon name="front" :size="15" />
+      </button>
+      <button class="icon" title="Lock" @click="lock(project)">
+        <Icon name="lock" :size="15" />
+      </button>
+    </nav>
   </div>
 </template>
 
@@ -24,7 +42,9 @@ import {
   copy,
   deleteSelection,
   duplicate,
+  getSelection,
   group,
+  lock,
   nudge,
   paste,
   selectAll,
@@ -38,6 +58,7 @@ import { scope } from '../scope.ts'
 import { getFileName } from '../scripts/useScripts.ts'
 import type { Command } from './CommandPalette.vue'
 import { downloadFile, isEditing } from './dom.ts'
+import Icon from './Icon.vue'
 import { useZoomPan } from './useZoomPan.ts'
 
 const { root, url, storage } = defineProps<{
@@ -62,6 +83,36 @@ const artboardStyle = computed(() => ({
   transform: `matrix(${zoomPan.value?.matrix.value.join(',')})`
 }))
 
+// Counts the project's changes, for the task bar to follow the selection:
+const version = shallowRef(0)
+// While the pointer is down on the canvas, the task bar is out of the way:
+const isPointerDown = shallowRef(false)
+
+useEventListener(canvas, 'pointerdown', () => (isPointerDown.value = true))
+useEventListener(
+  window,
+  ['pointerup', 'pointercancel'],
+  () => (isPointerDown.value = false)
+)
+
+// Where the task bar shows, below the selection, if there is one:
+const taskBarStyle = computed(() => {
+  version.value
+  // The view's matrix is read to follow its zoom and pan:
+  if (zoomPan.value?.matrix.value && !isPointerDown.value) {
+    const items = getSelection(project)
+    if (items.length) {
+      const bounds = items.reduce(
+        (bounds, item) => bounds.unite(item.bounds),
+        new Rectangle(items[0].bounds)
+      )
+      const { x, y } = project.view!.projectToView(bounds.bottomCenter)
+      return { left: `${x}px`, top: `${y + 12}px` }
+    }
+  }
+  return null
+})
+
 onMounted(() => {
   const { clientWidth, clientHeight } = container.value!
   canvas.value!.width = clientWidth
@@ -69,6 +120,7 @@ onMounted(() => {
   scope.activate()
   project = new Project(root, canvas.value!)
   project.on('change', saveLater)
+  project.on('change', () => version.value++)
   zoomPan.value = useZoomPan(project.view!, canvas.value!)
   fit()
   emit('load', project)
@@ -316,6 +368,26 @@ const keyNames: Record<string, string[]> = {
   transform-origin: 0 0;
   background: white;
   box-shadow: 0 0 0 1px rgb(0 0 0 / 0.12);
+}
+
+.task-bar {
+  position: absolute;
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  transform: translateX(-50%);
+}
+
+.task-bar button {
+  height: 26px;
+}
+
+.task-bar button:not(.icon) {
+  border: 1px solid var(--divider);
+}
+
+.task-bar .icon {
+  color: var(--muted);
 }
 
 canvas {

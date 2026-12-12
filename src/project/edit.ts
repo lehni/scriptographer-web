@@ -97,6 +97,15 @@ export function arrange(
   project.commit('Arrange')
 }
 
+// Locked items can't be selected, so they leave the selection:
+export function lock(project: Project) {
+  for (const item of getSelection(project)) {
+    item.locked = true
+    item.selected = false
+  }
+  project.commit('Lock')
+}
+
 export function nudge(project: Project, delta: [number, number]) {
   for (const item of getSelection(project)) {
     item.translate(delta)
@@ -139,7 +148,7 @@ export function paste(project: Project, svg: string) {
 }
 
 // The selected items whose parents aren't selected, from bottom to top:
-function getSelection(project: Project): Item[] {
+export function getSelection(project: Project): Item[] {
   return project.selectedItems.filter(
     item => !(item instanceof Layer) && !hasSelectedParent(item)
   )

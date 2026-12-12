@@ -42,7 +42,9 @@
         @change="onPickFile"
       />
     </header>
-    <ToolRail :tools="tools" :tool="tool" @pick="url => runner!.pick(url)" />
+    <ToolRail :tools="tools" :tool="tool" @pick="url => runner!.pick(url)">
+      <StyleChips v-if="project" :project="project" @click="showProperties" />
+    </ToolRail>
     <div class="center">
       <main class="stage">
         <ProjectView
@@ -211,6 +213,7 @@ import ProjectView from './ui/ProjectView.vue'
 import PropertiesPanel from './ui/PropertiesPanel.vue'
 import ScriptEditor from './ui/ScriptEditor.vue'
 import ScriptsPanel from './ui/ScriptsPanel.vue'
+import StyleChips from './ui/StyleChips.vue'
 import ToolRail from './ui/ToolRail.vue'
 
 const storage = new BrowserStorage()
@@ -429,6 +432,11 @@ function run(url: string) {
 function edit(url: string) {
   selected.value = url
   isCoding.value = true
+}
+
+function showProperties() {
+  dockTab.value = 'properties'
+  isCoding.value = false
 }
 
 // Errors open the console:

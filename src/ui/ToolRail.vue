@@ -16,6 +16,7 @@
       />
       <template v-else>{{ getScriptName(url).slice(0, 2) }}</template>
     </button>
+    <slot />
   </nav>
 </template>
 
