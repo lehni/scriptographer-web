@@ -116,9 +116,10 @@
         <div v-if="dockTab === 'properties'" class="properties">
           <PropertiesPanel v-if="project" :project="project" />
           <PaletteView
-            v-for="[key, { palette }] in palettes"
+            v-for="[key, { url, palette }] in palettes"
             :key="key"
             :palette="palette"
+            :take-canvas="name => runner!.takeCanvas(url, palette.id, name)"
             @event="
               (type, name, value) => onPaletteEvent(key, type, name, value)
             "
@@ -187,7 +188,7 @@ import type { Root } from './project/records.ts'
 import { Console } from './scripts/Console.ts'
 import { createShareHash, readShareHash } from './scripts/share.ts'
 import { loadCore } from './scripts/core.ts'
-import type { Core, Palette } from './scripts/core.ts'
+import type { Core, Palette, PaletteEventType } from './scripts/core.ts'
 import { createNatives } from './scripts/natives.ts'
 import { ScriptRunner } from './scripts/ScriptRunner.ts'
 import {
@@ -580,7 +581,7 @@ useRafFn(() => {
 
 function onPaletteEvent(
   key: string,
-  type: 'change' | 'click' | 'close',
+  type: PaletteEventType,
   name?: string,
   value?: unknown
 ) {

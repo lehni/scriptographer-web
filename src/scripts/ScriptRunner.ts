@@ -3,7 +3,7 @@ import type { PaperScope } from 'paper/hosted'
 import type { Project } from '../project/Project.ts'
 import { createScriptScope } from '../scope.ts'
 import type { Storage } from '../storage/Storage.ts'
-import type { Core } from './core.ts'
+import type { Core, PaletteEventType } from './core.ts'
 import { getScriptName } from './useScripts.ts'
 
 // What the console's code runs as, which names its steps:
@@ -190,7 +190,7 @@ export class ScriptRunner {
   handlePaletteEvent(
     url: string,
     id: number,
-    type: 'change' | 'click' | 'close',
+    type: PaletteEventType,
     name?: string,
     value?: unknown
   ) {
@@ -199,6 +199,11 @@ export class ScriptRunner {
       this.core.handlePaletteEvent(script.scope, id, type, name, value)
       script.commit()
     }
+  }
+
+  takeCanvas(url: string, id: number, name: string) {
+    const script = this.#scripts.get(url)
+    return script ? this.core.takeCanvas(script.scope, id, name) : null
   }
 
   #update() {

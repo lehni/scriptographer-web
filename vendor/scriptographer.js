@@ -5626,7 +5626,7 @@ ${stack}` : ""));
         const list = getComponents(components, values);
         return then(
           natives.ask({ type: "prompt", title: String(title), components: list }),
-          (answer) => getValues2(list, answer, values)
+          (answer) => getValues2(flattenComponents(list), answer, values)
         );
       },
       // A prompt with one colour: the colour picked, or `null`.
@@ -5675,20 +5675,39 @@ ${stack}` : ""));
       const definition = components[name];
       const component = { name, ...toJSON(definition) };
       delete component.value;
-      let value = values?.[name] !== void 0 ? values[name] : definition.value;
-      if (typeof value?.toCSS === "function") {
-        value = value.toCSS(true);
-      }
-      component.value = toJSON(value);
-      component.type ??= // As Scriptographer read it from the definition:
-      "options" in component ? "list" : typeof definition.onClick === "function" ? "button" : typeof definition.onSelect === "function" ? "menu-entry" : typeof component.value === "number" ? "number" : typeof component.value === "boolean" ? "boolean" : "string";
-      if (component.type === "number" && typeof component.units === "string" && component.units !== "none") {
-        component.steppers ??= true;
+      if (isGroup(definition)) {
+        component.type = "group";
+        component.content = getComponents(definition.content, values);
+      } else {
+        let value = values?.[name] !== void 0 ? values[name] : definition.value;
+        if (typeof value?.toCSS === "function") {
+          value = value.toCSS(true);
+        }
+        component.value = toJSON(value);
+        component.type ??= // As Scriptographer read it from the definition:
+        "options" in component ? "list" : typeof definition.onClick === "function" ? "button" : typeof definition.onSelect === "function" ? "menu-entry" : typeof component.value === "number" ? "number" : typeof component.value === "boolean" ? "boolean" : "string";
+        if (component.type === "number" && typeof component.units === "string" && component.units !== "none") {
+          component.steppers ??= true;
+        }
       }
       return component;
     });
   }
   __name(getComponents, "getComponents");
+  function flattenComponents(list) {
+    return list.flatMap(
+      (component) => component.type === "group" ? flattenComponents(component.content) : [component]
+    );
+  }
+  __name(flattenComponents, "flattenComponents");
+  function findDefinition(components, name) {
+    for (const [key, definition] of Object.entries(components)) {
+      const found = key === name ? definition : isGroup(definition) && findDefinition(definition.content, name);
+      if (found) return found;
+    }
+    return null;
+  }
+  __name(findDefinition, "findDefinition");
   function getValue(component, value) {
     return component.type === "color" && typeof value === "string" ? new paper.Color(value) : value;
   }
@@ -5707,6 +5726,10 @@ ${stack}` : ""));
     }
   }
   __name(getValues2, "getValues");
+  function isGroup(definition) {
+    return definition?.type === "group" || definition?.type === void 0 && typeof definition?.content === "object";
+  }
+  __name(isGroup, "isGroup");
   function getTexts(args) {
     const [title, message] = args.length > 1 ? args : [defaultTitle, args[0] ?? ""];
     return { title: String(title), message: String(message) };
@@ -7322,28 +7345,44 @@ ${value}\r
   // src/overlay.js
   var overlay = null;
   function drawOverlay(project, matrix, width, height, pixelRatio) {
-    if (!project.hasDrawHandlers()) {
+    if (project.hasDrawHandlers()) {
+      overlay = drawScaled(
+        overlay,
+        width,
+        height,
+        pixelRatio,
+        (context) => project.draw(context, matrix, pixelRatio)
+      );
+      return getPixels(overlay);
+    } else {
       overlay = null;
       return null;
     }
-    width = Math.round(width * pixelRatio);
-    height = Math.round(height * pixelRatio);
-    if (overlay?.width !== width || overlay.height !== height) {
-      overlay = new OffscreenCanvas(width, height);
-    }
-    const ctx = overlay.getContext("2d");
-    ctx.save();
-    try {
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.clearRect(0, 0, width, height);
-      ctx.scale(pixelRatio, pixelRatio);
-      project.draw(ctx, matrix, pixelRatio);
-    } finally {
-      ctx.restore();
-    }
-    return canvasSurface(overlay) ?? ctx.getImageData(0, 0, width, height);
   }
   __name(drawOverlay, "drawOverlay");
+  function drawScaled(canvas2, width, height, pixelRatio, draw) {
+    const pixelWidth = Math.round(width * pixelRatio);
+    const pixelHeight = Math.round(height * pixelRatio);
+    if (canvas2?.width !== pixelWidth || canvas2.height !== pixelHeight) {
+      canvas2 = new OffscreenCanvas(pixelWidth, pixelHeight);
+    }
+    const context = canvas2.getContext("2d");
+    context.save();
+    try {
+      context.setTransform(1, 0, 0, 1, 0, 0);
+      context.clearRect(0, 0, pixelWidth, pixelHeight);
+      context.scale(pixelRatio, pixelRatio);
+      draw(context);
+    } finally {
+      context.restore();
+    }
+    return canvas2;
+  }
+  __name(drawScaled, "drawScaled");
+  function getPixels(canvas2) {
+    return canvasSurface(canvas2) ?? canvas2.getContext("2d").getImageData(0, 0, canvas2.width, canvas2.height);
+  }
+  __name(getPixels, "getPixels");
 
   // src/dom-exception.js
   var constants = [
@@ -8147,20 +8186,33 @@ ${value}\r
       this.title = String(title);
       this.components = components;
       this.values = values && typeof values === "object" ? values : {};
-      for (const component of getComponents(components, this.values)) {
+      for (const component of flattenComponents(
+        getComponents(components, this.values)
+      )) {
         if (this.values[component.name] === void 0) {
           this.values[component.name] = getValue(component, component.value);
         }
+        if (component.type === "canvas") {
+          const definition = findDefinition(components, component.name);
+          definition.draw = () => {
+            definition.revision = (definition.revision ?? 0) + 1;
+          };
+        }
       }
-      this.#defaults = getComponents(components);
-      palettes.set(++lastId, { palette: this, scope: null, reported: "" });
+      this.#defaults = flattenComponents(getComponents(components));
+      palettes.set(++lastId, {
+        palette: this,
+        scope: null,
+        reported: "",
+        canvases: /* @__PURE__ */ new Map()
+      });
     }
     // Every component's value back to the one it was defined with.
     reset() {
       for (const component of this.#defaults) {
         const value = getValue(component, component.value);
         this.values[component.name] = value;
-        this.components[component.name].value = value;
+        findDefinition(this.components, component.name).value = value;
       }
     }
   };
@@ -8205,20 +8257,44 @@ ${value}\r
       const { palette } = entry;
       scope.activate();
       const { components, values } = palette;
-      const definition = components[name];
+      const definition = findDefinition(components, name);
       if (type === "change") {
-        const component = getComponents(components, values).find(
-          (component2) => component2.name === name
-        );
+        const component = flattenComponents(
+          getComponents(components, values)
+        ).find((component2) => component2.name === name);
         if (component) {
           value = getValue(component, value);
           values[name] = value;
+          if (definition.mixed) definition.mixed = false;
           entry.reported = JSON.stringify(getState2(id, palette));
           definition.name = name;
           definition.value = value;
           call(definition, "onChange", value);
           call(palette, "onChange", definition);
         }
+      } else if (type === "collapse") {
+        definition.collapsed = value;
+        entry.reported = JSON.stringify(getState2(id, palette));
+      } else if (type === "resize") {
+        const { width, height, pixelRatio } = value;
+        entry.canvases.set(name, {
+          ...entry.canvases.get(name),
+          width,
+          height,
+          pixelRatio
+        });
+      } else if (type === "pointer") {
+        const state = entry.canvases.get(name) ?? {};
+        const { x: x3, y: y2, modifiers, count } = value;
+        const pointerType = value.type === "move" && state.isPressed ? "drag" : value.type;
+        state.isPressed = value.type === "down" || pointerType === "drag";
+        entry.canvases.set(name, state);
+        call(definition, "onPointer", {
+          type: pointerType,
+          point: new paper.Point(x3, y2),
+          modifiers,
+          count
+        });
       } else if (type === "click") {
         call(definition, "onClick");
         call(definition, "onSelect");
@@ -8229,6 +8305,30 @@ ${value}\r
     }
   }
   __name(handlePaletteEvent, "handlePaletteEvent");
+  function takeCanvas(scope, id, name) {
+    const entry = palettes.get(id);
+    const state = entry?.scope === scope ? entry.canvases.get(name) : null;
+    if (state?.width) {
+      const { width, height, pixelRatio } = state;
+      const definition = findDefinition(entry.palette.components, name);
+      scope.activate();
+      state.canvas = drawScaled(
+        state.canvas,
+        width,
+        height,
+        pixelRatio,
+        (context) => call(definition, "onDraw", {
+          context,
+          size: new paper.Size(width, height),
+          pixelRatio
+        })
+      );
+      return getPixels(state.canvas);
+    } else {
+      return null;
+    }
+  }
+  __name(takeCanvas, "takeCanvas");
   function getEntries(scope) {
     return [...palettes].filter(([, entry]) => entry.scope === scope);
   }
@@ -10282,7 +10382,12 @@ ${value}\r
   }
   setupDialog(globalThis.Dialog ??= {});
   setupShapes(paper.Path);
-  Object.assign(natives, { takePalettes, hasPalettes, handlePaletteEvent });
+  Object.assign(natives, {
+    takePalettes,
+    hasPalettes,
+    handlePaletteEvent,
+    takeCanvas
+  });
   Object.assign(natives, { watchEffects, hasEffects, applyEffect });
   Object.assign(natives, { setupDocuments });
   Object.assign(natives, { setupArtboards, setupSwatches });

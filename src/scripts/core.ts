@@ -1,10 +1,16 @@
 import type { PaperScope } from 'paper/hosted'
 import { scope } from '../scope.ts'
-import type { Component } from '../ui/ComponentsForm.vue'
+import type {
+  Component,
+  ComponentEventType
+} from '../ui/ComponentsForm.vue'
 import type { Natives } from './natives.ts'
 
 // A palette as Core reports it, for the shell to show:
 export type Palette = { id: number; title: string; components: Component[] }
+
+// What the person does in a palette, as Core takes it:
+export type PaletteEventType = ComponentEventType | 'close'
 
 // What Core's bundle adds to the natives, for the shell to call:
 export type Core = {
@@ -30,10 +36,12 @@ export type Core = {
   handlePaletteEvent(
     scope: PaperScope,
     id: number,
-    type: 'change' | 'click' | 'close',
+    type: PaletteEventType,
     name?: string,
     value?: unknown
   ): void
+  // What a canvas component of a palette draws, at the size it was told:
+  takeCanvas(scope: PaperScope, id: number, name: string): ImageData | null
   formatError(error: unknown): string
 }
 

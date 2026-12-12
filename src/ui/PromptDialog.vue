@@ -4,7 +4,9 @@
       <header>{{ title }}</header>
       <ComponentsForm
         :components="shown"
-        @change="(name, value) => (values[name] = value)"
+        @event="
+          (type, name, value) => type === 'change' && (values[name] = value)
+        "
       />
       <footer>
         <button type="button" @click="emit('answer', null)">Cancel</button>

@@ -1,7 +1,28 @@
 <template>
-  <div class="components">
+  <div class="components" :class="direction">
     <template v-for="component in visibleComponents" :key="component.name">
-      <hr v-if="component.type === 'ruler'" />
+      <section v-if="component.type === 'group'" class="group">
+        <button v-if="component.title" class="title" @click="toggle(component)">
+          <Icon
+            name="chevron"
+            :size="12"
+            :class="{ open: !component.collapsed }"
+          />
+          {{ component.title }}
+        </button>
+        <ComponentsForm
+          v-if="!(component.title && component.collapsed)"
+          :components="component.content!"
+          :direction="component.direction"
+          @event="(type, name, value) => emit('event', type, name, value)"
+        />
+      </section>
+      <CanvasComponent
+        v-else-if="component.type === 'canvas'"
+        :component="component"
+        @event="(type, value) => emit('event', type, component.name, value)"
+      />
+      <hr v-else-if="component.type === 'ruler'" />
       <p v-else-if="component.type === 'text'" class="text">
         {{ component.value ?? component.label }}
       </p>
@@ -9,7 +30,7 @@
         v-else-if="component.type === 'button'"
         :disabled="component.enabled === false"
         :title="component.toolTip"
-        @click="emit('click', component.name)"
+        @click="emit('event', 'click', component.name)"
       >
         {{ component.value ?? component.label ?? component.name }}
       </button>
@@ -23,6 +44,7 @@
         <input
           type="checkbox"
           :checked="!!component.value"
+          :indeterminate="component.mixed"
           :disabled="component.enabled === false"
           @change="onChange(component, getChecked($event))"
         />
@@ -40,6 +62,7 @@
           :disabled="component.enabled === false"
           @change="onChange(component, getOption(component, $event))"
         >
+          <option v-if="component.mixed" :value="-1" disabled>—</option>
           <option
             v-for="(option, index) in component.options"
             :key="index"
@@ -48,13 +71,15 @@
             {{ getOptionText(option) }}
           </option>
         </select>
-        <input
-          v-else-if="component.type === 'color'"
-          type="color"
-          :value="component.value"
-          :disabled="component.enabled === false"
-          @input="onChange(component, getText($event))"
-        />
+        <template v-else-if="component.type === 'color'">
+          <input
+            type="color"
+            :value="component.value"
+            :disabled="component.enabled === false"
+            @input="onChange(component, getText($event))"
+          />
+          <span v-if="component.mixed">—</span>
+        </template>
         <template
           v-else-if="component.type === 'slider' || component.type === 'range'"
         >
@@ -67,7 +92,9 @@
             :disabled="component.enabled === false"
             @input="onChange(component, getNumber($event))"
           />
-          <span class="value">{{ format(component) }}</span>
+          <span class="value">
+            {{ component.mixed ? '—' : format(component) }}
+          </span>
         </template>
         <input
           v-else-if="component.type === 'number'"
@@ -75,21 +102,24 @@
           :min="getRange(component)[0]"
           :max="getRange(component)[1]"
           :step="getStep(component)"
-          :value="component.value"
+          :value="component.mixed ? '' : component.value"
+          :placeholder="component.mixed ? '—' : undefined"
           :disabled="component.enabled === false"
           @change="onChange(component, getNumber($event))"
         />
         <textarea
           v-else-if="component.multiline"
           :rows="component.rows ?? 3"
-          :value="component.value"
+          :value="component.mixed ? '' : component.value"
+          :placeholder="component.mixed ? '—' : undefined"
           :disabled="component.enabled === false"
           @change="onChange(component, getText($event))"
         />
         <input
           v-else
           type="text"
-          :value="component.value"
+          :value="component.mixed ? '' : component.value"
+          :placeholder="component.mixed ? '—' : undefined"
           :disabled="component.enabled === false"
           @change="onChange(component, getText($event))"
         />
@@ -100,6 +130,8 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
+import CanvasComponent from './CanvasComponent.vue'
+import Icon from './Icon.vue'
 
 // Scriptographer's components, as Core describes them for palettes and
 // prompts:
@@ -119,13 +151,34 @@ export type Component = {
   options?: unknown[]
   multiline?: boolean
   rows?: number
+  // The values it stands for differ:
+  mixed?: boolean
+  // A group's components, in a row or a column, with a title a section that
+  // folds:
+  content?: Component[]
+  direction?: 'row' | 'column'
+  title?: string
+  collapsed?: boolean
+  // A canvas component's height, and the count of what it drew:
+  height?: number
+  revision?: number
 }
 
-const { components } = defineProps<{ components: Component[] }>()
+// What the person does with a component, as Core takes it:
+export type ComponentEventType =
+  | 'change'
+  | 'click'
+  | 'collapse'
+  | 'resize'
+  | 'pointer'
+
+const { components, direction = 'column' } = defineProps<{
+  components: Component[]
+  direction?: 'row' | 'column'
+}>()
 
 const emit = defineEmits<{
-  change: [name: string, value: unknown]
-  click: [name: string]
+  event: [type: ComponentEventType, name: string, value?: unknown]
 }>()
 
 const visibleComponents = computed(() =>
@@ -136,8 +189,18 @@ function isMenu(component: Component) {
   return component.type.startsWith('menu-')
 }
 
+// A fold is the panel's own state, as a field's text is: Core hears of it,
+// but doesn't report it back.
+function toggle(group: Component) {
+  group.collapsed = !group.collapsed
+  emit('event', 'collapse', group.name, group.collapsed)
+}
+
+// The person's value is the same for all that a mixed one stood for, which
+// Core doesn't report back either:
 function onChange(component: Component, value: unknown) {
-  emit('change', component.name, value)
+  component.mixed = false
+  emit('event', 'change', component.name, value)
 }
 
 function getRange(component: Component) {
@@ -162,9 +225,11 @@ function getOptionText(option: unknown) {
 }
 
 function getOptionIndex(component: Component) {
-  return component.options!.findIndex(
-    option => JSON.stringify(option) === JSON.stringify(component.value)
-  )
+  return component.mixed
+    ? -1
+    : component.options!.findIndex(
+        option => JSON.stringify(option) === JSON.stringify(component.value)
+      )
 }
 
 function getOption(component: Component, event: Event) {
@@ -190,6 +255,36 @@ function getChecked(event: Event) {
   flex-direction: column;
   gap: 6px;
   padding: 8px;
+}
+
+.components.row {
+  flex-direction: row;
+}
+
+.components.row > * {
+  flex: 1;
+  min-width: 0;
+}
+
+.components.row > .row > .label {
+  flex: none;
+}
+
+.group > .components {
+  padding: 0;
+}
+
+.group > .title {
+  justify-content: flex-start;
+  width: 100%;
+  margin-bottom: 4px;
+  padding: 0;
+  background: none;
+  font-weight: 600;
+}
+
+.title svg.open {
+  transform: rotate(90deg);
 }
 
 .row {

@@ -8,21 +8,27 @@
     </div>
     <ComponentsForm
       :components="palette.components"
-      @change="(name, value) => emit('event', 'change', name, value)"
-      @click="name => emit('event', 'click', name)"
+      @event="(type, name, value) => emit('event', type, name, value)"
     />
   </section>
 </template>
 
 <script setup lang="ts">
-import type { Palette } from '../scripts/core.ts'
+import { provide } from 'vue'
+import type { Palette, PaletteEventType } from '../scripts/core.ts'
 import ComponentsForm from './ComponentsForm.vue'
 import Icon from './Icon.vue'
 
-const { palette } = defineProps<{ palette: Palette }>()
+const { palette, takeCanvas } = defineProps<{
+  palette: Palette
+  takeCanvas(name: string): ImageData | null
+}>()
+
+// For the palette's canvas components, however deep in its groups:
+provide('takeCanvas', takeCanvas)
 
 const emit = defineEmits<{
-  event: [type: 'change' | 'click' | 'close', name?: string, value?: unknown]
+  event: [type: PaletteEventType, name?: string, value?: unknown]
 }>()
 </script>
 
