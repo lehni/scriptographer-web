@@ -18,6 +18,7 @@ import {
   ArrowDown,
   ArrowUp,
   BringToFront,
+  ChevronRight,
   Code,
   Copy,
   Download,
@@ -84,7 +85,8 @@ const icons = {
   front: BringToFront,
   backward: ArrowDown,
   back: SendToBack,
-  link: Link
+  link: Link,
+  chevron: ChevronRight
 }
 
 export type Name = keyof typeof icons

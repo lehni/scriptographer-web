@@ -1,38 +1,60 @@
 <template>
   <section class="layers-panel">
     <ul>
-      <template v-for="layer in layers" :key="layer.id">
-        <li
-          class="layer"
-          :class="{ active: layer === project.activeLayer }"
-          @click="activate(layer)"
+      <li
+        v-for="row in rows"
+        :key="row.item.id"
+        :class="[
+          row.item instanceof Layer ? 'layer' : 'item',
+          {
+            active: row.item === project.activeLayer,
+            selected: !(row.item instanceof Layer) && row.item.selected,
+            [`drop-${dropAt}`]: row.item === dropTarget
+          }
+        ]"
+        :style="{ paddingLeft: `${8 + row.depth * 16}px` }"
+        :draggable="!(row.item instanceof Layer) && renaming !== row.item"
+        @click="onClick(row.item, $event)"
+        @dragstart="dragged = row.item"
+        @dragover.prevent="onDragOver(row.item, $event)"
+        @dragleave="dropTarget = null"
+        @drop.prevent="onDrop"
+        @dragend="dragged = dropTarget = null"
+      >
+        <button
+          v-if="row.canOpen"
+          class="disclosure"
+          :class="{ open: row.isOpen }"
+          :title="row.isOpen ? 'Collapse' : 'Expand'"
+          @click.stop="open.set(row.item.id, !row.isOpen)"
         >
-          <Icon name="layer" class="kind" />
-          <span class="name">{{ getName(layer) }}</span>
-          <ItemToggles :item="layer" @toggle="toggle" />
-        </li>
-        <li
-          v-for="item in getChildren(layer)"
-          :key="item.id"
-          class="item"
-          :class="{ selected: item.selected || item.fullySelected }"
-          @click="select(item, $event)"
-        >
-          <Icon :name="getIcon(item)" class="kind" />
-          <span class="name">{{ getName(item) }}</span>
-          <ItemToggles :item="item" @toggle="toggle" />
-        </li>
-        <li v-if="layer.children!.length > maxItems" class="item more">
-          {{ layer.children!.length - maxItems }} more
-        </li>
-      </template>
+          <Icon name="chevron" :size="12" />
+        </button>
+        <span v-else class="disclosure" />
+        <Icon :name="getIcon(row.item)" class="kind" />
+        <input
+          v-if="renaming === row.item"
+          class="name"
+          :value="getName(row.item)"
+          @vue:mounted="({ el }: { el: HTMLInputElement }) => el.select()"
+          @click.stop
+          @keydown.enter="($event.target as HTMLInputElement).blur()"
+          @keydown.escape="renaming = null"
+          @blur="rename(row.item, $event)"
+        />
+        <span v-else class="name" @dblclick.stop="renaming = row.item">
+          {{ getName(row.item) }}
+        </span>
+        <ItemToggles :item="row.item" @toggle="toggle" />
+      </li>
     </ul>
   </section>
 </template>
 
 <script setup lang="ts">
-import { computed, defineComponent, h } from 'vue'
-import type { Item, Layer } from 'paper/hosted'
+import { computed, defineComponent, h, reactive, shallowRef } from 'vue'
+import { Group, Layer } from 'paper/hosted'
+import type { Item } from 'paper/hosted'
 import type { Project } from '../project/Project.ts'
 import Icon from './Icon.vue'
 import type { Name } from './Icon.vue'
@@ -40,13 +62,44 @@ import { useProjectState } from './useProjectState.ts'
 
 const { project } = defineProps<{ project: Project }>()
 
-// Long layers show their first items:
+// What people call the kinds of items:
+const names: Record<string, string> = {
+  PointText: 'Text',
+  CompoundPath: 'Compound Path',
+  Raster: 'Image',
+  SymbolItem: 'Symbol'
+}
+
+type Row = { item: Item; depth: number; canOpen: boolean; isOpen: boolean }
+
+// Long layers and groups show their first items:
 const maxItems = 200
 const version = useProjectState(project)
+// Which layers and groups show their items, by id: layers do by default.
+const open = reactive(new Map<number, boolean>())
+const renaming = shallowRef<Item | null>(null)
+const dragged = shallowRef<Item | null>(null)
+const dropTarget = shallowRef<Item | null>(null)
+const dropAt = shallowRef<'above' | 'below' | 'into'>('above')
 
-const layers = computed(() => {
+// The layers and their items as rows, from the top down:
+const rows = computed(() => {
   version.value
-  return [...project.layers].reverse()
+  const rows: Row[] = []
+  const add = (item: Item, depth: number) => {
+    const canOpen = item instanceof Layer || item instanceof Group
+    const isOpen = canOpen && (open.get(item.id) ?? item instanceof Layer)
+    rows.push({ item, depth, canOpen, isOpen })
+    if (isOpen) {
+      for (const child of [...item.children!].reverse().slice(0, maxItems)) {
+        add(child, depth + 1)
+      }
+    }
+  }
+  for (const layer of [...project.layers].reverse()) {
+    add(layer, 0)
+  }
+  return rows
 })
 
 // The eye and the lock, shown on hover and while they're set:
@@ -86,19 +139,15 @@ const ItemToggles = defineComponent({
   }
 })
 
-function getChildren(layer: Layer) {
-  version.value
-  return [...layer.children!].reverse().slice(0, maxItems)
-}
-
 function getName(item: Item) {
-  return item.name || item.className
+  return item.name || names[item.className] || item.className
 }
 
 function getIcon(item: Item): Name {
   return (
     (
       {
+        Layer: 'layer',
         Group: 'group',
         CompoundPath: 'path',
         Path: 'path',
@@ -115,18 +164,68 @@ function toggle(item: Item, key: 'visible' | 'locked') {
   project.commit(key === 'visible' ? 'Visibility' : 'Lock')
 }
 
-function activate(layer: Layer) {
-  layer.activate()
-  version.value++
+function onClick(item: Item, event: MouseEvent) {
+  if (item instanceof Layer) {
+    item.activate()
+    version.value++
+  } else {
+    if (!event.shiftKey) {
+      project.deselectAll()
+    }
+    item.selected = !item.selected || !event.shiftKey
+    project.commit('Select')
+    version.value++
+  }
 }
 
-function select(item: Item, event: MouseEvent) {
-  if (!event.shiftKey) {
-    project.deselectAll()
+function rename(item: Item, event: Event) {
+  if (renaming.value === item) {
+    renaming.value = null
+    const name = (event.target as HTMLInputElement).value.trim()
+    if (name !== getName(item)) {
+      item.name = name || null
+      project.commit('Rename')
+    }
   }
-  item.selected = !item.selected || !event.shiftKey
-  project.commit('Select')
-  version.value++
+}
+
+// Items drop above or below others, and into layers and open groups, at
+// their top:
+function onDragOver(target: Item, event: DragEvent) {
+  const item = dragged.value
+  if (item && target !== item && !target.isDescendant(item)) {
+    const { top, height } = (
+      event.currentTarget as Element
+    ).getBoundingClientRect()
+    const y = (event.clientY - top) / height
+    const canHold = (
+      target instanceof Layer ||
+      (target instanceof Group && open.get(target.id))
+    )
+    dropAt.value =
+      canHold && y > 0.3 && y < 0.7 || target instanceof Layer
+        ? 'into'
+        : y < 0.5
+          ? 'above'
+          : 'below'
+    dropTarget.value = target
+  }
+}
+
+function onDrop() {
+  const item = dragged.value
+  const target = dropTarget.value
+  if (item && target) {
+    if (dropAt.value === 'into') {
+      target.addChild(item)
+    } else if (dropAt.value === 'above') {
+      item.insertAbove(target)
+    } else {
+      item.insertBelow(target)
+    }
+    project.commit('Arrange')
+  }
+  dragged.value = dropTarget.value = null
 }
 </script>
 
@@ -167,16 +266,45 @@ li:hover {
   color: var(--accent);
 }
 
-.item {
-  padding-left: 26px;
-}
-
 .item.selected {
   background: var(--selection);
 }
 
-.more {
+.disclosure {
+  flex: none;
+  width: 14px;
+  height: 20px;
+  margin-left: -6px;
+  padding: 0;
   color: var(--text-muted);
+  transition: transform 0.1s;
+}
+
+.disclosure.open {
+  transform: rotate(90deg);
+}
+
+input.name {
+  min-width: 0;
+  height: 22px;
+  margin-left: -4px;
+  padding: 0 4px;
+  border: 1px solid var(--accent);
+  border-radius: 4px;
+  background: var(--field);
+  font: inherit;
+}
+
+li.drop-above {
+  box-shadow: inset 0 2px var(--accent);
+}
+
+li.drop-below {
+  box-shadow: inset 0 -2px var(--accent);
+}
+
+li.drop-into {
+  box-shadow: inset 0 0 0 2px var(--accent);
 }
 
 .kind {
