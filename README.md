@@ -26,3 +26,14 @@ The shell holds the project as records and is a Paper.js host through `paper/hos
 - **Content:** a changed item's content is its `exportJSON({ asString: false })` without `selected` and `children`, which the records hold.
 - **New items:** they have no `key` until the host sets one, once; `project.getItemByKey()` finds them by it from then on.
 - **Undo:** `project.invalidate(columns)` with the content flag (16) loads a record back into the same item, and logs no change.
+
+## Scripts
+
+Scripts run in the page, through [Scriptographer Core](https://github.com/lehni/scriptographer-core)'s bundle, which `pnpm core <folder>` copies from a checkout into `vendor/`, with the commit it comes from. `tests/scripts/core.test.ts` pins how it loads and runs scripts:
+
+- **The bundles are scripts, not modules.** `src/scripts/core.ts` loads them in order: acorn, `scriptographer-web.js`, `scriptographer.js`. They read `paper` (the shell's scope) and the natives (`__scriptographer`) from the global object, and the bundle adds to the natives what the shell calls: `executeScript()`, `callHandler()`, `setScript()`, `formatError()` and the rest.
+- **One Paper.js.** The bundle uses the shell's, so a script's items are the shell's classes.
+- **A scope per script,** on the shell's project (`createScriptScope()`): scripts share the project and its selection, and each has its own tools.
+- **The natives a browser lacks** are few: `print`, `readModule`, `ask`, and `canvas.properties` and `canvas.release`, which the bundle reads as it loads although it uses the browser's canvas.
+- **What the bundle changes in the page:** it adds `Dialog`, `Palette` and `LocalFile`, and replaces `console` with its own, which writes through `print`.
+- **It only loads in a browser's realm.** Node has some of a browser's APIs and lacks others, so these tests run in headless Chromium: `pnpm test:browser`. Playwright is pinned to the version whose Chromium build is installed.
