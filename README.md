@@ -4,12 +4,23 @@ Scriptographer in the browser: a shell for projects, palettes and menus, in whic
 
 The design is in `../PROPOSAL-web-host.md`, the plan in `../PLAN-web-host.md`.
 
+## Using it
+
+- **Projects:** the name at the top left opens the list of projects, to switch, create, rename (also by double-clicking the name) and delete. Everything is saved in the browser as you go; the project open last opens again.
+- **Scripts:** the Scripts tab lists them, with examples to start from. Hover one to run or stop it; click it to edit it in the Code tab, where ⌘↩ runs it. Drop `.js` files on the window to add scripts, and download one from the editor to share it.
+- **Tools:** scripts with mouse handlers are tools, in the toolbar at the bottom; the number keys pick them. One script runs at a time for now: running another stops the one before.
+- **Palettes and prompts** that scripts open show over the canvas.
+- **Layers and Design:** the Layers tab shows the items, to select, hide and lock them; the Design tab changes what is selected: position, size, opacity, fill and stroke.
+- **The canvas:** scroll to pan, ⌘-scroll or pinch to zoom, hold space to drag. ⇧1 fits the artboard, ⇧0 is 100%. Drop SVG files to import them, and Export saves the project as SVG.
+- **⌘K** finds and runs any script or command. Each script run, drag and change is one undo step, named in the undo button's tooltip.
+
 ## Developing
 
 ```sh
 pnpm install
 pnpm dev         # the shell, served by Vite
 pnpm test        # Vitest, on Node
+pnpm test:browser  # the tests that need a browser, in headless Chromium
 pnpm typecheck
 pnpm prettier
 ```
