@@ -515,6 +515,11 @@ const commands = computed<Command[]>(() => [
     keys: '⇧1',
     run: () => view.value!.fit()
   },
+  {
+    label: 'Stop Running Scripts',
+    icon: 'stop',
+    run: () => runner.value?.stopAll()
+  },
   { label: 'Clear console', icon: 'close', run: () => output.clear() }
 ])
 
