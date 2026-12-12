@@ -58,6 +58,12 @@
       <ConsolePanel :output="output" />
     </aside>
   </main>
+  <PromptDialog
+    v-if="question"
+    :title="question.title"
+    :components="question.components"
+    @answer="answer"
+  />
 </template>
 
 <script setup lang="ts">
@@ -76,6 +82,8 @@ import { BrowserStorage } from './storage/BrowserStorage.ts'
 import ConsolePanel from './ui/ConsolePanel.vue'
 import LayersPanel from './ui/LayersPanel.vue'
 import PaletteView from './ui/PaletteView.vue'
+import PromptDialog from './ui/PromptDialog.vue'
+import type { Component } from './ui/ComponentsForm.vue'
 import type { Palette } from './ui/PaletteView.vue'
 import ProjectView from './ui/ProjectView.vue'
 import PropertiesPanel from './ui/PropertiesPanel.vue'
@@ -100,6 +108,12 @@ const project = shallowRef<Project>()
 const runner = shallowRef<ScriptRunner>()
 const running = computed(() => runner.value?.running.value ?? null)
 const palettes = reactive(new Map<number, Palette>())
+// The prompt a script waits on, one at a time:
+const question = shallowRef<{
+  title: string
+  components: Component[]
+  resolve(values: Record<string, unknown> | null): void
+}>()
 const view = useTemplateRef('view')
 const input = useTemplateRef('input')
 let core: Core
@@ -130,6 +144,11 @@ async function onLoadProject(loaded: Project) {
           throw new Error(`Unable to read '${url}'.`)
         }
         return source
+      },
+      prompt(title, components) {
+        return new Promise(resolve => {
+          question.value = { title, components, resolve }
+        })
       }
     })
   )
@@ -141,6 +160,11 @@ async function onLoadProject(loaded: Project) {
     onError: error => output.report(core.formatError(error)),
     onStop: closePalettes
   })
+}
+
+function answer(values: Record<string, unknown> | null) {
+  question.value!.resolve(values)
+  question.value = undefined
 }
 
 function run(url: string) {

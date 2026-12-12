@@ -12,6 +12,7 @@ describe('Scriptographer Core in the page', () => {
   let core: Core
   let project: Project
   const printed: string[] = []
+  const asked: string[] = []
   const modules: Record<string, string> = {
     [`${directory}lib.js`]: 'export const size = 50'
   }
@@ -25,7 +26,14 @@ describe('Scriptographer Core in the page', () => {
     core = await loadCore(
       createNatives({
         print: text => printed.push(text),
-        readModule: url => modules[url]
+        readModule: url => modules[url],
+        // Answers each prompt with the values doubled:
+        async prompt(title, components) {
+          asked.push(title)
+          return Object.fromEntries(
+            components.map(({ name, value }) => [name, value * 2])
+          )
+        }
       })
     )
   })
@@ -34,6 +42,17 @@ describe('Scriptographer Core in the page', () => {
     printed.length = 0
     scope.activate()
     project = new Project(undefined, document.createElement('canvas'))
+  })
+
+  it('gives a prompt to the shell, and its answer to the script', async () => {
+    await run(
+      `var values = await Dialog.prompt('Size', {
+        width: { type: 'number', value: 10 }
+      })
+      print(values.width)`
+    )
+    expect(asked).toEqual(['Size'])
+    expect(printed).toEqual(['20'])
   })
 
   it('runs a script on the project, with the Paper.js of the shell', () => {

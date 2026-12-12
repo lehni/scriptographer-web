@@ -22,7 +22,9 @@ describe('ScriptRunner', () => {
     core = await loadCore(
       createNatives({
         print: text => printed.push(text),
-        readModule: () => ''
+        readModule: () => '',
+        // No script here prompts:
+        prompt: async () => null
       })
     )
   })
