@@ -24,6 +24,7 @@
         @run="run"
         @stop="runner?.stop()"
       />
+      <LayersPanel v-if="project" :project="project" />
     </aside>
     <div class="center">
       <ProjectView
@@ -44,6 +45,7 @@
       />
     </div>
     <aside class="right">
+      <PropertiesPanel v-if="project" :project="project" />
       <ScriptEditor
         v-if="selected"
         :key="selected"
@@ -72,9 +74,11 @@ import { ScriptRunner } from './scripts/ScriptRunner.ts'
 import { useScripts } from './scripts/useScripts.ts'
 import { BrowserStorage } from './storage/BrowserStorage.ts'
 import ConsolePanel from './ui/ConsolePanel.vue'
+import LayersPanel from './ui/LayersPanel.vue'
 import PaletteView from './ui/PaletteView.vue'
 import type { Palette } from './ui/PaletteView.vue'
 import ProjectView from './ui/ProjectView.vue'
+import PropertiesPanel from './ui/PropertiesPanel.vue'
 import ScriptEditor from './ui/ScriptEditor.vue'
 import ScriptsPanel from './ui/ScriptsPanel.vue'
 
@@ -214,6 +218,14 @@ aside {
   background: var(--surface);
 }
 
+.left > .scripts-panel {
+  flex: 1;
+}
+
+.left > .layers-panel {
+  flex: 1;
+}
+
 .left {
   flex: 0 0 200px;
   border-right: 1px solid var(--border);
@@ -224,7 +236,8 @@ aside {
   border-left: 1px solid var(--border);
 }
 
-.right > :first-child {
+.right > .script-editor,
+.right > .empty {
   flex: 3;
 }
 
