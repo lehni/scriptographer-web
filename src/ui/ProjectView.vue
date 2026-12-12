@@ -43,6 +43,7 @@ import type { Root } from '../project/records.ts'
 import type { Storage } from '../storage/Storage.ts'
 import { scope } from '../scope.ts'
 import { getFileName } from '../scripts/useScripts.ts'
+import type { Command } from './CommandPalette.vue'
 import { downloadFile, isEditing } from './dom.ts'
 import { useZoomPan } from './useZoomPan.ts'
 
@@ -84,46 +85,96 @@ useResizeObserver(container, ([{ contentRect }]) => {
   project.view!.viewSize = [contentRect.width, contentRect.height]
 })
 
+// The commands of the view, for the command palette, with the keys that run
+// them, see isPressed():
+const commands: Command[] = [
+  { label: 'Undo', icon: 'undo', keys: '⌘Z', run: () => project.undo() },
+  { label: 'Redo', icon: 'redo', keys: '⇧⌘Z', run: () => project.redo() },
+  {
+    label: 'Select All',
+    icon: 'selectAll',
+    keys: '⌘A',
+    run: () => selectAll(project)
+  },
+  {
+    label: 'Deselect',
+    icon: 'close',
+    keys: '⎋',
+    run: () => {
+      project.deselectAll()
+      project.commit('Deselect')
+    }
+  },
+  {
+    label: 'Delete',
+    icon: 'delete',
+    keys: '⌫',
+    run: () => deleteSelection(project)
+  },
+  {
+    label: 'Duplicate',
+    icon: 'duplicate',
+    keys: '⌘D',
+    run: () => duplicate(project)
+  },
+  { label: 'Group', icon: 'group', keys: '⌘G', run: () => group(project) },
+  {
+    label: 'Ungroup',
+    icon: 'ungroup',
+    keys: '⇧⌘G',
+    run: () => ungroup(project)
+  },
+  {
+    label: 'Bring Forward',
+    icon: 'forward',
+    keys: '⌘]',
+    run: () => arrange(project, 'forward')
+  },
+  {
+    label: 'Bring to Front',
+    icon: 'front',
+    keys: '⇧⌘]',
+    run: () => arrange(project, 'front')
+  },
+  {
+    label: 'Send Backward',
+    icon: 'backward',
+    keys: '⌘[',
+    run: () => arrange(project, 'backward')
+  },
+  {
+    label: 'Send to Back',
+    icon: 'back',
+    keys: '⇧⌘[',
+    run: () => arrange(project, 'back')
+  },
+  { label: 'Zoom to Fit', icon: 'zoom', keys: '⇧1', run: fit },
+  {
+    label: 'Actual Size',
+    icon: 'zoom',
+    keys: '⇧0',
+    run: () => zoomPan.value!.zoomTo(1)
+  }
+]
+
 useEventListener(document, 'keydown', (event: KeyboardEvent) => {
   // Fields keep their own keys:
   if (!isEditing(event.target)) {
     const isCommand = event.metaKey || event.ctrlKey
-    const key = event.key.toLowerCase()
     const step = event.shiftKey ? 10 : 1
     const arrows: Record<string, [number, number]> = {
-      arrowleft: [-step, 0],
-      arrowright: [step, 0],
-      arrowup: [0, -step],
-      arrowdown: [0, step]
+      ArrowLeft: [-step, 0],
+      ArrowRight: [step, 0],
+      ArrowUp: [0, -step],
+      ArrowDown: [0, step]
     }
-    const commands: Record<string, () => void> = isCommand
-      ? {
-          'z': () => (event.shiftKey ? project.redo() : project.undo()),
-          'a': () => selectAll(project),
-          'd': () => duplicate(project),
-          'g': () => (event.shiftKey ? ungroup(project) : group(project)),
-          ']': () => arrange(project, event.shiftKey ? 'front' : 'forward'),
-          '[': () => arrange(project, event.shiftKey ? 'back' : 'backward')
-        }
-      : {
-          backspace: () => deleteSelection(project),
-          delete: () => deleteSelection(project),
-          escape: () => {
-            project.deselectAll()
-            project.commit('Deselect')
-          }
-        }
-    const command = (
-      commands[key] ??
-      (key in arrows && !isCommand && (() => nudge(project, arrows[key])))
-    )
+    const command = commands.find(({ keys }) => isPressed(keys!, event))
     if (command) {
       event.preventDefault()
-      command()
-    } else if (event.shiftKey && event.code === 'Digit1') {
-      fit()
-    } else if (event.shiftKey && event.code === 'Digit0') {
-      zoomPan.value!.zoomTo(1)
+      command.run()
+    } else if (event.key in arrows && !isCommand) {
+      event.preventDefault()
+      nudge(project, arrows[event.key])
     } else if (!isCommand && (event.key === '+' || event.key === '=')) {
       zoomBy(2)
     } else if (!isCommand && event.key === '-') {
@@ -225,7 +276,28 @@ async function exportPNG(scale = 2) {
   downloadFile(blob, `${getFileName(url)}.png`)
 }
 
-defineExpose({ importSVG, exportSVG, exportPNG, fit, save })
+defineExpose({ commands, importSVG, exportSVG, exportPNG, fit, save })
+
+// Whether the keys of a command, as the palette shows them, are pressed.
+// Digits go by their place, since shift changes what they type:
+function isPressed(keys: string, event: KeyboardEvent) {
+  const key = keys.replace(/[⇧⌘]/g, '')
+  return (
+    keys.includes('⇧') === event.shiftKey &&
+    keys.includes('⌘') === (event.metaKey || event.ctrlKey) && (
+      /\d/.test(key)
+        ? event.code === `Digit${key}`
+        : (keyNames[key] ?? [key.toLowerCase()]).includes(
+            event.key.toLowerCase()
+          )
+    )
+  )
+}
+
+const keyNames: Record<string, string[]> = {
+  '⌫': ['backspace', 'delete'],
+  '⎋': ['escape']
+}
 </script>
 
 <style scoped>
