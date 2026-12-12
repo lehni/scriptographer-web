@@ -109,12 +109,16 @@
   function formatError(err) {
     const text = String(err);
     const stack = err?.stack;
-    if (typeof stack !== "string") return text;
-    const frames = (stack.startsWith(text) ? stack.slice(text.length) : stack).split("\n").filter((line) => {
-      const file = getFile(line);
-      return !!file && getFolder(file) !== runtimeFolder;
-    });
-    return [text, ...frames].join("\n");
+    const isParseError = err instanceof SyntaxError && "loc" in err;
+    if (typeof stack === "string" && !isParseError) {
+      const frames = (stack.startsWith(text) ? stack.slice(text.length) : stack).split("\n").filter((line) => {
+        const file = getFile(line);
+        return !!file && getFolder(file) !== runtimeFolder;
+      });
+      return [text, ...frames].join("\n");
+    } else {
+      return text;
+    }
   }
   __name(formatError, "formatError");
   function getFile(frame) {
@@ -524,8 +528,8 @@
     PromiseRejectionEvent,
     KeyboardEvent
   );
-  function defineEventHandlers(target, ...types2) {
-    for (const type of types2) {
+  function defineEventHandlers(target, ...types3) {
+    for (const type of types3) {
       inject(
         target,
         {
@@ -3306,25 +3310,25 @@
     do {
       const match = /^([a-z0-9]+)\(/i.exec(rest);
       const name = match?.[1].toLowerCase();
-      const types2 = functions[name];
-      if (!types2) throw syntaxError(text);
+      const types3 = functions[name];
+      if (!types3) throw syntaxError(text);
       const end = getClosing(rest, match[0].length, text);
       const args = split(rest.slice(match[0].length, end)).map(
         (arg) => parseValue(arg, text)
       );
-      list.push({ name, args: getArguments(args, types2, text) });
+      list.push({ name, args: getArguments(args, types3, text) });
       rest = rest.slice(end + 1).trimStart();
     } while (rest);
     return list;
   }
   __name(parseTransformList, "parseTransformList");
-  function getArguments(args, types2, text) {
-    const needed = types2.filter((type) => !type.endsWith("?")).length;
-    if (args.length < needed || args.length > types2.length) {
+  function getArguments(args, types3, text) {
+    const needed = types3.filter((type) => !type.endsWith("?")).length;
+    if (args.length < needed || args.length > types3.length) {
       throw syntaxError(text);
     }
     return args.map(({ type, value }, index) => {
-      const wanted = types2[index].replace("?", "");
+      const wanted = types3[index].replace("?", "");
       if (type === wanted || // A length or an angle may be a plain 0:
       type === "number" && value === 0 && wanted !== "number") {
         return value;
@@ -5725,12 +5729,12 @@ ${stack}` : ""));
     }
   }
   __name(pick, "pick");
-  function getPickerOptions(kind, { types: types2, path } = {}) {
+  function getPickerOptions(kind, { types: types3, path } = {}) {
     const options = {};
-    if (types2 && kind !== "chooseDirectory") {
+    if (types3 && kind !== "chooseDirectory") {
       const accepted = [];
       let acceptsAll = false;
-      for (const [description, extensions] of getTypes(types2)) {
+      for (const [description, extensions] of getTypes(types3)) {
         if (extensions.length) {
           accepted.push({
             description,
@@ -5759,11 +5763,11 @@ ${stack}` : ""));
     return options;
   }
   __name(getPickerOptions, "getPickerOptions");
-  function getTypes(types2) {
-    const entries = Array.isArray(types2) ? Array.from({ length: Math.ceil(types2.length / 2) }, (_3, i2) => [
-      types2[i2 * 2],
-      types2[i2 * 2 + 1] ?? types2[i2 * 2]
-    ]) : Object.entries(types2);
+  function getTypes(types3) {
+    const entries = Array.isArray(types3) ? Array.from({ length: Math.ceil(types3.length / 2) }, (_3, i2) => [
+      types3[i2 * 2],
+      types3[i2 * 2 + 1] ?? types3[i2 * 2]
+    ]) : Object.entries(types3);
     return entries.map(([label, patterns]) => [
       String(label),
       (Array.isArray(patterns) ? patterns : String(patterns).split(";")).map(
@@ -6962,8 +6966,8 @@ ${value}\r
     }
   }
   __name(getStart, "getStart");
-  function getFilters({ types: types2, excludeAcceptAllOption }) {
-    const filters = Array.from(types2 ?? [], ({ description, accept }) => {
+  function getFilters({ types: types3, excludeAcceptAllOption }) {
+    const filters = Array.from(types3 ?? [], ({ description, accept }) => {
       if (!accept) {
         throw new TypeError("Invalid file type: its accept is missing.");
       }
@@ -7271,9 +7275,11 @@ ${value}\r
   __name(setupShapes, "setupShapes");
 
   // src/effects.js
+  var types2 = /* @__PURE__ */ new Set();
   function watchEffects(Effect) {
     const { add, remove: remove2 } = Effect;
     Effect.add = function(effect) {
+      types2.add(effect.type);
       natives.effects.define(
         effect.type,
         effect.label,
@@ -7284,11 +7290,18 @@ ${value}\r
     };
     Effect.remove = function(effect) {
       const removed = remove2.call(this, effect);
-      if (removed) natives.effects.forget(effect.type);
+      if (removed) {
+        types2.delete(effect.type);
+        natives.effects.forget(effect.type);
+      }
       return removed;
     };
   }
   __name(watchEffects, "watchEffects");
+  function hasEffects() {
+    return types2.size > 0;
+  }
+  __name(hasEffects, "hasEffects");
   function applyEffect(scope, type, parameters, art, key) {
     const { Effect, EffectInstance, importJSON, project, settings } = scope;
     const { insertItems } = settings;
@@ -8331,6 +8344,11 @@ ${value}\r
     };
   }
   __name(createTimers, "createTimers");
+  function hasTimers(scope) {
+    const timers = timersByScope.get(scope);
+    return !!timers && Object.values(timers).some((ids) => ids.size > 0);
+  }
+  __name(hasTimers, "hasTimers");
   function clearTimers(scope) {
     const timers = timersByScope.get(scope);
     if (timers) {
@@ -8370,12 +8388,12 @@ ${value}\r
     "onAppDeactivate",
     "onEditOptions"
   ];
-  var handlersByScope = /* @__PURE__ */ new WeakMap();
-  var listenersByScope = /* @__PURE__ */ new WeakMap();
+  var scripts = /* @__PURE__ */ new WeakMap();
   function executeScript(scope, source, url) {
-    if (!handlersByScope.has(scope)) {
-      handlersByScope.set(scope, {});
-      listenersByScope.set(scope, {});
+    let script = scripts.get(scope);
+    if (!script) {
+      script = { handlers: {}, listeners: {}, awaiting: 0 };
+      scripts.set(scope, script);
       inject(
         scope,
         { Palette: createPalette(scope), ...createTimers(scope) },
@@ -8388,15 +8406,16 @@ ${value}\r
       getOptions3(scope, url, true, handlerNames)
     );
     if (typeof exported?.then === "function") {
-      return exported.then((exported2) => keepHandlers(scope, exported2));
+      script.awaiting++;
+      return exported.then((exported2) => keepHandlers(scope, script, exported2)).finally(() => script.awaiting--);
     }
-    keepHandlers(scope, exported);
+    keepHandlers(scope, script, exported);
   }
   __name(executeScript, "executeScript");
-  function keepHandlers(scope, exported) {
-    Object.assign(handlersByScope.get(scope), exported);
+  function keepHandlers(scope, script, exported) {
+    Object.assign(script.handlers, exported);
     const { view: view2 } = scope;
-    const listeners = listenersByScope.get(scope);
+    const { listeners } = script;
     for (const [name, type] of [
       ["onFrame", "frame"],
       ["onResize", "resize"]
@@ -8415,7 +8434,7 @@ ${value}\r
   }
   __name(keepHandlers, "keepHandlers");
   function callHandler(scope, name) {
-    const handler2 = handlersByScope.get(scope)?.[name];
+    const handler2 = scripts.get(scope)?.handlers[name];
     if (typeof handler2 === "function") {
       scope.activate();
       handler2();
@@ -8424,6 +8443,11 @@ ${value}\r
     return false;
   }
   __name(callHandler, "callHandler");
+  function keepsRunning(scope) {
+    const script = scripts.get(scope);
+    return !!script && (script.awaiting > 0 || scope.tools.length > 0 || Object.keys(script.listeners).length > 0 || hasPalettes(scope) || hasTimers(scope));
+  }
+  __name(keepsRunning, "keepsRunning");
   function stopScript(scope) {
     try {
       callHandler(scope, "onStop");
@@ -8432,12 +8456,11 @@ ${value}\r
       closePalettes(scope);
       for (const tool of [...scope.tools]) tool.remove();
       for (const [type, listener] of Object.entries(
-        listenersByScope.get(scope) ?? {}
+        scripts.get(scope)?.listeners ?? {}
       )) {
         scope.view.off(type, listener);
       }
-      handlersByScope.delete(scope);
-      listenersByScope.delete(scope);
+      scripts.delete(scope);
       clearModules(scope);
     }
   }
@@ -10260,7 +10283,7 @@ ${value}\r
   setupDialog(globalThis.Dialog ??= {});
   setupShapes(paper.Path);
   Object.assign(natives, { takePalettes, hasPalettes, handlePaletteEvent });
-  Object.assign(natives, { watchEffects, applyEffect });
+  Object.assign(natives, { watchEffects, hasEffects, applyEffect });
   Object.assign(natives, { setupDocuments });
   Object.assign(natives, { setupArtboards, setupSwatches });
   Object.assign(natives, { drawOverlay });
@@ -10273,6 +10296,7 @@ ${value}\r
     callHandler,
     setScript,
     getPreferences,
+    keepsRunning,
     stopScript
   });
   Object.assign(natives, { formatError });

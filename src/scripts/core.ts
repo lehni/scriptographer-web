@@ -22,6 +22,9 @@ export type Core = {
   ): void
   getPreferences(scope: PaperScope): string | null
   callHandler(scope: PaperScope, name: string): boolean
+  // Whether the script has work of its own left: a tool, handlers, palettes,
+  // timers, or a run that waits.
+  keepsRunning(scope: PaperScope): boolean
   stopScript(scope: PaperScope): void
   takePalettes(scope: PaperScope): Palette[]
   handlePaletteEvent(

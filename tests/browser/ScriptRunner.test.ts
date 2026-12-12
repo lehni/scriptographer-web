@@ -44,7 +44,6 @@ describe('ScriptRunner', () => {
 
   it('makes one step of a run, named after the script', async () => {
     await runner.run(`${directory}Wobble.js`, circle)
-    expect(runner.running.value).toEqual([`${directory}Wobble.js`])
     expect(project.activeLayer.children!.length).toBe(1)
     expect(project.history.undoLabel).toBe('Wobble')
     expect(project.undo()).toBe(true)
@@ -192,8 +191,11 @@ describe('ScriptRunner', () => {
   })
 
   it('runs scripts side by side, and stops each on its own', async () => {
-    await runner.run(`${directory}One.js`, "function onStop() { print('one') }")
-    await runner.run(`${directory}Two.js`, "function onStop() { print('two') }")
+    // Scripts with a frame handler, which keeps them running:
+    const source = (name: string) =>
+      `function onFrame() {}; function onStop() { print('${name}') }`
+    await runner.run(`${directory}One.js`, source('one'))
+    await runner.run(`${directory}Two.js`, source('two'))
     expect(runner.running.value).toEqual([
       `${directory}One.js`,
       `${directory}Two.js`
@@ -206,15 +208,32 @@ describe('ScriptRunner', () => {
   })
 
   it('runs a script anew when it runs already', async () => {
-    const source = "print('run'); function onStop() { print('stop') }"
+    const source =
+      "print('run'); function onFrame() {}; function onStop() { print('stop') }"
     await runner.run(`${directory}One.js`, source)
     await runner.run(`${directory}One.js`, source)
     expect(printed).toEqual(['run', 'stop', 'run'])
     expect(runner.running.value).toEqual([`${directory}One.js`])
   })
 
+  it('ends a script once it has nothing left to do', async () => {
+    await runner.run(`${directory}Once.js`, circle)
+    expect(runner.running.value).toEqual([])
+    await runner.run(
+      `${directory}Later.js`,
+      "setTimeout(() => print('later'))"
+    )
+    expect(runner.running.value).toEqual([`${directory}Later.js`])
+    await new Promise(resolve => setTimeout(resolve, 50))
+    expect(printed).toEqual(['later'])
+    // The host learns of the timer's work with the next frame:
+    project.view!.emit('frame', {})
+    expect(runner.running.value).toEqual([])
+  })
+
   it('runs a script once when run twice at the same time', async () => {
-    const source = "print('run'); function onStop() { print('stop') }"
+    const source =
+      "print('run'); function onFrame() {}; function onStop() { print('stop') }"
     await Promise.all([
       runner.run(`${directory}One.js`, source),
       runner.run(`${directory}One.js`, source)

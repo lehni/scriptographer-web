@@ -147,6 +147,8 @@ export class ScriptRunner {
   stop(url: string) {
     const script = this.#scripts.get(url)
     if (script) {
+      // First, as the commit of what onStop changed would stop it again:
+      this.#scripts.delete(url)
       if (this.tool.value === url) {
         script.scope.tool!.emit('deactivate')
       }
@@ -165,7 +167,6 @@ export class ScriptRunner {
         this.#isDragging = false
       }
       script.scope.remove()
-      this.#scripts.delete(url)
       this.#update()
     }
   }
@@ -193,6 +194,7 @@ export class ScriptRunner {
     const script = this.#scripts.get(url)
     if (script) {
       this.core.handlePaletteEvent(script.scope, id, type, name, value)
+      script.commit()
     }
   }
 
@@ -201,7 +203,8 @@ export class ScriptRunner {
   }
 
   // Ends a unit of the script's work: a step, when it changed the project,
-  // and its preferences, when it changed them.
+  // and its preferences, when it changed them. A script with nothing left
+  // to do, no tool, handlers, palettes or timers, ends with it.
   #commit(script: Script, options?: { merge: boolean }) {
     const { url, scope } = script
     if (!script.isLoading && !this.#isDragging) {
@@ -210,6 +213,9 @@ export class ScriptRunner {
       if (preferences !== script.preferences) {
         script.preferences = preferences
         this.storage.setSetting(`preferences:${url}`, preferences)
+      }
+      if (!this.core.keepsRunning(scope)) {
+        this.stop(url)
       }
     }
   }
