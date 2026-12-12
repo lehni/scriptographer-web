@@ -81,29 +81,24 @@ describe('ScriptRunner', () => {
     expect(project.activeLayer.children).toEqual([])
   })
 
-  it('makes a step of each frame that changes the project', async () => {
+  it("merges an animation's frames into its step", async () => {
+    await runner.run(`${directory}Draw.js`, circle)
     await runner.run(
       `${directory}Move.js`,
-      `var path = ${circle}
-      var frames = 0
+      `var path = project.activeLayer.firstChild
       function onFrame() {
-        if (frames++ < 2) {
-          path.position.x += 10
-        }
+        path.position.x += 10
       }`
     )
     const path = project.activeLayer.firstChild!
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < 3; i++) {
       project.view!.emit('frame', {})
     }
-    expect(path.position.x).toBe(120)
-    // The run, and the two frames that moved the path:
-    expect(project.undo()).toBe(true)
-    expect(path.position.x).toBe(110)
+    expect(path.position.x).toBe(130)
+    expect(project.history.undoLabel).toBe('Move')
     expect(project.undo()).toBe(true)
     expect(path.position.x).toBe(100)
-    expect(project.undo()).toBe(true)
-    expect(project.undo()).toBe(false)
+    expect(project.history.undoLabel).toBe('Draw')
   })
 
   it('stops a script: its onStop, its frame handler and its tool', async () => {
@@ -240,7 +235,7 @@ describe('ScriptRunner', () => {
     expect(runner.running.value).toEqual([`${directory}Large.js`])
   })
 
-  it('animates scripts side by side, each frame a step of each', async () => {
+  it('animates scripts side by side, their frames one step', async () => {
     const animation = (x: number) =>
       `var path = Path.circle([${x}, 0], 5)
       function onFrame() { path.position.y += 1 }`
@@ -249,10 +244,11 @@ describe('ScriptRunner', () => {
     project.view!.emit('frame', {})
     const [one, two] = project.activeLayer.children!
     expect([one.position.y, two.position.y]).toEqual([1, 1])
-    expect(project.history.undoLabel).toBe('Two')
     runner.stop(`${directory}Two.js`)
     project.view!.emit('frame', {})
     expect([one.position.y, two.position.y]).toEqual([2, 1])
+    expect(project.undo()).toBe(true)
+    expect(project.history.undoLabel).toBe('Two')
   })
 
   it('keeps the preferences of a script between its runs', async () => {

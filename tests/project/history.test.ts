@@ -29,6 +29,27 @@ describe('History', () => {
     expect([history.undoLabel, history.redoLabel]).toEqual(['Move', 'Fill'])
   })
 
+  it('merges the frames of animations into one step', () => {
+    const history = new History()
+    history.push({ label: 'Wave', root: a, bytes: 1 })
+    history.push({ label: 'Wave', root: b, bytes: 1 }, { merge: true })
+    history.push({ label: 'Orbit', root: c, bytes: 1 }, { merge: true })
+    history.push({ label: 'Wave', root: d, bytes: 1 }, { merge: true })
+    expect(history.undo(createRoot())?.root).toBe(b)
+    expect(history.undo(b)?.root).toBe(a)
+    expect(history.undo(a)).toBeNull()
+  })
+
+  it('starts a new step of frames after undo', () => {
+    const history = new History()
+    history.push({ label: 'Wave', root: a, bytes: 1 }, { merge: true })
+    history.push({ label: 'Wave', root: b, bytes: 1 }, { merge: true })
+    history.undo(c)
+    history.push({ label: 'Wave', root: d, bytes: 1 }, { merge: true })
+    expect(history.undo(createRoot())?.root).toBe(d)
+    expect(history.canUndo).toBe(false)
+  })
+
   it('ends what could be redone with a new step', () => {
     const history = new History()
     history.push({ label: 'Move', root: a, bytes: 1 })

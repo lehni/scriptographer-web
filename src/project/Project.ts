@@ -22,9 +22,10 @@ export class Project extends PaperProject {
     this.trackChanges = true
   }
 
-  // Ends a unit of work: records what it changed, as one step to undo.
+  // Ends a unit of work: records what it changed, as one step to undo, or as
+  // part of the last one with `merge`, see History#push().
   // Returns whether it made a step, which a selection alone doesn't.
-  commit(label: string): boolean {
+  commit(label: string, options?: { merge?: boolean }): boolean {
     const { root } = this
     let { nextKey } = root
     const changes: Change[] = []
@@ -72,7 +73,7 @@ export class Project extends PaperProject {
     }
     if (changes.length) {
       if (isStep) {
-        this.history.push({ label, root, bytes })
+        this.history.push({ label, root, bytes }, options)
       }
       this.root = applyChanges(root, changes)
       this.emit('change')

@@ -13,6 +13,8 @@ type Script = {
   // While it loads, its changes wait for it to be done:
   isLoading: boolean
   commit(): void
+  // An animation's frames continue one step:
+  commitFrame(): void
 }
 
 // Runs scripts on a project, side by side, each in a scope of its own, with
@@ -64,7 +66,8 @@ export class ScriptRunner {
         ((await storage.getSetting(`preferences:${url}`)) as string) ?? null
       ),
       isLoading: true,
-      commit: () => this.#commit(script)
+      commit: () => this.#commit(script),
+      commitFrame: () => this.#commit(script, { merge: true })
     }
     this.#scripts.set(url, script)
     this.#update()
@@ -80,7 +83,7 @@ export class ScriptRunner {
       script.commit()
       // After the script's own handlers, so that what each frame, drag or
       // key changes is a step of this script:
-      project.view!.on('frame', script.commit)
+      project.view!.on('frame', script.commitFrame)
       const { tool } = script.scope
       if (tool) {
         tool.on({
@@ -113,7 +116,7 @@ export class ScriptRunner {
       this.onStop?.(url)
       script.isLoading = false
       script.commit()
-      this.project.view!.off('frame', script.commit)
+      this.project.view!.off('frame', script.commitFrame)
       if (this.tool.value === url) {
         this.project.view!.scope.tool = null!
         this.tool.value = null
@@ -157,10 +160,10 @@ export class ScriptRunner {
 
   // Ends a unit of the script's work: a step, when it changed the project,
   // and its preferences, when it changed them.
-  #commit(script: Script) {
+  #commit(script: Script, options?: { merge: boolean }) {
     const { url, scope } = script
     if (!script.isLoading && !this.#isDragging) {
-      this.project.commit(getScriptName(url))
+      this.project.commit(getScriptName(url), options)
       const preferences = this.core.getPreferences(scope)
       if (preferences !== script.preferences) {
         script.preferences = preferences
