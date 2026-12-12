@@ -1,7 +1,10 @@
 import { reactive, shallowRef } from 'vue'
+import {
+  getFreeURL,
+  scriptsDirectory as directory
+} from '../storage/Storage.ts'
 import type { Storage } from '../storage/Storage.ts'
 
-const directory = 'scriptographer://local/scripts/'
 const saveDelay = 500
 
 // The person's scripts, kept in memory, as Core's bundle reads the modules
@@ -37,15 +40,6 @@ export function useScripts(storage: Storage) {
       url,
       setTimeout(() => save(url), saveDelay)
     )
-  }
-
-  function getFreeURL(name: string) {
-    const [, base, extension] = name.match(/^(.*?)(\.[^.]*)?$/)!
-    let url = `${directory}${name}`
-    for (let i = 2; sources.has(url); i++) {
-      url = `${directory}${base} ${i}${extension ?? ''}`
-    }
-    return url
   }
 
   // Adds the given scripts by name, the ones it doesn't have yet:
@@ -89,7 +83,7 @@ export function useScripts(storage: Storage) {
     },
 
     create(name = 'Untitled.js') {
-      const url = getFreeURL(name)
+      const url = getFreeURL(directory, name, url => sources.has(url))
       sources.set(url, '')
       save(url)
       update()

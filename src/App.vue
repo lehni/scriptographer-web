@@ -190,6 +190,7 @@ import { getFileName, isTool, useScripts } from './scripts/useScripts.ts'
 import { scope } from './scope.ts'
 import { downloadFile } from './ui/dom.ts'
 import { BrowserStorage } from './storage/BrowserStorage.ts'
+import { projectsDirectory } from './storage/Storage.ts'
 import CommandPalette from './ui/CommandPalette.vue'
 import type { Command } from './ui/CommandPalette.vue'
 import ConsolePanel from './ui/ConsolePanel.vue'
@@ -205,7 +206,6 @@ import ScriptEditor from './ui/ScriptEditor.vue'
 import ScriptsPanel from './ui/ScriptsPanel.vue'
 import Toolbar from './ui/Toolbar.vue'
 
-const projectsDirectory = 'scriptographer://local/projects/'
 const storage = new BrowserStorage()
 const output = new Console()
 const scripts = useScripts(storage)

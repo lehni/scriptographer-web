@@ -46,6 +46,10 @@
 
 <script setup lang="ts">
 import { computed, nextTick, ref, useTemplateRef } from 'vue'
+import {
+  getFreeURL,
+  projectsDirectory as directory
+} from '../storage/Storage.ts'
 import type { Storage } from '../storage/Storage.ts'
 import Icon from './Icon.vue'
 
@@ -57,7 +61,6 @@ const emit = defineEmits<{
   remove: []
 }>()
 
-const directory = 'scriptographer://local/projects/'
 const isOpen = ref(false)
 const isRenaming = ref(false)
 const projects = ref<string[]>([])
@@ -85,11 +88,10 @@ function choose(entry: string) {
 function create() {
   isOpen.value = false
   const taken = new Set(projects.value)
-  let to = `${directory}Untitled`
-  for (let i = 2; taken.has(to); i++) {
-    to = `${directory}Untitled ${i}`
-  }
-  emit('open', to)
+  emit(
+    'open',
+    getFreeURL(directory, 'Untitled', url => taken.has(url))
+  )
 }
 
 async function startRename() {

@@ -2,6 +2,9 @@ export type Kind = 'script' | 'project'
 
 export type Entry = { url: string; owner: string; modified: number }
 
+export const scriptsDirectory = 'scriptographer://local/scripts/'
+export const projectsDirectory = 'scriptographer://local/projects/'
+
 // What a person owns, wherever it is kept: scripts and projects by URL, and
 // settings by name.
 export interface Storage {
@@ -13,4 +16,18 @@ export interface Storage {
   rename(url: string, to: string): Promise<void>
   getSetting(name: string): Promise<unknown>
   setSetting(name: string, value: unknown): Promise<void>
+}
+
+// 'Untitled.js' in `directory`, or 'Untitled 2.js' and on where it is taken:
+export function getFreeURL(
+  directory: string,
+  name: string,
+  isTaken: (url: string) => boolean
+) {
+  const [, base, extension = ''] = name.match(/^(.*?)(\.[^.]*)?$/)!
+  let url = `${directory}${name}`
+  for (let i = 2; isTaken(url); i++) {
+    url = `${directory}${base} ${i}${extension}`
+  }
+  return url
 }
