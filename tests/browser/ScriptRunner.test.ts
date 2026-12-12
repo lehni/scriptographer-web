@@ -1,4 +1,5 @@
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import type { Path } from 'paper/hosted'
 import { Project } from '../../src/project/Project.ts'
 import { scope } from '../../src/scope.ts'
 import { loadCore } from '../../src/scripts/core.ts'
@@ -122,6 +123,59 @@ describe('ScriptRunner', () => {
     project.view!.emit('frame', {})
     expect(project.activeLayer.firstChild!.position.x).toBe(100)
     expect(scope.tools.length).toBe(tools)
+  })
+
+  it("sends the view's mouse events to the script's tool", async () => {
+    await runner.run(
+      `${directory}Click.js`,
+      `function onMouseDown(event) {
+        Path.circle(event.point, 10)
+      }`
+    )
+    const view = project.view!
+    view.dispatchMouseEvent('mousedown', [50, 50])
+    view.dispatchMouseEvent('mouseup', [50, 50])
+    view.emit('frame', {})
+    expect(project.activeLayer.firstChild!.position.equals([50, 50])).toBe(
+      true
+    )
+    expect(project.history.undoLabel).toBe('Click')
+  })
+
+  it('makes one step of a drag', async () => {
+    await runner.run(
+      `${directory}Drag.js`,
+      `var path
+      function onMouseDown(event) {
+        path = new Path({ segments: [event.point], strokeColor: 'black' })
+      }
+      function onMouseDrag(event) {
+        path.add(event.point)
+      }`
+    )
+    const view = project.view!
+    view.dispatchMouseEvent('mousedown', [10, 10])
+    for (let x = 20; x <= 60; x += 10) {
+      view.dispatchMouseEvent('mousemove', [x, 10])
+      view.emit('frame', {})
+    }
+    expect(project.history.canUndo).toBe(false)
+    view.dispatchMouseEvent('mouseup', [60, 10])
+    view.emit('frame', {})
+    expect((project.activeLayer.firstChild as Path).segments.length).toBe(6)
+    expect(project.undo()).toBe(true)
+    expect(project.activeLayer.children).toEqual([])
+    expect(project.undo()).toBe(false)
+  })
+
+  it('sends no mouse events to a stopped script', async () => {
+    await runner.run(
+      `${directory}Click.js`,
+      'function onMouseDown(event) { Path.circle(event.point, 10) }'
+    )
+    runner.stop()
+    project.view!.dispatchMouseEvent('mousedown', [50, 50])
+    expect(project.activeLayer.children).toEqual([])
   })
 
   it('stops the script before when another one runs', async () => {

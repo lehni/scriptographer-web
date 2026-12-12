@@ -12,22 +12,28 @@ export class ScriptRunner {
   project: Project
   storage: Storage
   onError: (error: unknown, url: string) => void
+  // For what the shell shows of a script, as its palettes:
+  onStop: (() => void) | null
   running = shallowRef<string | null>(null)
   #scope: PaperScope | null = null
   #preferences: string | null = null
-  // While a script loads, its changes wait for it to be done:
+  // While a script loads, or a drag lasts, its changes wait for it to end:
   #isLoading = false
+  #isDragging = false
 
   constructor({
     core,
     project,
     storage,
-    onError
-  }: Pick<ScriptRunner, 'core' | 'project' | 'storage' | 'onError'>) {
+    onError,
+    onStop = null
+  }: Pick<ScriptRunner, 'core' | 'project' | 'storage' | 'onError'> &
+    Partial<Pick<ScriptRunner, 'onStop'>>) {
     this.core = core
     this.project = project
     this.storage = storage
     this.onError = onError
+    this.onStop = onStop
   }
 
   async run(url: string, source: string) {
@@ -48,9 +54,15 @@ export class ScriptRunner {
     }
     this.#isLoading = false
     this.#commit()
+    // The view sends its mouse and key events to its scope's tool:
+    view.scope.tool = this.#scope.tool
     // After the script's own frame handler, so that each frame's changes are
     // a step:
-    view.on('frame', this.#commit)
+    view.on({
+      frame: this.#commit,
+      mousedown: this.#startDrag,
+      mouseup: this.#endDrag
+    })
   }
 
   stop() {
@@ -62,21 +74,36 @@ export class ScriptRunner {
       } catch (error) {
         this.onError(error, this.running.value)
       }
+      this.onStop?.()
       this.#commit()
       // What PaperScript installed for the script:
       view.onFrame = view.onResize = null
-      view.off('frame', this.#commit)
+      view.off({
+        frame: this.#commit,
+        mousedown: this.#startDrag,
+        mouseup: this.#endDrag
+      })
+      view.scope.tool = null!
+      this.#isDragging = false
       this.#scope!.remove()
       this.#scope = null
       this.running.value = null
     }
   }
 
+  #startDrag = () => {
+    this.#isDragging = true
+  }
+
+  #endDrag = () => {
+    this.#isDragging = false
+  }
+
   // Ends a unit of the script's work: a step, when it changed the project,
   // and its preferences, when it changed them.
   #commit = () => {
     const url = this.running.value
-    if (url && !this.#isLoading) {
+    if (url && !this.#isLoading && !this.#isDragging) {
       this.project.commit(getName(url))
       const preferences = this.core.getPreferences()
       if (preferences !== this.#preferences) {
