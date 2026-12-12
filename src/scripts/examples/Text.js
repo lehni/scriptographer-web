@@ -10,7 +10,9 @@ async function onMouseDown(event) {
       point: event.point,
       content: values.content,
       fontSize: values.fontSize,
-      fillColor: 'black'
+      // Text reads in black, not in the style of shapes:
+      fillColor: 'black',
+      strokeColor: null
     })
   }
 }

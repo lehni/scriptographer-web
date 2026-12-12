@@ -11,7 +11,6 @@ function onMouseDrag(event) {
     vector.angle = Math.round(vector.angle / 45) * 45
   }
   path = new Path.Line(event.downPoint, event.downPoint + vector)
-  path.strokeColor = 'black'
 }
 
 function onMouseUp() {

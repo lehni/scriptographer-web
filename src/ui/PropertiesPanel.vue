@@ -58,53 +58,54 @@
           <span class="value">{{ Math.round(first.opacity * 100) }}%</span>
         </label>
       </div>
-      <div v-for="paint in paints" :key="paint.key" class="group">
-        <div class="label">
-          {{ paint.label }}
-          <button
-            class="icon"
-            :title="
-              first[paint.key] ? `Remove ${paint.label}` : `Add ${paint.label}`
-            "
-            @click="
-              set(paint.key, first[paint.key] ? null : '#000000', paint.label)
-            "
-          >
-            <Icon :name="first[paint.key] ? 'close' : 'plus'" :size="14" />
-          </button>
-        </div>
-        <div v-if="first[paint.key]" class="row">
-          <input
-            type="color"
-            :value="toHex(first[paint.key])"
-            @input="apply(paint.key, getText($event))"
-            @change="project.commit(paint.label)"
-          />
-          <input
-            class="hex"
-            :value="toHex(first[paint.key]).slice(1).toUpperCase()"
-            @change="set(paint.key, `#${getText($event)}`, paint.label)"
-          />
-          <template v-if="paint.key === 'strokeColor'">
-            <input
-              class="width"
-              type="number"
-              min="0"
-              step="0.5"
-              title="Stroke width"
-              :value="first.strokeWidth"
-              @change="set('strokeWidth', getNumber($event), 'Stroke Width')"
-            />
-          </template>
-        </div>
-      </div>
     </template>
     <template v-else>
       <div class="section-title">Artboard</div>
       <p class="empty">
-        Select items on the canvas or in the layers to change them here.
+        Select items on the canvas or in the layers to change them here. The
+        style below is the one of new items.
       </p>
     </template>
+    <div v-for="paint in paints" :key="paint.key" class="group">
+      <div class="label">
+        {{ paint.label }}
+        <button
+          class="icon"
+          :title="
+            target[paint.key] ? `Remove ${paint.label}` : `Add ${paint.label}`
+          "
+          @click="
+            set(paint.key, target[paint.key] ? null : '#000000', paint.label)
+          "
+        >
+          <Icon :name="target[paint.key] ? 'close' : 'plus'" :size="14" />
+        </button>
+      </div>
+      <div v-if="target[paint.key]" class="row">
+        <input
+          type="color"
+          :value="toHex(target[paint.key])"
+          @input="apply(paint.key, getText($event))"
+          @change="commit(paint.label)"
+        />
+        <input
+          class="hex"
+          :value="toHex(target[paint.key]).slice(1).toUpperCase()"
+          @change="set(paint.key, `#${getText($event)}`, paint.label)"
+        />
+        <template v-if="paint.key === 'strokeColor'">
+          <input
+            class="width"
+            type="number"
+            min="0"
+            step="0.5"
+            title="Stroke width"
+            :value="target.strokeWidth"
+            @change="set('strokeWidth', getNumber($event), 'Stroke Width')"
+          />
+        </template>
+      </div>
+    </div>
   </section>
 </template>
 
@@ -131,6 +132,11 @@ const items = computed(() => {
 })
 
 const first = computed(() => items.value[0])
+// What the paints show and change: the selection, or the style of new items.
+const target = computed(() => {
+  version.value
+  return first.value ?? project.currentStyle
+})
 
 const bounds = computed(() =>
   items.value.reduce(
@@ -171,14 +177,22 @@ function resize(key: 'width' | 'height', value: number) {
 
 // While a color or a slider is dragged, its changes wait for one step:
 function apply(key: keyof Item, value: unknown) {
-  for (const item of items.value) {
+  for (const item of items.value.length
+    ? items.value
+    : [project.currentStyle]) {
     ;(item as any)[key] = value
   }
 }
 
+// The style of new items is no step, but shows its change:
+function commit(label: string) {
+  project.commit(label)
+  version.value++
+}
+
 function set(key: keyof Item, value: unknown, label: string) {
   apply(key, value)
-  project.commit(label)
+  commit(label)
 }
 
 function getText(event: Event) {

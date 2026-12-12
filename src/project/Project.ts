@@ -1,4 +1,4 @@
-import { CompoundPath, Project as PaperProject } from 'paper/hosted'
+import { CompoundPath, Layer, Project as PaperProject } from 'paper/hosted'
 import type { Item } from 'paper/hosted'
 import { History } from './history.ts'
 import { createHost, getColumns } from './host.ts'
@@ -20,6 +20,8 @@ export class Project extends PaperProject {
     this.root = root
     this.host = createHost(() => this.root)
     this.trackChanges = true
+    // New items take the current style, as in drawing apps:
+    this.currentStyle = { fillColor: 'white', strokeColor: 'black' }
   }
 
   // Ends a unit of work: records what it changed, as one step to undo, or as
@@ -72,6 +74,12 @@ export class Project extends PaperProject {
       isStep = true
     }
     if (changes.length) {
+      // The selection's style becomes the one of new items:
+      const [selected] = this.selectedItems
+      if (selected && !(selected instanceof Layer)) {
+        const { fillColor, strokeColor, strokeWidth } = selected
+        this.currentStyle = { fillColor, strokeColor, strokeWidth }
+      }
       if (isStep) {
         this.history.push({ label, root, bytes }, options)
       }

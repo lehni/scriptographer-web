@@ -1,5 +1,5 @@
 // A tool: drag to draw a rectangle, with Shift a square, with Alt from its
-// center.
+// center. It takes the style of new items, which the Design tab shows.
 
 var path
 
@@ -8,7 +8,6 @@ function onMouseDrag(event) {
     path.remove()
   }
   path = Path.rectangle(getRectangle(event))
-  path.style = { fillColor: '#e8e8ed', strokeColor: 'black' }
 }
 
 function onMouseUp() {

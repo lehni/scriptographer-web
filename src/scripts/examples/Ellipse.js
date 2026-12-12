@@ -1,5 +1,5 @@
 // A tool: drag to draw an ellipse, with Shift a circle, with Alt from its
-// center.
+// center. It takes the style of new items, which the Design tab shows.
 
 var path
 
@@ -17,7 +17,6 @@ function onMouseDrag(event) {
       ? new Rectangle(event.downPoint - size, event.downPoint + size)
       : new Rectangle(event.downPoint, event.downPoint + size)
   )
-  path.style = { fillColor: '#e8e8ed', strokeColor: 'black' }
 }
 
 function onMouseUp() {

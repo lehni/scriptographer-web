@@ -9,7 +9,7 @@ function onMouseDown(event) {
     end()
   } else {
     if (!path) {
-      path = new Path({ strokeColor: 'black' })
+      path = new Path()
       path.selected = true
     }
     path.add(event.point)

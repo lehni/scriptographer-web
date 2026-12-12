@@ -11,7 +11,8 @@ describe('Project', () => {
     const path = new Path({
       segments: [[0, 0], [100, 0], [100, 50]],
       closed: true,
-      fillColor: 'black'
+      fillColor: 'black',
+      strokeColor: null
     })
     project.commit('Draw')
     return path
@@ -189,5 +190,24 @@ describe('Project', () => {
     const added = Path.line([0, 0], [10, 10])
     copy.commit('Draw')
     expect(added.key).toBe(3)
+  })
+
+  it('gives new items a visible style to start with', () => {
+    const path = new Path([[0, 0], [10, 10]])
+    expect(path.fillColor!.toCSS(true)).toBe('#ffffff')
+    expect(path.strokeColor!.toCSS(true)).toBe('#000000')
+    expect(path.strokeWidth).toBe(1)
+  })
+
+  it('gives new items the style of the selection', () => {
+    const path = createPath()
+    path.strokeColor = 'red'
+    path.strokeWidth = 4
+    path.selected = true
+    project.commit('Select')
+    const added = new Path([[0, 0], [10, 10]])
+    expect(added.fillColor!.toCSS(true)).toBe('#000000')
+    expect(added.strokeColor!.toCSS(true)).toBe('#ff0000')
+    expect(added.strokeWidth).toBe(4)
   })
 })

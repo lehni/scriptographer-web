@@ -14,6 +14,7 @@ The design is in `../PROPOSAL-web-host.md`, the plan in `../PLAN-web-host.md`.
 - **The console,** in the Code tab, shows what scripts print and their errors. Its input line runs code right away, as an undo step of its own; ↑ and ↓ recall earlier lines.
 - **Layers:** expand layers and groups, double-click a name to rename it, drag rows to reorder items or move them into layers and open groups.
 - **The canvas:** scroll to pan, ⌘-scroll or pinch to zoom, hold space to drag. ⇧1 fits the artboard, ⇧0 is 100%. Drop SVG files to import them. Export saves the artboard as SVG, and ⌘K also has Export PNG, at twice the size.
+- **Style of new items:** new art takes the current style, white with a black stroke to start with. Selecting an item makes its style the current one, and with nothing selected the Design tab changes it, as in Illustrator.
 - **Editing,** for every tool: ⌫ deletes, ⌘A selects all, Escape none, ⌘D duplicates, ⌘G and ⇧⌘G group and ungroup, ⌘] and ⌘[ (with ⇧, to the end) arrange, the arrow keys nudge (with ⇧, by 10). Copy and paste go through the clipboard as SVG, so they also work to and from other apps.
 - **⌘K** finds and runs any script or command. Each script run, drag and change is one undo step, named in the undo button's tooltip.
 
