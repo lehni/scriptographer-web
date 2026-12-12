@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { Group, PaperScope, Path } from 'paper/hosted'
-import { Project } from '../../src/document/Project.ts'
-import type { Root } from '../../src/document/records.ts'
+import { Project } from '../../src/project/Project.ts'
+import type { Root } from '../../src/project/records.ts'
 
 describe('Project', () => {
   let project: Project
@@ -167,7 +167,7 @@ describe('Project', () => {
 
   it('tells when its records changed', () => {
     const roots: Root[] = []
-    project.onChange = root => roots.push(root)
+    project.on('change', () => roots.push(project.root))
     createPath()
     project.undo()
     project.redo()

@@ -5,13 +5,12 @@ import { createHost, getColumns } from './host.ts'
 import { applyChanges, createRoot } from './records.ts'
 import type { Change, Key, NodeRecord, Root } from './records.ts'
 
-// A document of the shell: a Paper.js project that holds its items as
+// A project of the shell: a Paper.js project that holds its items as
 // records, loads them from there, and takes what a unit of work changed back
 // into them with commit(), as a step of its history.
 export class Project extends PaperProject {
   root: Root
   history = new History()
-  onChange: ((root: Root) => void) | null = null
 
   constructor(
     root = createRoot(),
@@ -76,7 +75,7 @@ export class Project extends PaperProject {
         this.history.push({ label, root, bytes })
       }
       this.root = applyChanges(root, changes)
-      this.onChange?.(this.root)
+      this.emit('change')
     }
     return isStep
   }
@@ -110,7 +109,7 @@ export class Project extends PaperProject {
         ...getColumns(root, [...flags.keys()], flags),
         layers: !isSameList(root.layers, previous.layers)
       })
-      this.onChange?.(root)
+      this.emit('change')
     }
     return !!root
   }

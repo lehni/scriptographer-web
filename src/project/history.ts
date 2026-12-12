@@ -1,7 +1,7 @@
 import type { Root } from './records.ts'
 
-// One undo or redo step: the document as it was on the other side of a
-// change, with the bytes it keeps that the document next to it doesn't share.
+// One undo or redo step: the project as it was on the other side of a
+// change, with the bytes it keeps that the root next to it doesn't share.
 export type Step = { label: string; root: Root; bytes: number }
 
 export class History {
@@ -23,7 +23,7 @@ export class History {
     return this.#redo.length > 0
   }
 
-  // Adds the step back to the document as it was before a change, which ends
+  // Adds the step back to the project as it was before a change, which ends
   // what could be redone. Past the budget, the oldest steps go.
   push(step: Step) {
     const steps = this.#undo
@@ -35,7 +35,7 @@ export class History {
     }
   }
 
-  // Both take the current document and return the step to go to, or null.
+  // Both take the current root and return the step to go to, or null.
   undo(current: Root) {
     return move(this.#undo, this.#redo, current)
   }

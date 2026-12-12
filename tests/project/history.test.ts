@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { History } from '../../src/document/history.ts'
-import { createRoot } from '../../src/document/records.ts'
+import { History } from '../../src/project/history.ts'
+import { createRoot } from '../../src/project/records.ts'
 
 describe('History', () => {
   const [a, b, c, d] = [createRoot(), createRoot(), createRoot(), createRoot()]

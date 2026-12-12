@@ -1,6 +1,6 @@
 # Scriptographer Web
 
-Scriptographer in the browser: a shell for documents, palettes and menus, in which the tools and features are scripts written with [Paper.js](https://github.com/paperjs/paper.js) and [Scriptographer Core](https://github.com/lehni/scriptographer-core)'s API. The same scripts run in the other hosts.
+Scriptographer in the browser: a shell for projects, palettes and menus, in which the tools and features are scripts written with [Paper.js](https://github.com/paperjs/paper.js) and [Scriptographer Core](https://github.com/lehni/scriptographer-core)'s API. The same scripts run in the other hosts.
 
 The design is in `../PROPOSAL-web-host.md`, the plan in `../PLAN-web-host.md`.
 
@@ -18,7 +18,7 @@ Paper.js is the released package, pinned to its exact version. `PAPER_JS=<folder
 
 ## How it works
 
-The shell holds the document as records and is a Paper.js host through `paper/hosted`. `tests/document/loop.test.ts` pins the calls this rests on, against Paper.js itself:
+The shell holds the project as records and is a Paper.js host through `paper/hosted`. `tests/project/loop.test.ts` pins the calls this rests on, against Paper.js itself:
 
 - **Loading:** `project.host = host` creates the items from the host's records (`getChildren()`), as shells that load their content (`getContent()`) on first access.
 - **Bounds:** the host has to give each item's bounds, as `boxes` in the records or through `getBounds()`: a shell doesn't measure itself. So the records keep them.

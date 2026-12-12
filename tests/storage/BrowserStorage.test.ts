@@ -3,8 +3,8 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { PaperScope, Path } from 'paper/hosted'
-import { Project } from '../../src/document/Project.ts'
-import { parseRoot, serializeRoot } from '../../src/document/records.ts'
+import { Project } from '../../src/project/Project.ts'
+import { parseRoot, serializeRoot } from '../../src/project/records.ts'
 import { BrowserStorage } from '../../src/storage/BrowserStorage.ts'
 
 const encoder = new TextEncoder()
@@ -35,7 +35,7 @@ describe('BrowserStorage', () => {
     await storage.write(`${directory}a.js`, encoder.encode(''))
     await storage.write(`${directory}tools/c.js`, encoder.encode(''))
     await storage.write(
-      'scriptographer://local/documents/Untitled',
+      'scriptographer://local/projects/Untitled',
       encoder.encode('')
     )
     const scripts = await storage.list('script')
@@ -49,7 +49,7 @@ describe('BrowserStorage', () => {
     expect(
       (await storage.list('script', `${directory}tools/`)).map(({ url }) => url)
     ).toEqual([`${directory}tools/c.js`])
-    expect((await storage.list('document')).length).toBe(1)
+    expect((await storage.list('project')).length).toBe(1)
   })
 
   it('renames an entry', async () => {
@@ -61,7 +61,7 @@ describe('BrowserStorage', () => {
     )
   })
 
-  it('refuses a URL that is neither a script nor a document', async () => {
+  it('refuses a URL that is neither a script nor a project', async () => {
     await expect(
       storage.write('scriptographer://local/other/a', encoder.encode(''))
     ).rejects.toThrow("Invalid URL: 'scriptographer://local/other/a'.")
@@ -73,7 +73,7 @@ describe('BrowserStorage', () => {
     expect(await storage.getSetting('startup')).toEqual([`${directory}a.js`])
   })
 
-  it('keeps a document as its root', async () => {
+  it('keeps a project as its root', async () => {
     new PaperScope().activate()
     const project = new Project()
     const path = new Path({
@@ -84,7 +84,7 @@ describe('BrowserStorage', () => {
     project.commit('Draw')
     const { root } = project
     expect(parseRoot(serializeRoot(root))).toEqual(root)
-    const url = 'scriptographer://local/documents/Untitled'
+    const url = 'scriptographer://local/projects/Untitled'
     await storage.write(url, serializeRoot(root))
     new PaperScope().activate()
     const loaded = new Project(parseRoot((await storage.read(url))!))

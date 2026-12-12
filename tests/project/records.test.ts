@@ -3,8 +3,8 @@ import {
   applyChanges,
   createRoot,
   getParentKey
-} from '../../src/document/records.ts'
-import type { NodeRecord, Root } from '../../src/document/records.ts'
+} from '../../src/project/records.ts'
+import type { NodeRecord, Root } from '../../src/project/records.ts'
 
 function createRecord(key: number, children: number[] = []): NodeRecord {
   return {

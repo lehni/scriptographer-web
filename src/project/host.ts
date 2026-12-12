@@ -2,8 +2,8 @@ import type { Host, HostColumns } from 'paper/hosted'
 import { getParentKey } from './records.ts'
 import type { Key, Root } from './records.ts'
 
-// The document as Paper.js's host, see Project#host. It reads the root that
-// is current at each call, so a project follows the document through its
+// The records as Paper.js's host, see Project#host. It reads the root that
+// is current at each call, so a project follows its records through their
 // changes.
 export function createHost(getRoot: () => Root): Host {
   return {

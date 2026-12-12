@@ -3,7 +3,7 @@ import type { Entry, Kind, Storage } from './Storage.ts'
 type StoredEntry = Entry & { kind: Kind; bytes: Uint8Array }
 
 // Storage in the browser's IndexedDB, for one person without an account:
-// URLs are scriptographer://local/scripts/… and …/documents/…
+// URLs are scriptographer://local/scripts/… and …/projects/…
 export class BrowserStorage implements Storage {
   #database: Promise<IDBDatabase>
 
@@ -70,7 +70,7 @@ export class BrowserStorage implements Storage {
 
 function createEntry(url: string, bytes: Uint8Array): StoredEntry {
   const [, kind] = (
-    url.match(/^scriptographer:\/\/local\/(script|document)s\//) ?? []
+    url.match(/^scriptographer:\/\/local\/(script|project)s\//) ?? []
   )
   if (kind) {
     return {

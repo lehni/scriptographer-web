@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { Group, Layer, PaperScope, Path, Project } from 'paper/hosted'
 import type { Host } from 'paper/hosted'
-import { createHost } from '../../src/document/host.ts'
-import { applyChanges, createRoot } from '../../src/document/records.ts'
-import type { NodeRecord, Root } from '../../src/document/records.ts'
+import { createHost } from '../../src/project/host.ts'
+import { applyChanges, createRoot } from '../../src/project/records.ts'
+import type { NodeRecord, Root } from '../../src/project/records.ts'
 
 const visible = 2
 const locked = 4

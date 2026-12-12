@@ -16,7 +16,7 @@ export type NodeRecord = Readonly<{
   children: readonly Key[]
 }>
 
-// A document at one moment. Roots and their records never change: a change
+// A project's records at one moment. Roots and their records never change: a change
 // makes a new root, which shares the records it didn't touch.
 export type Root = Readonly<{
   nodes: ReadonlyMap<Key, NodeRecord>

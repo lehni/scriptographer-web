@@ -1,8 +1,8 @@
-export type Kind = 'script' | 'document'
+export type Kind = 'script' | 'project'
 
 export type Entry = { url: string; owner: string; modified: number }
 
-// What a person owns, wherever it is kept: scripts and documents by URL, and
+// What a person owns, wherever it is kept: scripts and projects by URL, and
 // settings by name.
 export interface Storage {
   // The entries of a kind whose URLs start with `directory`, sorted by URL:

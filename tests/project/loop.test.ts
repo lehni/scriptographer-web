@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { ChangeFlag, Path, PaperScope, Project } from 'paper/hosted'
 import type { Host, HostColumns } from 'paper/hosted'
 
-// The loop the document is built on, against Paper.js itself: a project loads
+// The loop the project is built on, against Paper.js itself: a project loads
 // its items from a host's records, tells what a unit of work changed, and
 // takes records back into the same items.
 
