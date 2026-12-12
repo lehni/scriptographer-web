@@ -93,6 +93,32 @@ describe('useScripts', () => {
     expect(await readStored(`${directory}b.js`)).toBe('b')
   })
 
+  it('runs the given scripts at startup until marked otherwise', async () => {
+    const scripts = useScripts(storage)
+    await scripts.load({ 'a.js': '', 'b.js': '', 'c.js': '' }, ['b.js', 'a.js'])
+    expect(scripts.startup.value).toEqual([
+      `${directory}b.js`,
+      `${directory}a.js`
+    ])
+    scripts.setStartup(`${directory}b.js`, false)
+    scripts.setStartup(`${directory}c.js`, true)
+    await scripts.flush()
+    const again = useScripts(storage)
+    await again.load({}, ['b.js'])
+    expect(again.startup.value).toEqual([
+      `${directory}a.js`,
+      `${directory}c.js`
+    ])
+  })
+
+  it('keeps the startup mark of renamed scripts, and drops removed ones', async () => {
+    const scripts = useScripts(storage)
+    await scripts.load({ 'a.js': '', 'b.js': '' }, ['a.js', 'b.js'])
+    const renamed = scripts.rename(`${directory}a.js`, 'Wobble')
+    scripts.remove(`${directory}b.js`)
+    expect(scripts.startup.value).toEqual([renamed])
+  })
+
   it('adds the given scripts when the storage has none', async () => {
     const scripts = useScripts(storage)
     await scripts.load({ 'Circles.js': 'Path.circle([0, 0], 10)' })

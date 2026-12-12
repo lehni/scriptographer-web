@@ -7,11 +7,11 @@
         :class="{ selected: url === selected, running: running.includes(url) }"
         @click="emit('select', url)"
         @dblclick="startRename(url)"
+        @contextmenu.prevent="
+          menu = { url, x: $event.clientX, y: $event.clientY }
+        "
       >
-        <Icon
-          :name="isTool(scripts.read(url) ?? '') ? 'tool' : 'script'"
-          class="kind"
-        />
+        <Icon :name="tools.includes(url) ? 'tool' : 'script'" class="kind" />
         <input
           v-if="url === renaming"
           ref="nameInput"
@@ -23,6 +23,13 @@
         />
         <template v-else>
           <span class="name">{{ getFileName(url) }}</span>
+          <span
+            v-if="scripts.startup.value.includes(url)"
+            class="startup"
+            title="Runs at startup"
+          >
+            <Icon name="startup" :size="12" />
+          </span>
           <button
             class="icon action"
             title="Delete"
@@ -42,19 +49,63 @@
         </template>
       </li>
     </ul>
+    <template v-if="menu">
+      <div
+        class="backdrop"
+        @pointerdown="menu = null"
+        @contextmenu.prevent="menu = null"
+      />
+      <div
+        class="menu card"
+        :style="{ left: `${menu.x}px`, top: `${menu.y}px` }"
+      >
+        <button
+          v-if="running.includes(menu.url)"
+          @click="choose(url => emit('stop', url))"
+        >
+          Stop
+        </button>
+        <button v-else @click="choose(url => emit('run', url))">Run</button>
+        <button @click="choose(url => emit('select', url))">Edit</button>
+        <button @click="choose(startRename)">Rename</button>
+        <hr />
+        <button
+          @click="
+            choose(url =>
+              scripts.setStartup(url, !scripts.startup.value.includes(url))
+            )
+          "
+        >
+          <span class="check">
+            <Icon
+              v-if="scripts.startup.value.includes(menu.url)"
+              name="check"
+              :size="14"
+            />
+          </span>
+          Run at Startup
+        </button>
+        <hr />
+        <button class="danger" @click="choose(url => emit('remove', url))">
+          Delete
+        </button>
+      </div>
+    </template>
   </section>
 </template>
 
 <script setup lang="ts">
 import { nextTick, ref, useTemplateRef } from 'vue'
-import { getFileName, isTool } from '../scripts/useScripts.ts'
+import { getFileName } from '../scripts/useScripts.ts'
 import type { Scripts } from '../scripts/useScripts.ts'
 import Icon from './Icon.vue'
 
-const { scripts, selected, running } = defineProps<{
+const { scripts, selected, running, tools } = defineProps<{
   scripts: Scripts
   selected: string | null
   running: string[]
+  // The running scripts that installed a tool:
+  tools: string[]
 }>()
 
 const emit = defineEmits<{
@@ -65,10 +116,18 @@ const emit = defineEmits<{
 }>()
 
 const renaming = ref<string | null>(null)
+// The context menu of a script, where it opened:
+const menu = ref<{ url: string; x: number; y: number } | null>(null)
 const nameInput = useTemplateRef<HTMLInputElement[]>('nameInput')
 
 // The app creates scripts, and has their names edited here:
 defineExpose({ startRename })
+
+function choose(action: (url: string) => void) {
+  const { url } = menu.value!
+  menu.value = null
+  action(url)
+}
 
 async function startRename(url: string) {
   renaming.value = url
@@ -164,5 +223,51 @@ input {
 li:hover .action,
 li.running .run {
   visibility: visible;
+}
+
+.startup {
+  display: flex;
+  color: var(--text-muted);
+}
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+}
+
+.menu {
+  position: fixed;
+  z-index: 41;
+  display: flex;
+  flex-direction: column;
+  width: 180px;
+  padding: 4px;
+  box-shadow: var(--shadow-raised);
+}
+
+.menu button {
+  justify-content: flex-start;
+  gap: 4px;
+}
+
+.menu button:hover {
+  background: var(--accent-soft);
+}
+
+.check {
+  display: flex;
+  width: 14px;
+}
+
+hr {
+  width: 100%;
+  margin: 4px 0;
+  border: none;
+  border-top: 1px solid var(--border);
+}
+
+.danger {
+  color: var(--error);
 }
 </style>

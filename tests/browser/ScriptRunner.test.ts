@@ -277,6 +277,29 @@ describe('ScriptRunner', () => {
     expect(runner.running.value).toEqual([`${directory}Large.js`])
   })
 
+  it('lists the tools of running scripts, until they stop', async () => {
+    await runner.run(`${directory}Still.js`, 'function onFrame() {}')
+    await runner.run(`${directory}One.js`, 'function onMouseDown() {}')
+    await runner.run(`${directory}Two.js`, 'function onMouseDown() {}')
+    expect(runner.tools.value).toEqual([
+      `${directory}One.js`,
+      `${directory}Two.js`
+    ])
+    runner.stop(`${directory}One.js`)
+    expect(runner.tools.value).toEqual([`${directory}Two.js`])
+  })
+
+  it('lists a tool that a script makes later', async () => {
+    const url = `${directory}Later.js`
+    await runner.run(
+      url,
+      'var made\nfunction onFrame() { made ??= new Tool() }'
+    )
+    expect(runner.tools.value).toEqual([])
+    project.view!.emit('frame', {})
+    expect(runner.tools.value).toEqual([url])
+  })
+
   it('deactivates the tool picked before, and activates the new one', async () => {
     const tool = (name: string) =>
       `function onMouseDown() {}

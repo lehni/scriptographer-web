@@ -13,6 +13,8 @@ export function useScripts(storage: Storage) {
   // Reactive, so that what is derived from the sources follows edits:
   const sources = reactive(new Map<string, string>())
   const urls = shallowRef<string[]>([])
+  // The scripts that run when the app starts, in their order:
+  const startup = shallowRef<string[]>([])
   // What waits to be saved, by URL: the timer, and the work once it runs.
   const timers = new Map<string, ReturnType<typeof setTimeout>>()
   const pending = new Set<Promise<void>>()
@@ -55,13 +57,23 @@ export function useScripts(storage: Storage) {
     return added.map(([url]) => url)
   }
 
+  function setStartupURLs(urls: string[]) {
+    startup.value = urls
+    track(storage.setSetting('startup', urls))
+  }
+
   return {
     urls,
+    startup,
     add,
 
     // Loads the scripts of the storage, or adds the given ones, by name,
-    // when it has none yet.
-    async load(defaults: Record<string, string> = {}) {
+    // when it has none yet. The scripts named in `startupNames` run at
+    // startup until the person marks others.
+    async load(
+      defaults: Record<string, string> = {},
+      startupNames: string[] = []
+    ) {
       const entries = await storage.list('script', directory)
       if (entries.length) {
         for (const { url } of entries) {
@@ -71,6 +83,16 @@ export function useScripts(storage: Storage) {
       } else {
         add(defaults)
       }
+      const marked = (await storage.getSetting('startup')) as
+        string[] | undefined
+      startup.value = (
+        marked ?? startupNames.map(name => `${directory}${name}`)
+      ).filter(url => sources.has(url))
+    },
+
+    setStartup(url: string, isStartup: boolean) {
+      const others = startup.value.filter(entry => entry !== url)
+      setStartupURLs(isStartup ? [...others, url] : others)
     },
 
     read(url: string) {
@@ -104,6 +126,11 @@ export function useScripts(storage: Storage) {
         timers.delete(url)
         sources.delete(url)
         sources.set(to, source)
+        if (startup.value.includes(url)) {
+          setStartupURLs(
+            startup.value.map(entry => (entry === url ? to : entry))
+          )
+        }
         track(
           storage
             .write(url, encoder.encode(source))
@@ -119,6 +146,9 @@ export function useScripts(storage: Storage) {
       timers.delete(url)
       sources.delete(url)
       track(storage.remove(url))
+      if (startup.value.includes(url)) {
+        setStartupURLs(startup.value.filter(entry => entry !== url))
+      }
       update()
     },
 
@@ -133,11 +163,6 @@ export function useScripts(storage: Storage) {
 }
 
 export type Scripts = ReturnType<typeof useScripts>
-
-// A script that handles the mouse is a tool, and shows in the toolbar:
-export function isTool(source: string) {
-  return /\bfunction\s+onMouse(Down|Drag|Up|Move)\b/.test(source)
-}
 
 // The file name of a script's URL, as people see it:
 export function getFileName(url: string) {

@@ -52,6 +52,7 @@
         :scripts="scripts"
         :selected="selected"
         :running="running"
+        :tools="tools"
         @select="edit"
         @run="run"
         @stop="stop"
@@ -72,14 +73,7 @@
         <br />
         Drop SVG files here to bring them in.
       </p>
-      <Toolbar
-        :scripts="scripts"
-        :running="running"
-        :tool="tool"
-        @run="run"
-        @pick="url => runner!.pick(url) || run(url)"
-        @stop="stop"
-      />
+      <Toolbar :tools="tools" :tool="tool" @pick="url => runner!.pick(url)" />
       <PaletteView
         v-for="([key, { palette }], index) in palettes"
         :key="key"
@@ -188,7 +182,7 @@ import { loadCore } from './scripts/core.ts'
 import type { Core, Palette } from './scripts/core.ts'
 import { createNatives } from './scripts/natives.ts'
 import { ScriptRunner } from './scripts/ScriptRunner.ts'
-import { getFileName, isTool, useScripts } from './scripts/useScripts.ts'
+import { getFileName, useScripts } from './scripts/useScripts.ts'
 import { scope } from './scope.ts'
 import { downloadFile } from './ui/dom.ts'
 import { BrowserStorage } from './storage/BrowserStorage.ts'
@@ -223,6 +217,16 @@ const exampleScripts = Object.fromEntries(
     source
   ])
 )
+// The examples that make the basic tools, running at startup until the
+// person marks others:
+const startupScripts = [
+  'Select.js',
+  'Rectangle.js',
+  'Ellipse.js',
+  'Line.js',
+  'Pen.js',
+  'Text.js'
+]
 
 const root = shallowRef<Root>()
 const projectURL = ref(`${projectsDirectory}Untitled`)
@@ -233,6 +237,7 @@ const selected = ref<string | null>(null)
 const project = shallowRef<Project>()
 const runner = shallowRef<ScriptRunner>()
 const running = computed(() => runner.value?.running.value ?? [])
+const tools = computed(() => runner.value?.tools.value ?? [])
 const tool = computed(() => runner.value?.tool.value ?? null)
 // The scripts' palettes, by their script's URL and their number:
 const palettes = reactive(new Map<string, { url: string; palette: Palette }>())
@@ -270,7 +275,7 @@ let core: Core
 
 Promise.all([
   storage.getSetting('project'),
-  scripts.load(exampleScripts)
+  scripts.load(exampleScripts, startupScripts)
 ]).then(async ([url]) => {
   await openProject((url as string | undefined) ?? projectURL.value)
   selected.value = scripts.urls.value[0] ?? null
@@ -374,11 +379,14 @@ async function onLoadProject(loaded: Project) {
       }
     }
   })
-  // The tool used last comes back with the project:
+  // The scripts marked to run at startup install their tools, of which the
+  // one used last is picked again:
   const tool = (await storage.getSetting('tool')) as string | undefined
-  if (tool && isTool(scripts.read(tool) ?? '')) {
-    run(tool)
-  }
+  await Promise.all(scripts.startup.value.map(run))
+  const { tools } = runner.value
+  runner.value.pick(
+    tool && tools.value.includes(tool) ? tool : (tools.value[0] ?? '')
+  )
 }
 
 watch(tool, url => {
@@ -399,7 +407,7 @@ function answer(values: Record<string, unknown> | null) {
 }
 
 function run(url: string) {
-  runner.value?.run(url, scripts.read(url) ?? '')
+  return runner.value?.run(url, scripts.read(url) ?? '')
 }
 
 function edit(url: string) {

@@ -32,6 +32,8 @@ export class ScriptRunner {
   onStop: ((url: string) => void) | null
   // The URLs of the running scripts, in the order they started:
   running = shallowRef<string[]>([])
+  // The URLs of the running scripts that have a tool, for the toolbar:
+  tools = shallowRef<string[]>([])
   // The URL of the script whose tool the view uses:
   tool = shallowRef<string | null>(null)
   #scripts = new Map<string, Script>()
@@ -108,6 +110,7 @@ export class ScriptRunner {
         })
         this.pick(url)
       }
+      this.#update()
     }
   }
 
@@ -199,7 +202,11 @@ export class ScriptRunner {
   }
 
   #update() {
-    this.running.value = [...this.#scripts.keys()]
+    const scripts = [...this.#scripts.values()]
+    this.running.value = scripts.map(({ url }) => url)
+    this.tools.value = scripts
+      .filter(({ scope }) => scope.tool)
+      .map(({ url }) => url)
   }
 
   // Ends a unit of the script's work: a step, when it changed the project,
@@ -209,6 +216,10 @@ export class ScriptRunner {
     const { url, scope } = script
     if (!script.isLoading && !this.#isDragging) {
       this.project.commit(getScriptName(url), options)
+      // A script may make its tool later, in its handlers:
+      if (!!scope.tool !== this.tools.value.includes(url)) {
+        this.#update()
+      }
       const preferences = this.core.getPreferences(scope)
       if (preferences !== script.preferences) {
         script.preferences = preferences

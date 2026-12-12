@@ -18,6 +18,7 @@ import {
   ArrowDown,
   ArrowUp,
   BringToFront,
+  Check,
   ChevronRight,
   Code,
   Copy,
@@ -35,6 +36,7 @@ import {
   MousePointerClick,
   Play,
   Plus,
+  Power,
   RectangleHorizontal,
   Redo2,
   Search,
@@ -86,7 +88,9 @@ const icons = {
   backward: ArrowDown,
   back: SendToBack,
   link: Link,
-  chevron: ChevronRight
+  chevron: ChevronRight,
+  check: Check,
+  startup: Power
 }
 
 export type Name = keyof typeof icons
