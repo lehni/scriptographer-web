@@ -7,7 +7,7 @@ The design is in `../PROPOSAL-web-host.md`, the plan in `../PLAN-web-host.md`.
 ## Using it
 
 - **Projects:** the name at the top left opens the list of projects, to switch, create, rename (also by double-clicking the name) and delete. Everything is saved in the browser as you go; the project open last opens again.
-- **Scripts:** the Scripts tab lists them, with examples to start from. Hover one to run or stop it; click it to edit it in the Code tab, where ⌘↩ runs it. Drop `.js` files on the window to add scripts, and download one from the editor to share it.
+- **Scripts:** the Scripts tab lists them, with examples to start from. Hover one to run or stop it; click it to edit it in the Code tab, where ⌘↩ runs it. Drop `.js` files on the window to add scripts. To share one, copy its link in the editor: the link carries the script, and opening it adds the script to the other person's scripts, without running it.
 - **Several scripts run side by side,** each stopped on its own. Scripts with mouse handlers are tools, in the toolbar at the bottom: the number keys pick them, and a running tool that isn't picked keeps a dot. The others show next to them, each with its stop button.
 - **Palettes and prompts** that scripts open show over the canvas.
 - **Layers and Design:** the Layers tab shows the items, to select, hide and lock them; the Design tab changes what is selected: position, size, opacity, fill and stroke.

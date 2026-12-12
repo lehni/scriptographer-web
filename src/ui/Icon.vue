@@ -28,6 +28,7 @@ import {
   Image,
   Import,
   Layers,
+  Link,
   Lock,
   LockOpen,
   MousePointerClick,
@@ -82,7 +83,8 @@ const icons = {
   forward: ArrowUp,
   front: BringToFront,
   backward: ArrowDown,
-  back: SendToBack
+  back: SendToBack,
+  link: Link
 }
 
 export type Name = keyof typeof icons

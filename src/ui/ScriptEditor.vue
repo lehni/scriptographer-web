@@ -3,7 +3,10 @@
     <div class="section-title">
       <span class="name">{{ getFileName(url) }}</span>
       <span class="spacer" />
-      <button class="icon" title="Download, to share" @click="emit('download')">
+      <button class="icon" title="Copy a link to share" @click="emit('share')">
+        <Icon name="link" :size="14" />
+      </button>
+      <button class="icon" title="Download" @click="emit('download')">
         <Icon name="download" :size="14" />
       </button>
       <button v-if="isRunning" title="Stop" @click="emit('stop')">
@@ -44,6 +47,7 @@ const emit = defineEmits<{
   run: []
   stop: []
   download: []
+  share: []
 }>()
 
 const container = useTemplateRef('container')

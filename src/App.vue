@@ -148,6 +148,7 @@
           @run="run(selected)"
           @stop="stop(selected)"
           @download="download(selected)"
+          @share="share(selected)"
         />
         <ConsolePanel :output="output" />
       </template>
@@ -190,6 +191,7 @@ import type { Project } from './project/Project.ts'
 import { parseRoot } from './project/records.ts'
 import type { Root } from './project/records.ts'
 import { Console } from './scripts/Console.ts'
+import { createShareHash, readShareHash } from './scripts/share.ts'
 import { loadCore } from './scripts/core.ts'
 import type { Core, Palette } from './scripts/core.ts'
 import { createNatives } from './scripts/natives.ts'
@@ -281,7 +283,35 @@ Promise.all([
   await openProject((url as string | undefined) ?? projectURL.value)
   selected.value = scripts.urls.value[0] ?? null
   isLoaded.value = true
+  receive()
 })
+
+// A link to a shared script adds it, also when it opens in this tab:
+useEventListener(window, 'hashchange', receive)
+
+async function receive() {
+  const shared = await readShareHash(location.hash)
+  if (shared) {
+    history.replaceState(null, '', location.pathname + location.search)
+    const { name, source } = shared
+    // The same script twice is only opened:
+    const url = (
+      scripts.urls.value.find(url => scripts.read(url) === source) ??
+      scripts.create(name)
+    )
+    scripts.write(url, source)
+    edit(url)
+    output.print(`Added '${getFileName(url)}' from a shared link.`)
+  }
+}
+
+async function share(url: string) {
+  const hash = await createShareHash(getFileName(url), scripts.read(url)!)
+  await navigator.clipboard.writeText(
+    `${location.origin}${location.pathname}${hash}`
+  )
+  output.print(`Copied a link to '${getFileName(url)}'.`)
+}
 
 async function openProject(url: string, shouldSave = true) {
   runner.value?.stopAll()
