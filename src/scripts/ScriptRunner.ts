@@ -99,15 +99,26 @@ export class ScriptRunner {
     }
   }
 
-  // Makes the tool of the script at `url` the one the view uses.
+  // Makes the tool of the script at `url` the one the view uses, and tells
+  // both tools, as Tool#activate() does within one scope.
   pick(url: string) {
-    this.project.view!.scope.tool = this.#scripts.get(url)!.scope.tool
+    const { scope } = this.project.view!
+    const previous = scope.tool
+    const tool = this.#scripts.get(url)!.scope.tool!
+    if (tool !== previous) {
+      previous?.emit('deactivate')
+      scope.tool = tool
+      tool.emit('activate', previous)
+    }
     this.tool.value = url
   }
 
   stop(url: string) {
     const script = this.#scripts.get(url)
     if (script) {
+      if (this.tool.value === url) {
+        script.scope.tool!.emit('deactivate')
+      }
       try {
         this.core.stopScript(script.scope)
       } catch (error) {

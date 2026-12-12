@@ -235,6 +235,19 @@ describe('ScriptRunner', () => {
     expect(runner.running.value).toEqual([`${directory}Large.js`])
   })
 
+  it('deactivates the tool picked before, and activates the new one', async () => {
+    const tool = (name: string) =>
+      `function onMouseDown() {}
+      function onActivate() { print('${name} on') }
+      function onDeactivate() { print('${name} off') }`
+    await runner.run(`${directory}One.js`, tool('one'))
+    await runner.run(`${directory}Two.js`, tool('two'))
+    runner.pick(`${directory}One.js`)
+    expect(printed).toEqual([
+      'one on', 'one off', 'two on', 'two off', 'one on'
+    ])
+  })
+
   it('animates scripts side by side, their frames one step', async () => {
     const animation = (x: number) =>
       `var path = Path.circle([${x}, 0], 5)
