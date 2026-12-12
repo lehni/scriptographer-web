@@ -81,6 +81,18 @@ describe('useScripts', () => {
     expect(await readStored(url)).toBeNull()
   })
 
+  it('adds the given scripts that are missing', async () => {
+    await storage.write(`${directory}a.js`, new TextEncoder().encode('mine'))
+    const scripts = useScripts(storage)
+    await scripts.load()
+    expect(scripts.add({ 'a.js': 'theirs', 'b.js': 'b' })).toEqual([
+      `${directory}b.js`
+    ])
+    expect(scripts.read(`${directory}a.js`)).toBe('mine')
+    await scripts.flush()
+    expect(await readStored(`${directory}b.js`)).toBe('b')
+  })
+
   it('adds the given scripts when the storage has none', async () => {
     const scripts = useScripts(storage)
     await scripts.load({ 'Circles.js': 'Path.circle([0, 0], 10)' })

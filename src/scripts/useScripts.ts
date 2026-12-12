@@ -48,8 +48,22 @@ export function useScripts(storage: Storage) {
     return url
   }
 
+  // Adds the given scripts by name, the ones it doesn't have yet:
+  function add(scripts: Record<string, string>) {
+    const added = Object.entries(scripts)
+      .map(([name, source]) => [`${directory}${name}`, source])
+      .filter(([url]) => !sources.has(url))
+    for (const [url, source] of added) {
+      sources.set(url, source)
+      save(url)
+    }
+    update()
+    return added.map(([url]) => url)
+  }
+
   return {
     urls,
+    add,
 
     // Loads the scripts of the storage, or adds the given ones, by name,
     // when it has none yet.
@@ -59,14 +73,10 @@ export function useScripts(storage: Storage) {
         for (const { url } of entries) {
           sources.set(url, decoder.decode((await storage.read(url))!))
         }
+        update()
       } else {
-        for (const [name, source] of Object.entries(defaults)) {
-          const url = `${directory}${name}`
-          sources.set(url, source)
-          save(url)
-        }
+        add(defaults)
       }
-      update()
     },
 
     read(url: string) {

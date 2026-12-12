@@ -195,6 +195,13 @@ const examples = import.meta.glob<string>('./scripts/examples/*.js', {
   import: 'default',
   eager: true
 })
+// The examples by file name, for a start and to add back:
+const exampleScripts = Object.fromEntries(
+  Object.entries(examples).map(([path, source]) => [
+    path.split('/').at(-1)!,
+    source
+  ])
+)
 
 const root = shallowRef<Root>()
 const isLoaded = ref(false)
@@ -229,14 +236,7 @@ let core: Core
 
 Promise.all([
   storage.read(projectURL),
-  scripts.load(
-    Object.fromEntries(
-      Object.entries(examples).map(([path, source]) => [
-        path.split('/').at(-1)!,
-        source
-      ])
-    )
-  )
+  scripts.load(exampleScripts)
 ]).then(([bytes]) => {
   root.value = bytes ? parseRoot(bytes) : undefined
   selected.value = scripts.urls.value[0] ?? null
@@ -353,6 +353,11 @@ const commands = computed<Command[]>(() => [
       : []
   ),
   { label: 'New script', icon: 'plus', run: create },
+  {
+    label: 'Add missing example scripts',
+    icon: 'script',
+    run: () => scripts.add(exampleScripts)
+  },
   { label: 'Import SVG…', icon: 'import', run: () => input.value!.click() },
   { label: 'Export SVG', icon: 'export', run: () => view.value!.exportSVG() },
   { label: 'Undo', icon: 'undo', keys: '⌘Z', run: () => project.value?.undo() },
