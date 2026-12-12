@@ -6,6 +6,9 @@ import type { Storage } from '../storage/Storage.ts'
 import type { Core } from './core.ts'
 import { getScriptName } from './useScripts.ts'
 
+// What the console's code runs as, which names its steps:
+const consoleURL = 'scriptographer://local/scripts/Console'
+
 type Script = {
   url: string
   scope: PaperScope
@@ -97,6 +100,12 @@ export class ScriptRunner {
         this.pick(url)
       }
     }
+  }
+
+  // Runs code typed into the console, which ends when its run does:
+  async evaluate(source: string) {
+    await this.run(consoleURL, source)
+    this.stop(consoleURL)
   }
 
   // Makes the tool of the script at `url` the one the view uses, and tells

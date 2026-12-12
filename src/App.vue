@@ -150,7 +150,7 @@
           @download="download(selected)"
           @share="share(selected)"
         />
-        <ConsolePanel :output="output" />
+        <ConsolePanel :output="output" @evaluate="evaluate" />
       </template>
     </aside>
   </div>
@@ -570,6 +570,11 @@ function editCommands(project: Project): Command[] {
       run: () => arrange(project, 'back')
     }
   ]
+}
+
+function evaluate(code: string) {
+  output.echo(code)
+  runner.value?.evaluate(code)
 }
 
 function stop(url: string) {

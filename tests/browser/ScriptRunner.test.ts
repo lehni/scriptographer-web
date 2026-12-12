@@ -264,6 +264,13 @@ describe('ScriptRunner', () => {
     expect(project.history.undoLabel).toBe('Two')
   })
 
+  it('evaluates code as a step of its own, without keeping it running', async () => {
+    await runner.evaluate("print('hi'); Path.circle([0, 0], 5)")
+    expect(printed).toEqual(['hi'])
+    expect(runner.running.value).toEqual([])
+    expect(project.history.undoLabel).toBe('Console')
+  })
+
   it('keeps the preferences of a script between its runs', async () => {
     const url = `${directory}Count.js`
     const source = `script.preferences.count = (script.preferences.count || 0) + 1
