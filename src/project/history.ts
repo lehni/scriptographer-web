@@ -23,9 +23,13 @@ export class History {
     return this.#redo.length > 0
   }
 
-  // What undo would undo, for menus and tests:
+  // What undo and redo would do, for menus:
   get undoLabel() {
     return this.#undo.at(-1)?.label ?? null
+  }
+
+  get redoLabel() {
+    return this.#redo.at(-1)?.label ?? null
   }
 
   // Adds the step back to the project as it was before a change, which ends

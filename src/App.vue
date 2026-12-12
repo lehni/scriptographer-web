@@ -74,16 +74,16 @@
       <header class="actions">
         <button
           class="icon"
-          title="Undo (⌘Z)"
-          :disabled="!project"
+          :title="undoLabel ? `Undo ${undoLabel} (⌘Z)` : 'Undo (⌘Z)'"
+          :disabled="!undoLabel"
           @click="project?.undo()"
         >
           <Icon name="undo" />
         </button>
         <button
           class="icon"
-          title="Redo (⇧⌘Z)"
-          :disabled="!project"
+          :title="redoLabel ? `Redo ${redoLabel} (⇧⌘Z)` : 'Redo (⇧⌘Z)'"
+          :disabled="!redoLabel"
           @click="project?.redo()"
         >
           <Icon name="redo" />
@@ -129,6 +129,7 @@
           @change="scripts.write(selected, $event)"
           @run="run(selected)"
           @stop="stop"
+          @download="download(selected)"
         />
         <ConsolePanel :output="output" />
       </template>
@@ -213,6 +214,14 @@ const rightTab = ref<'design' | 'code'>('design')
 // Errors that came while the console wasn't shown:
 const hasUnseenError = ref(false)
 const isCommandPaletteOpen = ref(false)
+// Counts the project's changes, for what reads its history:
+const projectVersion = ref(0)
+const undoLabel = computed(
+  () => projectVersion.value && project.value?.history.undoLabel
+)
+const redoLabel = computed(
+  () => projectVersion.value && project.value?.history.redoLabel
+)
 const view = useTemplateRef('view')
 const scriptsPanel = useTemplateRef('scriptsPanel')
 const input = useTemplateRef('input')
@@ -253,6 +262,7 @@ async function onLoadProject(loaded: Project) {
     })
   )
   project.value = loaded
+  loaded.on('change', () => projectVersion.value++)
   runner.value = new ScriptRunner({
     core,
     project: loaded,
@@ -293,6 +303,32 @@ async function create() {
   await nextTick()
   scriptsPanel.value!.startRename(url)
 }
+
+// Shares a script as a file, for others to drop into theirs:
+function download(url: string) {
+  const link = document.createElement('a')
+  link.href = URL.createObjectURL(
+    new Blob([scripts.read(url)!], { type: 'text/javascript' })
+  )
+  link.download = getFileName(url)
+  link.click()
+  URL.revokeObjectURL(link.href)
+}
+
+// Dropped SVG files go into the project, and scripts into the scripts:
+useEventListener(window, 'dragover', event => event.preventDefault())
+useEventListener(window, 'drop', async (event: DragEvent) => {
+  event.preventDefault()
+  for (const file of event.dataTransfer!.files) {
+    if (/\.svg$/i.test(file.name)) {
+      view.value!.importSVG(file)
+    } else if (/\.js$/i.test(file.name)) {
+      const url = scripts.create(file.name)
+      scripts.write(url, await file.text())
+      edit(url)
+    }
+  }
+})
 
 function addLayer() {
   scope.activate()

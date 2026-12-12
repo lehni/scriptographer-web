@@ -1,10 +1,12 @@
 <template>
   <nav class="toolbar card">
     <button
-      v-for="url in tools"
+      v-for="(url, index) in tools"
       :key="url"
       :class="{ active: url === running }"
-      :title="`${getFileName(url)}`"
+      :title="
+        index < 9 ? `${getFileName(url)} (${index + 1})` : getFileName(url)
+      "
       @click="url === running ? emit('stop') : emit('run', url)"
     >
       <Icon name="tool" :size="14" />
@@ -28,6 +30,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
+import { onKeyStroke } from '@vueuse/core'
 import { getFileName, isTool } from '../scripts/useScripts.ts'
 import type { Scripts } from '../scripts/useScripts.ts'
 import Icon from './Icon.vue'
@@ -41,6 +44,24 @@ const emit = defineEmits<{ run: [url: string]; stop: [] }>()
 
 const tools = computed(() =>
   scripts.urls.value.filter(url => isTool(scripts.read(url) ?? ''))
+)
+
+// The number keys pick the tools, outside of fields:
+onKeyStroke(
+  event => (
+    /^[1-9]$/.test(event.key) &&
+    !event.metaKey &&
+    !event.ctrlKey &&
+    !event.shiftKey &&
+    !(event.target as Element).closest('input, textarea, [contenteditable]')
+  ),
+  event => {
+    const url = tools.value[+event.key - 1]
+    if (url) {
+      event.preventDefault()
+      emit('run', url)
+    }
+  }
 )
 
 function getName(url: string) {

@@ -20,6 +20,15 @@ describe('History', () => {
     expect(history.undo(c)).toMatchObject({ label: 'Fill', root: b })
   })
 
+  it('names what undo and redo would do', () => {
+    const history = new History()
+    expect([history.undoLabel, history.redoLabel]).toEqual([null, null])
+    history.push({ label: 'Move', root: a, bytes: 1 })
+    history.push({ label: 'Fill', root: b, bytes: 1 })
+    history.undo(c)
+    expect([history.undoLabel, history.redoLabel]).toEqual(['Move', 'Fill'])
+  })
+
   it('ends what could be redone with a new step', () => {
     const history = new History()
     history.push({ label: 'Move', root: a, bytes: 1 })
