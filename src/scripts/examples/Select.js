@@ -1,5 +1,5 @@
 // A tool: click to select, shift-click to add, drag to move the selection,
-// drag on empty space to select with a rectangle, Backspace to delete.
+// drag on empty space to select with a rectangle.
 
 var mode, marquee
 
@@ -59,15 +59,5 @@ function onMouseUp(event) {
         items[i].selected = true
       }
     }
-  }
-}
-
-function onKeyDown(event) {
-  if (event.key === 'backspace' || event.key === 'delete') {
-    var items = project.selectedItems
-    for (var i = items.length - 1; i >= 0; i--) {
-      items[i].remove()
-    }
-    return false
   }
 }

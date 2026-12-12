@@ -26,6 +26,17 @@ import {
   useResizeObserver
 } from '@vueuse/core'
 import { Rectangle } from 'paper/hosted'
+import {
+  arrange,
+  copy,
+  deleteSelection,
+  duplicate,
+  group,
+  nudge,
+  paste,
+  selectAll,
+  ungroup
+} from '../project/edit.ts'
 import { Project } from '../project/Project.ts'
 import { serializeRoot } from '../project/records.ts'
 import type { Root } from '../project/records.ts'
@@ -77,13 +88,38 @@ useEventListener(document, 'keydown', (event: KeyboardEvent) => {
   // Fields keep their own keys:
   if (!isEditing(event.target)) {
     const isCommand = event.metaKey || event.ctrlKey
-    if (isCommand && event.key.toLowerCase() === 'z') {
+    const key = event.key.toLowerCase()
+    const step = event.shiftKey ? 10 : 1
+    const arrows: Record<string, [number, number]> = {
+      arrowleft: [-step, 0],
+      arrowright: [step, 0],
+      arrowup: [0, -step],
+      arrowdown: [0, step]
+    }
+    const commands: Record<string, () => void> = isCommand
+      ? {
+          'z': () => (event.shiftKey ? project.redo() : project.undo()),
+          'a': () => selectAll(project),
+          'd': () => duplicate(project),
+          'g': () => (event.shiftKey ? ungroup(project) : group(project)),
+          ']': () => arrange(project, event.shiftKey ? 'front' : 'forward'),
+          '[': () => arrange(project, event.shiftKey ? 'back' : 'backward')
+        }
+      : {
+          backspace: () => deleteSelection(project),
+          delete: () => deleteSelection(project),
+          escape: () => {
+            project.deselectAll()
+            project.commit('Deselect')
+          }
+        }
+    const command = (
+      commands[key] ??
+      (key in arrows && !isCommand && (() => nudge(project, arrows[key])))
+    )
+    if (command) {
       event.preventDefault()
-      if (event.shiftKey) {
-        project.redo()
-      } else {
-        project.undo()
-      }
+      command()
     } else if (event.shiftKey && event.code === 'Digit1') {
       fit()
     } else if (event.shiftKey && event.code === 'Digit0') {
@@ -95,6 +131,31 @@ useEventListener(document, 'keydown', (event: KeyboardEvent) => {
     }
   }
 })
+
+// The clipboard holds the selection as SVG, also for other apps:
+useEventListener(document, 'copy', (event: ClipboardEvent) => onCopy(event))
+useEventListener(document, 'cut', (event: ClipboardEvent) => {
+  if (onCopy(event)) {
+    deleteSelection(project)
+  }
+})
+useEventListener(document, 'paste', (event: ClipboardEvent) => {
+  const text = event.clipboardData!.getData('text/plain')
+  if (!isEditing(event.target) && /^\s*<svg[\s>]/.test(text)) {
+    event.preventDefault()
+    paste(project, text)
+  }
+})
+
+function onCopy(event: ClipboardEvent) {
+  const svg = isEditing(event.target) ? null : copy(project)
+  if (svg) {
+    event.preventDefault()
+    event.clipboardData!.setData('text/plain', svg)
+    event.clipboardData!.setData('image/svg+xml', svg)
+  }
+  return !!svg
+}
 
 // Saves at most every 500 ms, also while an animation changes the project:
 let saveTimer: ReturnType<typeof setTimeout> | null = null

@@ -1,0 +1,107 @@
+import { beforeEach, describe, expect, it } from 'vitest'
+import { Group, Path } from 'paper/hosted'
+import type { Item } from 'paper/hosted'
+import {
+  arrange,
+  copy,
+  deleteSelection,
+  duplicate,
+  group,
+  nudge,
+  paste,
+  selectAll,
+  ungroup
+} from '../../src/project/edit.ts'
+import { Project } from '../../src/project/Project.ts'
+import { scope } from '../../src/scope.ts'
+
+describe('edit', () => {
+  let project: Project
+  let a: Path, b: Path, c: Path
+
+  beforeEach(() => {
+    scope.activate()
+    project = new Project(undefined, document.createElement('canvas'))
+    a = Path.rectangle([0, 0], [10, 10])
+    b = Path.rectangle([20, 0], [10, 10])
+    c = Path.rectangle([40, 0], [10, 10])
+    project.commit('Draw')
+  })
+
+  const names = (items: Item[]) =>
+    items.map(item => [a, b, c].indexOf(item as Path))
+
+  it('selects all, and deletes the selection as one step', () => {
+    selectAll(project)
+    expect(project.selectedItems.length).toBe(3)
+    deleteSelection(project)
+    expect(project.activeLayer.children).toEqual([])
+    expect(project.history.undoLabel).toBe('Delete')
+    project.undo()
+    expect(project.activeLayer.children!.length).toBe(3)
+  })
+
+  it('leaves hidden and locked items out of select all', () => {
+    b.visible = false
+    c.locked = true
+    selectAll(project)
+    expect(names(project.selectedItems)).toEqual([0])
+  })
+
+  it('duplicates the selection, offset and selected', () => {
+    a.selected = true
+    duplicate(project)
+    const [, copied] = project.activeLayer.children!
+    expect(copied.selected).toBe(true)
+    expect(a.selected).toBe(false)
+    expect(copied.bounds.topLeft.equals([10, 10])).toBe(true)
+    expect(project.history.undoLabel).toBe('Duplicate')
+  })
+
+  it('groups and ungroups the selection in place', () => {
+    b.selected = c.selected = true
+    group(project)
+    const [first, grouped] = project.activeLayer.children!
+    expect(first).toBe(a)
+    expect(grouped).toBeInstanceOf(Group)
+    expect(grouped.children).toEqual([b, c])
+    expect(grouped.selected).toBe(true)
+    ungroup(project)
+    expect(project.activeLayer.children).toEqual([a, b, c])
+    expect(b.selected && c.selected).toBe(true)
+  })
+
+  it('arranges the selection among its siblings', () => {
+    a.selected = true
+    arrange(project, 'forward')
+    expect(names(project.activeLayer.children!)).toEqual([1, 0, 2])
+    arrange(project, 'front')
+    expect(names(project.activeLayer.children!)).toEqual([1, 2, 0])
+    arrange(project, 'back')
+    expect(names(project.activeLayer.children!)).toEqual([0, 1, 2])
+    expect(project.history.undoLabel).toBe('Arrange')
+  })
+
+  it('nudges the selection', () => {
+    a.selected = true
+    nudge(project, [10, 0])
+    expect(a.bounds.x).toBe(10)
+    expect(project.history.undoLabel).toBe('Move')
+  })
+
+  it('pastes what it copied as SVG, selected', () => {
+    b.selected = true
+    const svg = copy(project)!
+    expect(svg).toMatch(/^<svg/)
+    project.deselectAll()
+    paste(project, svg)
+    const pasted = project.activeLayer.lastChild!
+    expect(pasted.selected).toBe(true)
+    expect(pasted.bounds.equals(b.bounds)).toBe(true)
+    expect(project.history.undoLabel).toBe('Paste')
+  })
+
+  it('copies nothing without a selection', () => {
+    expect(copy(project)).toBeNull()
+  })
+})

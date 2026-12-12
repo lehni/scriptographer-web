@@ -1,0 +1,142 @@
+import { Group, Layer } from 'paper/hosted'
+import type { Item } from 'paper/hosted'
+import { scope } from '../scope.ts'
+import type { Project } from './Project.ts'
+
+// The editing commands of the shell, as a drawing app's host gives them to
+// all tools: each works on the selection and is a step of its own.
+
+export function selectAll(project: Project) {
+  for (const layer of project.layers) {
+    if (layer.visible && !layer.locked) {
+      for (const item of layer.children!) {
+        if (item.visible && !item.locked) {
+          item.selected = true
+        }
+      }
+    }
+  }
+  project.commit('Select All')
+}
+
+export function deleteSelection(project: Project) {
+  for (const item of getSelection(project)) {
+    item.remove()
+  }
+  project.commit('Delete')
+}
+
+export function duplicate(project: Project) {
+  for (const item of getSelection(project)) {
+    const copied = item.clone({ insert: false })
+    copied.insertAbove(item)
+    copied.translate([10, 10])
+    item.selected = false
+    copied.selected = true
+  }
+  project.commit('Duplicate')
+}
+
+export function group(project: Project) {
+  const items = getSelection(project)
+  if (items.length) {
+    scope.activate()
+    const grouped = new Group({ insert: false })
+    grouped.insertAbove(items.at(-1)!)
+    grouped.addChildren(items)
+    grouped.selected = true
+    project.commit('Group')
+  }
+}
+
+export function ungroup(project: Project) {
+  for (const item of getSelection(project)) {
+    if (item instanceof Group) {
+      const children = item.removeChildren()!
+      item.parent!.insertChildren(item.index!, children)
+      item.remove()
+      for (const child of children) {
+        child.selected = true
+      }
+    }
+  }
+  project.commit('Ungroup')
+}
+
+export function arrange(
+  project: Project,
+  to: 'forward' | 'backward' | 'front' | 'back'
+) {
+  const items = getSelection(project)
+  // Moving up, the top one goes first, so they keep their order:
+  for (const item of to === 'forward' || to === 'front'
+    ? items.reverse()
+    : items) {
+    const { parent } = item
+    if (to === 'front') {
+      parent!.addChild(item)
+    } else if (to === 'back') {
+      parent!.insertChild(items.indexOf(item), item)
+    } else {
+      const sibling = to === 'forward' ? item.nextSibling : item.previousSibling
+      if (sibling && !sibling.selected) {
+        if (to === 'forward') {
+          item.insertAbove(sibling)
+        } else {
+          item.insertBelow(sibling)
+        }
+      }
+    }
+  }
+  project.commit('Arrange')
+}
+
+export function nudge(project: Project, delta: [number, number]) {
+  for (const item of getSelection(project)) {
+    item.translate(delta)
+  }
+  project.commit('Move')
+}
+
+// The selection as SVG, for the clipboard and other apps, or null:
+export function copy(project: Project) {
+  const items = getSelection(project)
+  return items.length
+    ? `<svg xmlns="http://www.w3.org/2000/svg">${
+        items
+          .map(item => item.exportSVG({ asString: true }))
+          .join('')
+      }</svg>`
+    : null
+}
+
+// Adds what SVG holds to the active layer, selected:
+export function paste(project: Project, svg: string) {
+  scope.activate()
+  // An <svg> comes as a group, whose children we take:
+  const imported = project.importSVG(svg, { insert: false }) as Item
+  const items =
+    imported instanceof Group ? imported.removeChildren()! : [imported]
+  project.deselectAll()
+  project.activeLayer.addChildren(items)
+  for (const item of items) {
+    item.selected = true
+  }
+  project.commit('Paste')
+}
+
+// The selected items whose parents aren't selected, from bottom to top:
+function getSelection(project: Project): Item[] {
+  return project.selectedItems.filter(
+    item => !(item instanceof Layer) && !hasSelectedParent(item)
+  )
+}
+
+function hasSelectedParent(item: Item) {
+  for (let parent = item.parent; parent; parent = parent.parent) {
+    if (parent.selected && !(parent instanceof Layer)) {
+      return true
+    }
+  }
+  return false
+}

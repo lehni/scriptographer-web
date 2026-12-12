@@ -178,6 +178,14 @@ import {
 } from 'vue'
 import { Layer } from 'paper/hosted'
 import { onKeyStroke, useEventListener, useRafFn } from '@vueuse/core'
+import {
+  arrange,
+  deleteSelection,
+  duplicate,
+  group,
+  selectAll,
+  ungroup
+} from './project/edit.ts'
 import type { Project } from './project/Project.ts'
 import { parseRoot } from './project/records.ts'
 import type { Root } from './project/records.ts'
@@ -465,6 +473,11 @@ const commands = computed<Command[]>(() => [
     keys: '⇧⌘Z',
     run: () => project.value?.redo()
   },
+  ...(
+    project.value
+      ? editCommands(project.value)
+      : []
+  ),
   {
     label: 'Zoom to fit',
     icon: 'zoom',
@@ -473,6 +486,60 @@ const commands = computed<Command[]>(() => [
   },
   { label: 'Clear console', icon: 'close', run: () => output.clear() }
 ])
+
+function editCommands(project: Project): Command[] {
+  return [
+    {
+      label: 'Select All',
+      icon: 'selectAll',
+      keys: '⌘A',
+      run: () => selectAll(project)
+    },
+    {
+      label: 'Delete',
+      icon: 'delete',
+      keys: '⌫',
+      run: () => deleteSelection(project)
+    },
+    {
+      label: 'Duplicate',
+      icon: 'duplicate',
+      keys: '⌘D',
+      run: () => duplicate(project)
+    },
+    { label: 'Group', icon: 'group', keys: '⌘G', run: () => group(project) },
+    {
+      label: 'Ungroup',
+      icon: 'ungroup',
+      keys: '⇧⌘G',
+      run: () => ungroup(project)
+    },
+    {
+      label: 'Bring Forward',
+      icon: 'forward',
+      keys: '⌘]',
+      run: () => arrange(project, 'forward')
+    },
+    {
+      label: 'Bring to Front',
+      icon: 'front',
+      keys: '⇧⌘]',
+      run: () => arrange(project, 'front')
+    },
+    {
+      label: 'Send Backward',
+      icon: 'backward',
+      keys: '⌘[',
+      run: () => arrange(project, 'backward')
+    },
+    {
+      label: 'Send to Back',
+      icon: 'back',
+      keys: '⇧⌘[',
+      run: () => arrange(project, 'back')
+    }
+  ]
+}
 
 function stop(url: string) {
   runner.value?.stop(url)

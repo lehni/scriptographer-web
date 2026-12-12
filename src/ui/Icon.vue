@@ -15,7 +15,11 @@ const { name, size = 16 } = defineProps<{ name: Name; size?: number }>()
 
 <script lang="ts">
 import {
+  ArrowDown,
+  ArrowUp,
+  BringToFront,
   Code,
+  Copy,
   Download,
   Eye,
   EyeOff,
@@ -32,10 +36,14 @@ import {
   RectangleHorizontal,
   Redo2,
   Search,
+  SendToBack,
   Spline,
   Square,
+  SquareDashed,
+  Trash2,
   Type,
   Undo2,
+  Ungroup,
   Upload,
   X,
   ZoomIn
@@ -66,7 +74,15 @@ const icons = {
   image: Image,
   script: FileCode2,
   tool: MousePointerClick,
-  zoom: ZoomIn
+  zoom: ZoomIn,
+  selectAll: SquareDashed,
+  delete: Trash2,
+  duplicate: Copy,
+  ungroup: Ungroup,
+  forward: ArrowUp,
+  front: BringToFront,
+  backward: ArrowDown,
+  back: SendToBack
 }
 
 export type Name = keyof typeof icons
