@@ -66,6 +66,11 @@
         :storage="storage"
         @load="onLoadProject"
       />
+      <p v-if="isEmpty" class="empty-hint">
+        Pick a tool below and draw, or press <kbd>⌘K</kbd> to run a script.
+        <br />
+        Drop SVG files here to bring them in.
+      </p>
       <Toolbar :scripts="scripts" :running="running" @run="run" @stop="stop" />
       <PaletteView
         v-for="(palette, index) in palettes.values()"
@@ -234,6 +239,12 @@ const hasUnseenError = ref(false)
 const isCommandPaletteOpen = ref(false)
 // Counts the project's changes, for what reads its history:
 const projectVersion = ref(0)
+const isEmpty = computed(
+  () => (
+    projectVersion.value >= 0 &&
+    !!project.value?.layers.every(layer => !layer.children!.length)
+  )
+)
 const undoLabel = computed(
   () => projectVersion.value && project.value?.history.undoLabel
 )
@@ -607,6 +618,19 @@ aside {
   min-width: 0;
   overflow: hidden;
   border-radius: var(--radius-card);
+}
+
+.empty-hint {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  margin: 0;
+  transform: translate(-50%, -50%);
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 1.7;
+  text-align: center;
+  pointer-events: none;
 }
 
 .stage > .project-view {
