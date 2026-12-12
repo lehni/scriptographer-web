@@ -55,7 +55,9 @@ export function ungroup(project: Project) {
       const children = item.removeChildren()!
       item.parent!.insertChildren(item.index!, children)
       item.remove()
+      // The mask of a clip group stays as a path, as in drawing apps:
       for (const child of children) {
+        child.clipMask = false
         child.selected = true
       }
     }
@@ -102,13 +104,20 @@ export function nudge(project: Project, delta: [number, number]) {
   project.commit('Move')
 }
 
-// The selection as SVG, for the clipboard and other apps, or null:
+// The selection as SVG, for the clipboard and other apps, or null. Items with
+// definitions export as an <svg> holding them, which we unwrap, with ids of
+// their own, so that the definitions of several items don't collide:
 export function copy(project: Project) {
   const items = getSelection(project)
   return items.length
     ? `<svg xmlns="http://www.w3.org/2000/svg">${
         items
-          .map(item => item.exportSVG({ asString: true }))
+          .map((item, index) => {
+            const node = item.exportSVG({
+              idPrefix: `item-${index}-`
+            }) as SVGElement
+            return node.localName === 'svg' ? node.innerHTML : node.outerHTML
+          })
           .join('')
       }</svg>`
     : null

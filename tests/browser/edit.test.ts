@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { Group, Layer, Path } from 'paper/hosted'
+import { Color, Group, Layer, Path } from 'paper/hosted'
 import type { Item } from 'paper/hosted'
 import {
   arrange,
@@ -71,6 +71,15 @@ describe('edit', () => {
     expect(b.selected && c.selected).toBe(true)
   })
 
+  it('releases the mask of a clip group it ungroups', () => {
+    b.selected = c.selected = true
+    group(project)
+    b.clipMask = true
+    ungroup(project)
+    expect(project.activeLayer.children).toEqual([a, b, c])
+    expect(b.clipMask).toBe(false)
+  })
+
   it('arranges the selection among its siblings', () => {
     a.selected = true
     arrange(project, 'forward')
@@ -109,6 +118,25 @@ describe('edit', () => {
     expect(pasted.selected).toBe(true)
     expect(pasted.bounds.equals(b.bounds)).toBe(true)
     expect(project.history.undoLabel).toBe('Paste')
+  })
+
+  it('pastes several items with their own gradients', () => {
+    a.fillColor = new Color({
+      gradient: { stops: ['red', 'blue'] },
+      origin: [0, 0],
+      destination: [10, 0]
+    })
+    b.fillColor = new Color({
+      gradient: { stops: ['lime', 'yellow'] },
+      origin: [20, 0],
+      destination: [30, 0]
+    })
+    a.selected = b.selected = true
+    paste(project, copy(project)!)
+    const colors = project.selectedItems.map(
+      item => item.fillColor!.gradient!.stops[0].color.toCSS(true)
+    )
+    expect(colors).toEqual(['#ff0000', '#00ff00'])
   })
 
   it('copies nothing without a selection', () => {
