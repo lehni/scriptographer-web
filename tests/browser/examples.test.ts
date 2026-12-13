@@ -67,6 +67,9 @@ describe('Select.js', () => {
     const marquee = project.activeLayer.lastChild as Path
     expect(marquee.guide).toBe(true)
     expect(marquee.fillColor).toBe(null)
+    // Its stroke is as wide at any zoom:
+    expect(marquee.strokeScaling).toBe(false)
+    expect(marquee.strokeWidth).toBe(1)
     view.dispatchMouseEvent('mouseup', [25, 25])
     expect(project.selectedItems).toEqual([a])
   })

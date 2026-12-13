@@ -44,6 +44,9 @@ function onMouseDrag(event) {
       // New items take the current style, but this one has no fill:
       fillColor: null,
       strokeColor: '#3584e4',
+      // One pixel wide at any zoom, with dashes that stay the same too:
+      strokeWidth: 1,
+      strokeScaling: false,
       dashArray: [4, 4],
       guide: true
     })
