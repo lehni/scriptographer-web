@@ -96,27 +96,29 @@ onMounted(() => {
 </script>
 
 <script lang="ts">
-// The editor in the shell's colours, which follow light and dark:
+// The editor in the colors of Sketch's:
 const theme = EditorView.theme({
   '&': {
     height: '100%',
-    background: 'var(--sunken)',
-    color: 'var(--text)',
+    background: 'var(--code-background)',
+    color: 'var(--code-text)',
     fontSize: '12px'
   },
   '&.cm-focused': { outline: 'none' },
   '.cm-scroller': { fontFamily: 'var(--mono)', lineHeight: '1.6' },
-  '.cm-content': { caretColor: 'var(--accent)' },
   '.cm-gutters': {
-    background: 'var(--sunken)',
-    color: 'var(--muted)',
-    border: 'none'
+    background: 'var(--code-background)',
+    color: 'var(--code-gutter)',
+    borderRight: '1px solid var(--code-edge)'
   },
-  '.cm-activeLine, .cm-activeLineGutter': { background: 'transparent' },
-  '&.cm-focused .cm-activeLine': { background: 'var(--control)' },
+  '.cm-activeLine': { background: 'var(--code-active)' },
+  '.cm-activeLineGutter': {
+    background: 'var(--code-active)',
+    color: 'var(--text)'
+  },
   '.cm-selectionBackground, &.cm-focused .cm-selectionBackground, ::selection':
     { background: 'var(--selected) !important' },
-  '.cm-cursor': { borderLeftColor: 'var(--accent)' },
+  '.cm-cursor': { borderLeft: '2px solid #7c7c7c' },
   '.cm-tooltip': {
     border: 'none',
     borderRadius: 'var(--radius)',
@@ -127,19 +129,35 @@ const theme = EditorView.theme({
     background: 'var(--selected)',
     color: 'var(--text)'
   },
-  '.cm-matchingBracket': { background: 'var(--selected)' }
+  '&.cm-focused .cm-matchingBracket': {
+    background: 'transparent',
+    outline: '1px solid #b6b6b6'
+  }
 })
 
+// The colors of the Lehni Syntax Light theme for VS Code, as in Sketch:
 const highlightStyle = HighlightStyle.define([
-  { tag: [tags.keyword, tags.operatorKeyword], color: 'var(--code-keyword)' },
-  { tag: [tags.string, tags.regexp], color: 'var(--code-string)' },
-  { tag: [tags.number, tags.bool, tags.null], color: 'var(--code-number)' },
-  { tag: tags.comment, color: 'var(--muted)', fontStyle: 'italic' },
+  { tag: tags.keyword, color: '#fa8d3e' },
+  { tag: tags.operator, color: '#ed9366' },
+  { tag: [tags.number, tags.bool, tags.null, tags.atom], color: '#ff9940' },
+  { tag: tags.string, color: '#86b300' },
+  { tag: [tags.regexp, tags.escape], color: '#4cbf99' },
+  { tag: tags.comment, color: '#abb0b6', fontStyle: 'italic' },
+  { tag: tags.derefOperator, color: '#ed9366' },
+  { tag: tags.local(tags.variableName), color: '#a37acc' },
   {
-    tag: [tags.function(tags.variableName), tags.function(tags.propertyName)],
-    color: 'var(--code-function)'
+    tag: [
+      tags.function(tags.variableName),
+      tags.function(tags.propertyName),
+      tags.function(tags.definition(tags.variableName)),
+      tags.className
+    ],
+    color: '#f2ae49'
   },
-  { tag: tags.definition(tags.variableName), color: 'var(--code-definition)' }
+  { tag: tags.typeName, color: '#399ee6' },
+  { tag: tags.self, color: '#55b4d4', fontStyle: 'italic' },
+  { tag: tags.separator, color: '#6c7680b3' },
+  { tag: tags.invalid, color: '#f51818' }
 ])
 </script>
 
