@@ -59,6 +59,17 @@
             {{ opacity === mixed ? '—' : `${Math.round(opacity * 100)}%` }}
           </span>
         </label>
+        <select
+          class="blend"
+          title="Blend mode"
+          :value="blendMode === mixed ? '' : blendMode"
+          @change="set('blendMode', getText($event), 'Blend Mode')"
+        >
+          <option v-if="blendMode === mixed" value="" disabled>—</option>
+          <option v-for="mode in blendModes" :key="mode" :value="mode">
+            {{ getLabel(mode) }}
+          </option>
+        </select>
       </div>
     </template>
     <template v-else>
@@ -143,6 +154,25 @@ const paints = [
   { key: 'strokeColor', label: 'Stroke' }
 ] as const
 
+const blendModes = [
+  'normal',
+  'multiply',
+  'screen',
+  'overlay',
+  'darken',
+  'lighten',
+  'color-dodge',
+  'color-burn',
+  'hard-light',
+  'soft-light',
+  'difference',
+  'exclusion',
+  'hue',
+  'saturation',
+  'color',
+  'luminosity'
+]
+
 const version = useProjectState(project)
 
 const items = computed(() => {
@@ -160,6 +190,10 @@ const style = computed(() => {
     strokeWidth: getStyle(project, 'strokeWidth')
   }
 })
+const blendMode = computed(() => {
+  version.value
+  return getShared(items.value.map(item => item.blendMode))
+})
 const opacity = computed(() => getShared(items.value.map(item => item.opacity)))
 
 const bounds = computed(() =>
@@ -168,6 +202,14 @@ const bounds = computed(() =>
     items.value[0].bounds.clone()
   )
 )
+
+// 'color-dodge' is 'Color Dodge':
+function getLabel(mode: string) {
+  return mode.replace(
+    /(^|-)(\w)/g,
+    (_, dash, letter) => `${dash && ' '}${letter.toUpperCase()}`
+  )
+}
 
 function getName(item: Item) {
   return item.name || item.className
@@ -256,18 +298,24 @@ function getNumber(event: Event) {
   position: relative;
 }
 
+/* The letters naming the fields, small and faint, apart from the values: */
 .field span {
   position: absolute;
   top: 0;
-  left: 8px;
+  left: 0;
+  width: 22px;
   line-height: 26px;
-  color: var(--muted);
+  color: var(--disabled);
+  font-size: 9px;
+  font-weight: 600;
+  text-align: center;
   pointer-events: none;
 }
 
 .field input {
   width: 100%;
   padding-left: 22px;
+  font-variant-numeric: tabular-nums;
 }
 
 .row {
@@ -302,6 +350,11 @@ function getNumber(event: Event) {
   line-height: 24px;
   text-align: center;
   pointer-events: none;
+}
+
+.blend {
+  width: 100%;
+  margin-top: 6px;
 }
 
 .hex {
