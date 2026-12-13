@@ -1,27 +1,5 @@
 <template>
   <section class="script-editor">
-    <div class="section-title">
-      <span class="spacer" />
-      <button class="icon" title="Copy a link to share" @click="emit('share')">
-        <Icon name="link" :size="14" />
-      </button>
-      <button class="icon" title="Download" @click="emit('download')">
-        <Icon name="download" :size="14" />
-      </button>
-      <button
-        v-if="isBuiltIn"
-        title="Make a copy of your own, which stands in for this one while it runs"
-        @click="emit('duplicate')"
-      >
-        Duplicate to Edit
-      </button>
-      <button v-else-if="isRunning" title="Stop" @click="emit('stop')">
-        <Icon name="stop" :size="14" /> Stop
-      </button>
-      <button v-else class="primary" title="Run (⌘↩)" @click="emit('run')">
-        <Icon name="play" :size="14" /> Run
-      </button>
-    </div>
     <div ref="container" class="code" />
   </section>
 </template>
@@ -41,21 +19,16 @@ import { tags } from '@lezer/highlight'
 import { basicSetup } from 'codemirror'
 import Icon from './Icon.vue'
 
-const { url, source, isRunning, isBuiltIn } = defineProps<{
+const { url, source, isBuiltIn } = defineProps<{
   url: string
   source: string
-  isRunning: boolean
-  // Built-in scripts can be read, but not changed, run or stopped:
+  // Built-in scripts can be read, but not changed:
   isBuiltIn?: boolean
 }>()
 
 const emit = defineEmits<{
   change: [source: string]
   run: []
-  duplicate: []
-  stop: []
-  download: []
-  share: []
 }>()
 
 const container = useTemplateRef('container')
@@ -166,15 +139,6 @@ const highlightStyle = HighlightStyle.define([
   display: flex;
   flex-direction: column;
   min-height: 0;
-}
-
-.spacer {
-  flex: 1;
-}
-
-.name {
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .code {

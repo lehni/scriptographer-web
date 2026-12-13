@@ -87,6 +87,40 @@
         >
           <Icon name="plus" />
         </button>
+        <template v-else-if="id === 'editor' && selected">
+          <button
+            class="icon"
+            title="Copy a link to share"
+            @click="share(selected)"
+          >
+            <Icon name="link" :size="14" />
+          </button>
+          <button class="icon" title="Download" @click="download(selected)">
+            <Icon name="download" :size="14" />
+          </button>
+          <button
+            v-if="isBuiltIn(selected)"
+            title="Make a copy of your own, which stands in for this one while it runs"
+            @click="edit(scripts.duplicate(selected))"
+          >
+            Duplicate to Edit
+          </button>
+          <button
+            v-else-if="running.includes(selected)"
+            title="Stop"
+            @click="stop(selected)"
+          >
+            <Icon name="stop" :size="14" /> Stop
+          </button>
+          <button
+            v-else
+            class="primary"
+            title="Run (⌘↩)"
+            @click="run(selected)"
+          >
+            <Icon name="play" :size="14" /> Run
+          </button>
+        </template>
         <button
           v-else-if="id === 'console'"
           :disabled="!output.lines.value.length"
@@ -114,14 +148,9 @@
             :key="selected"
             :url="selected"
             :source="scripts.read(selected) ?? ''"
-            :is-running="running.includes(selected)"
             :is-built-in="isBuiltIn(selected)"
-            @duplicate="edit(scripts.duplicate(selected))"
             @change="scripts.write(selected, $event)"
             @run="run(selected)"
-            @stop="stop(selected)"
-            @download="download(selected)"
-            @share="share(selected)"
           />
           <p v-else class="hint">Pick a script to edit it here.</p>
         </template>
