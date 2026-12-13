@@ -2,6 +2,7 @@
 // document view in a design app, here on a Paper.js view.
 import { shallowRef } from 'vue'
 import { useEventListener } from '@vueuse/core'
+import { Matrix } from 'paper/hosted'
 import type { Point, Rectangle, View } from 'paper/hosted'
 
 type PointLike = Point | [number, number]
@@ -16,45 +17,101 @@ const cameraSpeed = 1.5
 // WebKit's own event for a trackpad pinch, which TypeScript doesn't know:
 type GestureEvent = MouseEvent & { scale: number }
 
-export function useZoomPan(view: View, element: HTMLElement) {
+// A redraw of the whole project that takes this long is too slow to follow
+// a gesture, in milliseconds. About as long again goes by until its picture
+// shows.
+const slowRedrawTime = 5
+// How long a gesture rests before a slow project is drawn again:
+const settleDelay = 120
+
+export function useZoomPan(
+  view: View,
+  element: HTMLElement,
+  { slowRedraw = slowRedrawTime } = {}
+) {
   const document = element.ownerDocument
   const window = document.defaultView!
+  // Where the gestures have taken the view. The view itself follows at
+  // once if it draws fast. If not, the picture that it drew last is moved
+  // and scaled to there, and the view draws again when the gesture rests.
+  let target = view.matrix.clone()
+  let isSlow = false
+  let timer: ReturnType<typeof setTimeout> | null = null
   const zoom = shallowRef(view.zoom)
   const matrix = shallowRef(view.matrix.values)
 
-  function update() {
-    zoom.value = view.zoom
-    matrix.value = view.matrix.values
+  function getCenter(): PointLike {
+    const { width, height } = view.viewSize
+    return [width / 2, height / 2]
+  }
+
+  // Moves the view to the given matrix, or by the given one, in the view's
+  // pixels:
+  function show(to: Matrix, isRelative = false) {
+    target = isRelative ? to.append(target) : to
+    zoom.value = target.scaling.x
+    matrix.value = target.values
+    clearTimeout(timer ?? undefined)
+    if (isSlow) {
+      element.style.transformOrigin = '0 0'
+      element.style.transform = `matrix(${
+        target
+          .appended(view.matrix.inverted())
+          .values.join(',')
+      })`
+      timer = setTimeout(settle, settleDelay)
+    } else {
+      settle()
+    }
+  }
+
+  // Draws the view where the gestures have taken it:
+  function settle() {
+    clearTimeout(timer ?? undefined)
+    timer = null
+    if (!view.matrix.equals(target)) {
+      view.matrix = target.clone()
+      const start = performance.now()
+      view.update()
+      isSlow = performance.now() - start >= slowRedraw
+    }
+    element.style.transform = ''
   }
 
   // Zooms around the given point of the view, or its middle.
-  function zoomTo(value: number, center?: PointLike) {
-    view.scale(
-      Math.min(Math.max(value, minZoom), maxZoom) / view.zoom,
-      center ? view.viewToProject(center) : view.center
+  function zoomTo(value: number, center = getCenter()) {
+    show(
+      new Matrix().scale(
+        Math.min(Math.max(value, minZoom), maxZoom) / target.scaling.x,
+        center
+      ),
+      true
     )
-    update()
   }
 
   function fit(bounds: Rectangle) {
     const { width, height } = view.viewSize
-    view.zoom = Math.min(
-      Math.max(
-        Math.min(
-          (width - fitMargin * 2) / bounds.width,
-          (height - fitMargin * 2) / bounds.height
-        ),
-        minZoom
-      ),
-      maxZoom
+    show(
+      new Matrix()
+        .translate(getCenter())
+        .scale(
+          Math.min(
+            Math.max(
+              Math.min(
+                (width - fitMargin * 2) / bounds.width,
+                (height - fitMargin * 2) / bounds.height
+              ),
+              minZoom
+            ),
+            maxZoom
+          )
+        )
+        .translate(bounds.center.negate())
     )
-    view.center = bounds.center
-    update()
   }
 
   function panBy(x: number, y: number) {
-    view.center = view.center.add([x / view.zoom, y / view.zoom])
-    update()
+    show(new Matrix().translate(-x, -y), true)
   }
 
   function getPoint(event: MouseEvent): PointLike {
@@ -62,7 +119,7 @@ export function useZoomPan(view: View, element: HTMLElement) {
     return [event.clientX - left, event.clientY - top]
   }
 
-  view.on('resize', update)
+  view.on('resize', () => show(view.matrix.clone()))
 
   // The wheel pans, and zooms with Cmd or Ctrl, which is also how browsers
   // report a pinch on a trackpad.
@@ -72,7 +129,7 @@ export function useZoomPan(view: View, element: HTMLElement) {
     (event: WheelEvent) => {
       event.preventDefault()
       if (event.ctrlKey || event.metaKey) {
-        zoomTo(getWheelZoom(view.zoom, event.deltaY), getPoint(event))
+        zoomTo(getWheelZoom(zoom.value, event.deltaY), getPoint(event))
       } else {
         const unit =
           event.deltaMode === window.WheelEvent.DOM_DELTA_PAGE
@@ -95,7 +152,7 @@ export function useZoomPan(view: View, element: HTMLElement) {
   let gestureZoom = 1
   useEventListener(element, 'gesturestart', (event: Event) => {
     event.preventDefault()
-    gestureZoom = view.zoom
+    gestureZoom = zoom.value
   })
   useEventListener(element, 'gesturechange', (event: Event) => {
     event.preventDefault()
@@ -144,6 +201,8 @@ export function useZoomPan(view: View, element: HTMLElement) {
     element,
     'pointerdown',
     (event: PointerEvent) => {
+      // Tools find their points in the view as it is drawn:
+      settle()
       if (event.button === 1 || event.button === 0 && isSpaceDown) {
         event.preventDefault()
         event.stopPropagation()

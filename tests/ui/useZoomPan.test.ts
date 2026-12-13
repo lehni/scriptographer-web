@@ -66,4 +66,41 @@ describe('useZoomPan', () => {
     sendWheel({ deltaY: 10 })
     expect(zoomPan.matrix.value).toEqual(view.matrix.values)
   })
+
+  describe('with a project that draws slowly', () => {
+    const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
+
+    beforeEach(() => {
+      new PaperScope().activate()
+      view = new Project([800, 600]).view!
+      element = view.element!
+      // Every redraw counts as slow:
+      zoomPan = useZoomPan(view, element, { slowRedraw: 0 })
+      // The first one tells:
+      zoomPan.zoomTo(2, [0, 0])
+      expect(view.zoom).toBe(2)
+    })
+
+    it('moves the drawn picture, and draws again once the gesture rests', async () => {
+      sendWheel({ deltaX: 20, deltaY: 10 })
+      zoomPan.zoomTo(4, [0, 0])
+      expect(zoomPan.zoom.value).toBe(4)
+      expect(zoomPan.matrix.value).toEqual([4, 0, 0, 4, -60, -30])
+      // The view still shows what it drew, scaled and moved to there:
+      expect(view.zoom).toBe(2)
+      expect(element.style.transform).toBe('matrix(2,0,0,2,-60,-30)')
+      await wait(200)
+      expect(view.matrix.values).toEqual([4, 0, 0, 4, -60, -30])
+      expect(element.style.transform).toBe('')
+    })
+
+    it('draws at once when the pointer goes down', () => {
+      sendWheel({ deltaX: 20, deltaY: 10 })
+      expect(view.matrix.values).toEqual([2, 0, 0, 2, 0, 0])
+      const { MouseEvent } = element.ownerDocument.defaultView!
+      element.dispatchEvent(new MouseEvent('pointerdown', { button: 0 }))
+      expect(view.matrix.values).toEqual([2, 0, 0, 2, -30, -15])
+      expect(element.style.transform).toBe('')
+    })
+  })
 })
