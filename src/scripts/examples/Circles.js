@@ -6,6 +6,7 @@ function onMouseDrag(event) {
   }
   circle = Path.circle(event.downPoint, event.downPoint.getDistance(event.point))
   circle.fillColor = color
+  circle.strokeColor = null
 }
 
 function onMouseDown() {

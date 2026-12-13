@@ -7,6 +7,7 @@ for (var x = 20; x < 800; x += 40) {
     var square = Path.rectangle({ center: point, size: [24, 24] })
     var closeness = 1 - point.getDistance(center) / 500
     square.rotate(closeness * 90)
+    square.strokeColor = null
     square.fillColor = { hue: 200 + closeness * 120, saturation: 0.6, brightness: 0.85 }
   }
 }

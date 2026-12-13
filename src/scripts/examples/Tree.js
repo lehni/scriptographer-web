@@ -5,6 +5,7 @@ function branch(point, vector, depth) {
   Path.line({
     from: point,
     to: end,
+    fillColor: null,
     strokeColor: new Color(0.35, 0.25, 0.15),
     strokeWidth: depth * 1.5,
     strokeCap: 'round'
@@ -21,6 +22,8 @@ function branch(point, vector, depth) {
       center: end,
       radius: 3 + Math.random() * 4,
       fillColor: { hue: 90 + Math.random() * 60, saturation: 0.6, brightness: 0.7 },
+      // Translucent items with a fill and a stroke draw slowly:
+      strokeColor: null,
       opacity: 0.8
     })
   }

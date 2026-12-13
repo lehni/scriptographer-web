@@ -5,40 +5,59 @@ import { scope } from '../../src/scope.ts'
 import { loadCore } from '../../src/scripts/core.ts'
 import type { Core } from '../../src/scripts/core.ts'
 import select from '../../src/scripts/examples/Select.js?raw'
+import tree from '../../src/scripts/examples/Tree.js?raw'
 import { createNatives } from '../../src/scripts/natives.ts'
 import { ScriptRunner } from '../../src/scripts/ScriptRunner.ts'
 import { BrowserStorage } from '../../src/storage/BrowserStorage.ts'
 
+let core: Core
+
+beforeAll(async () => {
+  core = await loadCore(
+    createNatives({
+      print: () => {},
+      readModule: () => '',
+      // These scripts don't prompt:
+      prompt: async () => null
+    })
+  )
+})
+
+function run(project: Project, name: string, source: string) {
+  const runner = new ScriptRunner({
+    core,
+    project,
+    storage: new BrowserStorage(`test-${Math.random()}`),
+    onError: error => {
+      throw error
+    }
+  })
+  return runner.run(`scriptographer://local/scripts/${name}`, source)
+}
+
+describe('Tree.js', () => {
+  it('draws leaves that composite directly, without a stroke', async () => {
+    scope.activate()
+    const project = new Project(undefined, document.createElement('canvas'))
+    await run(project, 'Tree.js', tree)
+    const leaves = project.activeLayer.children!.filter(
+      item => item.opacity < 1
+    )
+    expect(leaves.length).toBeGreaterThan(100)
+    expect(leaves.every(leaf => !leaf.hasStroke())).toBe(true)
+  })
+})
+
 describe('Select.js', () => {
-  let core: Core
   let project: Project
   let a: Path, b: Path
-
-  beforeAll(async () => {
-    core = await loadCore(
-      createNatives({
-        print: () => {},
-        readModule: () => '',
-        // The script doesn't prompt:
-        prompt: async () => null
-      })
-    )
-  })
 
   beforeEach(async () => {
     scope.activate()
     project = new Project(undefined, document.createElement('canvas'))
     a = Path.rectangle([10, 10], [20, 20])
     b = Path.rectangle([30, 10], [40, 20])
-    const runner = new ScriptRunner({
-      core,
-      project,
-      storage: new BrowserStorage(`test-${Math.random()}`),
-      onError: error => {
-        throw error
-      }
-    })
-    await runner.run('scriptographer://local/scripts/Select.js', select)
+    await run(project, 'Select.js', select)
   })
 
   it('selects with a rectangle that has no fill', () => {

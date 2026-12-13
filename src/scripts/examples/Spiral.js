@@ -8,7 +8,7 @@ var values = await Dialog.prompt('Spiral', {
 
 if (values) {
   var center = new Point(400, 300)
-  var path = new Path({ strokeColor: values.color, strokeWidth: 2 })
+  var path = new Path({ fillColor: null, strokeColor: values.color, strokeWidth: 2 })
   var steps = values.turns * 36
   for (var i = 0; i <= steps; i++) {
     var angle = i * 10

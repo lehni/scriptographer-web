@@ -3,7 +3,7 @@
 var path
 
 function onMouseDown(event) {
-  path = new Path({ fillColor: 'black' })
+  path = new Path({ fillColor: 'black', strokeColor: null })
   path.add(event.point)
 }
 

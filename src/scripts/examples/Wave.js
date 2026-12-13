@@ -1,6 +1,7 @@
 // Animates a wave across the artboard until you stop it.
 
 var path = new Path({
+  fillColor: null,
   strokeColor: '#1a5fb4',
   strokeWidth: 6,
   strokeCap: 'round'

@@ -29,5 +29,6 @@ var stars = []
 function onMouseDown(event) {
   var star = Path.star(event.point, values.points, values.radius * values.inner / 100, values.radius)
   star.fillColor = values.color
+  star.strokeColor = null
   stars.push(star)
 }
