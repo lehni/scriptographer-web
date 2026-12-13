@@ -1,5 +1,5 @@
 <template>
-  <div v-if="isLoaded" class="shell" :class="{ coding: isCoding }">
+  <div v-if="isLoaded" class="shell">
     <header class="top">
       <AppMenu :groups="appCommands" />
       <ProjectMenu
@@ -43,9 +43,13 @@
       />
     </header>
     <ToolRail :tools="tools" :tool="tool" @pick="url => runner!.pick(url)">
-      <StyleChips v-if="project" :project="project" @click="showProperties" />
+      <StyleChips
+        v-if="project"
+        :project="project"
+        @click="showPanel('properties')"
+      />
     </ToolRail>
-    <div class="center">
+    <DockShell :layout="layout" :panels="panels" @close="closePanel">
       <main class="stage">
         <ProjectView
           :key="projectKey"
@@ -62,76 +66,34 @@
           Drop SVG files here to bring them in.
         </p>
       </main>
-      <ConsolePanel
-        v-model:open="isConsoleOpen"
-        :output="output"
-        @evaluate="evaluate"
-      />
-    </div>
-    <aside class="dock">
-      <!-- The code takes the panels' place, and Design brings them back: -->
-      <ScriptEditor
-        v-if="isCoding && selected"
-        :key="selected"
-        :url="selected"
-        :source="scripts.read(selected) ?? ''"
-        :is-running="running.includes(selected)"
-        @change="scripts.write(selected, $event)"
-        @run="run(selected)"
-        @stop="stop(selected)"
-        @download="download(selected)"
-        @share="share(selected)"
-        @close="isCoding = false"
-      />
-      <template v-else>
-        <nav class="tabs">
-          <button
-            v-for="(label, name) in dockTabs"
-            :key="name"
-            :class="{ active: dockTab === name }"
-            @click="dockTab = name"
-          >
-            {{ label }}
-          </button>
-          <span class="spacer" />
-          <button
-            v-if="dockTab === 'layers'"
-            class="icon"
-            title="New layer"
-            @click="addLayer"
-          >
-            <Icon name="plus" />
-          </button>
-          <button
-            v-else-if="dockTab === 'scripts'"
-            class="icon"
-            title="New script"
-            @click="create"
-          >
-            <Icon name="plus" />
-          </button>
-        </nav>
-        <!-- The style, then the palettes of scripts in the order they
-        opened: -->
-        <div v-if="dockTab === 'properties'" class="properties">
-          <PropertiesPanel v-if="project" :project="project" />
-          <PaletteView
-            v-for="[key, { url, palette }] in palettes"
-            :key="key"
-            :palette="palette"
-            :take-canvas="name => runner!.takeCanvas(url, palette.id, name)"
-            @event="
-              (type, name, value, step) =>
-                onPaletteEvent(key, type, name, value, step)
-            "
-          />
-        </div>
-        <LayersPanel
-          v-else-if="dockTab === 'layers' && project"
-          :project="project"
-        />
+      <template #actions="{ id }">
+        <button
+          v-if="id === 'layers'"
+          class="icon"
+          title="New layer"
+          @click="addLayer"
+        >
+          <Icon name="plus" />
+        </button>
+        <button
+          v-else-if="id === 'scripts'"
+          class="icon"
+          title="New script"
+          @click="create"
+        >
+          <Icon name="plus" />
+        </button>
+        <button
+          v-else-if="id === 'console'"
+          :disabled="!output.lines.value.length"
+          @click="output.clear()"
+        >
+          Clear
+        </button>
+      </template>
+      <template #panel="{ id }">
         <ScriptsPanel
-          v-else-if="dockTab === 'scripts'"
+          v-if="id === 'scripts'"
           ref="scriptsPanel"
           :scripts="scripts"
           :selected="selected"
@@ -142,8 +104,48 @@
           @stop="stop"
           @remove="removeScript"
         />
+        <template v-else-if="id === 'editor'">
+          <ScriptEditor
+            v-if="selected"
+            :key="selected"
+            :url="selected"
+            :source="scripts.read(selected) ?? ''"
+            :is-running="running.includes(selected)"
+            @change="scripts.write(selected, $event)"
+            @run="run(selected)"
+            @stop="stop(selected)"
+            @download="download(selected)"
+            @share="share(selected)"
+          />
+          <p v-else class="hint">Pick a script to edit it here.</p>
+        </template>
+        <ConsolePanel
+          v-else-if="id === 'console'"
+          :output="output"
+          @evaluate="evaluate"
+        />
+        <template v-else-if="project">
+          <PropertiesPanel v-if="id === 'properties'" :project="project" />
+          <LayersPanel v-else-if="id === 'layers'" :project="project" />
+        </template>
+        <PaletteView
+          v-if="palettes.has(id)"
+          :palette="palettes.get(id)!.palette"
+          :take-canvas="
+            name =>
+              runner!.takeCanvas(
+                palettes.get(id)!.url,
+                palettes.get(id)!.palette.id,
+                name
+              )
+          "
+          @event="
+            (type, name, value, step) =>
+              onPaletteEvent(id, type, name, value, step)
+          "
+        />
       </template>
-    </aside>
+    </DockShell>
     <footer class="status">
       <button class="icon" title="Zoom out (−)" @click="view?.zoomBy(0.5)">
         −
@@ -182,7 +184,12 @@ import {
   watch
 } from 'vue'
 import { Layer } from 'paper/hosted'
-import { onKeyStroke, useEventListener, useRafFn } from '@vueuse/core'
+import {
+  onKeyStroke,
+  useEventListener,
+  useRafFn,
+  watchDebounced
+} from '@vueuse/core'
 import type { Project } from './project/Project.ts'
 import { parseRoot } from './project/records.ts'
 import type { Root } from './project/records.ts'
@@ -205,6 +212,14 @@ import AppMenu from './ui/AppMenu.vue'
 import CommandPalette from './ui/CommandPalette.vue'
 import type { Command } from './ui/CommandPalette.vue'
 import ConsolePanel from './ui/ConsolePanel.vue'
+import DockShell from './ui/dock/DockShell.vue'
+import {
+  createLayout,
+  findStack,
+  movePanel,
+  setHidden
+} from './ui/dock/layout.ts'
+import type { Layout, Side } from './ui/dock/layout.ts'
 import Icon from './ui/Icon.vue'
 import LayersPanel from './ui/LayersPanel.vue'
 import PaletteView from './ui/PaletteView.vue'
@@ -255,7 +270,7 @@ const runner = shallowRef<ScriptRunner>()
 const running = computed(() => runner.value?.running.value ?? [])
 const tools = computed(() => runner.value?.tools.value ?? [])
 const tool = computed(() => runner.value?.tool.value ?? null)
-// The scripts' palettes, by their script's URL and their number:
+// The scripts' palettes, by their script's URL and their title:
 const palettes = reactive(new Map<string, { url: string; palette: Palette }>())
 // The prompt a script waits on, one at a time:
 const question = shallowRef<{
@@ -264,15 +279,25 @@ const question = shallowRef<{
   components: Component[]
   resolve(values: Record<string, unknown> | null): void
 }>()
-const dockTabs = {
-  properties: 'Properties',
-  layers: 'Layers',
-  scripts: 'Scripts'
+// The shell's own panels, and the sides they start on:
+const shellPanels: Record<string, { title: string; side: Side }> = {
+  scripts: { title: 'Scripts', side: 'left' },
+  editor: { title: 'Editor', side: 'left' },
+  console: { title: 'Console', side: 'left' },
+  properties: { title: 'Properties', side: 'right' },
+  layers: { title: 'Layers', side: 'right' }
 }
-const dockTab = ref<keyof typeof dockTabs>('properties')
-// Whether the selected script's code shows in the dock:
-const isCoding = ref(false)
-const isConsoleOpen = ref(false)
+const layout = reactive(createDefaultLayout())
+// The shell's panels, then the palettes of scripts, known by their script
+// and title so they open where they were:
+const panels = computed(() => [
+  ...Object.entries(shellPanels).map(([id, { title }]) => ({
+    id,
+    title:
+      id === 'editor' && selected.value ? getFileName(selected.value) : title
+  })),
+  ...[...palettes].map(([id, { palette }]) => ({ id, title: palette.title }))
+])
 const isCommandPaletteOpen = ref(false)
 // Counts the project's changes, for what reads its history:
 const projectVersion = ref(0)
@@ -296,8 +321,24 @@ let core: Core
 
 Promise.all([
   storage.getSetting('project'),
+  storage.getSetting('layout'),
   scripts.load(exampleScripts, startupScripts)
-]).then(async ([url]) => {
+]).then(async ([url, stored]) => {
+  if (stored) {
+    Object.assign(layout, stored as Layout)
+    // Panels that are new since the layout was stored:
+    for (const [id, { side }] of Object.entries(shellPanels)) {
+      if (!findStack(layout, id)) {
+        movePanel(layout, id, { side })
+      }
+    }
+  }
+  // Stored as plain data, without what makes it reactive:
+  watchDebounced(
+    layout,
+    () => storage.setSetting('layout', JSON.parse(JSON.stringify(layout))),
+    { deep: true, debounce: 300 }
+  )
   await openProject((url as string | undefined) ?? projectURL.value)
   selected.value = scripts.urls.value[0] ?? null
   isLoaded.value = true
@@ -433,25 +474,46 @@ function run(url: string) {
 
 function edit(url: string) {
   selected.value = url
-  isCoding.value = true
+  showPanel('editor')
 }
 
-function showProperties() {
-  dockTab.value = 'properties'
-  isCoding.value = false
+function showPanel(id: string) {
+  setHidden(layout, id, false)
+}
+
+function createDefaultLayout() {
+  const layout = createLayout(
+    {
+      left: [['scripts'], ['editor'], ['console']],
+      right: [['properties'], ['layers']],
+      bottom: []
+    },
+    { left: 400, right: 264, bottom: 200 }
+  )
+  // The code gets most of its side:
+  findStack(layout, 'editor')!.size = 3
+  return layout
+}
+
+// Closing hides the shell's panels, and ends a script's palette:
+function closePanel(id: string) {
+  if (palettes.has(id)) {
+    onPaletteEvent(id, 'close')
+  } else {
+    setHidden(layout, id, true)
+  }
 }
 
 // Errors open the console:
 function report(error: unknown) {
   output.report(core.formatError(error))
-  isConsoleOpen.value = true
+  showPanel('console')
 }
 
 // A new script gets its name in the list, and opens once it's named:
 async function create() {
   selected.value = scripts.create()
-  dockTab.value = 'scripts'
-  isCoding.value = false
+  showPanel('scripts')
   await nextTick()
   scriptsPanel.value!.startRename(selected.value)
 }
@@ -509,11 +571,19 @@ const appCommands = computed<Command[][]>(() => [
     { label: 'Export SVG', icon: 'export', run: () => view.value!.exportSVG() },
     { label: 'Export PNG', icon: 'export', run: () => view.value!.exportPNG() }
   ],
+  Object.entries(shellPanels).map(([id, { title }]) => {
+    const isHidden = layout.hidden.includes(id)
+    return {
+      label: `${isHidden ? 'Show' : 'Hide'} ${title}`,
+      icon: 'panel' as const,
+      run: () => setHidden(layout, id, !isHidden)
+    }
+  }),
   [
     {
-      label: isConsoleOpen.value ? 'Hide Console' : 'Show Console',
-      icon: 'console',
-      run: () => (isConsoleOpen.value = !isConsoleOpen.value)
+      label: 'Reset Panels',
+      icon: 'panel',
+      run: () => Object.assign(layout, createDefaultLayout())
     },
     { label: 'Clear console', icon: 'close', run: () => output.clear() },
     {
@@ -576,7 +646,13 @@ useEventListener(window, 'error', (event: ErrorEvent) => {
 // The palettes that scripts open or change show in the next frame:
 useRafFn(() => {
   for (const entry of runner.value?.takePalettes() ?? []) {
-    palettes.set(`${entry.url}#${entry.palette.id}`, entry)
+    const id = `${entry.url}#${entry.palette.title}`
+    palettes.set(id, entry)
+    // New palettes open below the properties:
+    if (!findStack(layout, id)) {
+      const before = findStack(layout, 'layers') ?? undefined
+      movePanel(layout, id, { side: 'right', before })
+    }
   }
 })
 
@@ -607,14 +683,10 @@ function onPickFile() {
 /* The lines between the shell's parts are its ground showing through: */
 .shell {
   display: grid;
-  grid-template: 32px 1fr 24px / 38px 1fr 310px;
+  grid-template: 32px minmax(0, 1fr) 24px / 38px minmax(0, 1fr);
   gap: 1px;
   height: 100%;
   background: var(--border);
-}
-
-.shell.coding {
-  grid-template-columns: 38px 1fr 560px;
 }
 
 .top,
@@ -657,14 +729,6 @@ function onPickFile() {
   flex: 1;
 }
 
-.center {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  min-width: 0;
-  min-height: 0;
-}
-
 .stage {
   position: relative;
   display: flex;
@@ -689,20 +753,10 @@ function onPickFile() {
   pointer-events: none;
 }
 
-.dock {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  background: var(--panel);
-}
-
-.dock > :last-child {
-  flex: 1;
-  min-height: 0;
-}
-
-.properties {
-  overflow: auto;
+.hint {
+  margin: 0;
+  padding: 10px;
+  color: var(--muted);
 }
 
 .status {

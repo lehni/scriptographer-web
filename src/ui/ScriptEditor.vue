@@ -1,16 +1,12 @@
 <template>
   <section class="script-editor">
     <div class="section-title">
-      <span class="name">{{ getFileName(url) }}</span>
       <span class="spacer" />
       <button class="icon" title="Copy a link to share" @click="emit('share')">
         <Icon name="link" :size="14" />
       </button>
       <button class="icon" title="Download" @click="emit('download')">
         <Icon name="download" :size="14" />
-      </button>
-      <button title="Back to the panels" @click="emit('close')">
-        <Icon name="panel" :size="14" /> Design
       </button>
       <button v-if="isRunning" title="Stop" @click="emit('stop')">
         <Icon name="stop" :size="14" /> Stop
@@ -36,7 +32,6 @@ import { EditorState } from '@codemirror/state'
 import { EditorView, keymap } from '@codemirror/view'
 import { tags } from '@lezer/highlight'
 import { basicSetup } from 'codemirror'
-import { getFileName } from '../scripts/useScripts.ts'
 import Icon from './Icon.vue'
 
 const { url, source, isRunning } = defineProps<{
@@ -51,7 +46,6 @@ const emit = defineEmits<{
   stop: []
   download: []
   share: []
-  close: []
 }>()
 
 const container = useTemplateRef('container')

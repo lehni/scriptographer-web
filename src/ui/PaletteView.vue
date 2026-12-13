@@ -1,11 +1,5 @@
 <template>
   <section class="palette">
-    <div class="section-title">
-      {{ palette.title }}
-      <button class="icon" title="Close" @click="emit('event', 'close')">
-        <Icon name="close" :size="14" />
-      </button>
-    </div>
     <ComponentsForm
       :components="palette.components"
       :title="palette.title"
@@ -21,7 +15,6 @@ import { provide } from 'vue'
 import type { Palette, PaletteEventType } from '../scripts/core.ts'
 import ComponentsForm from './ComponentsForm.vue'
 import type { Step } from './ComponentsForm.vue'
-import Icon from './Icon.vue'
 
 const { palette, takeCanvas } = defineProps<{
   palette: Palette

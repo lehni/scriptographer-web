@@ -1,0 +1,463 @@
+<template>
+  <div ref="shell" class="dock-shell" :style="{ gridTemplate }">
+    <div class="center">
+      <slot />
+    </div>
+    <template v-for="side in sides" :key="side">
+      <div
+        v-if="shown[side].length"
+        class="side"
+        :class="side"
+        :style="{ gridArea: side }"
+      >
+        <div class="resizer" @pointerdown="resizeSide(side, $event)" />
+        <template v-for="(entry, index) in shown[side]" :key="entry.key">
+          <div
+            v-if="index"
+            class="splitter"
+            @pointerdown="resizeStacks(shown[side], index, $event)"
+          />
+          <DockStack
+            v-bind="getStackProps(entry)"
+            :style="{ flexGrow: entry.stack.size }"
+            @select="entry.stack.active = $event"
+            @close="emit('close', $event)"
+            @grab="grab"
+          >
+            <template #actions="{ id }">
+              <slot name="actions" :id="id" />
+            </template>
+            <template #panel="{ id }">
+              <slot name="panel" :id="id" />
+            </template>
+          </DockStack>
+        </template>
+      </div>
+      <!-- A side without panels takes them at its edge: -->
+      <div
+        v-else-if="dragged"
+        class="edge"
+        :class="[side, { target: drop?.side === side }]"
+        :data-side="side"
+      />
+    </template>
+    <DockStack
+      v-for="entry in shown.floating"
+      :key="entry.key"
+      v-bind="getStackProps(entry)"
+      class="floating"
+      :style="{ left: `${entry.stack.x}px`, top: `${entry.stack.y}px` }"
+      @select="entry.stack.active = $event"
+      @close="emit('close', $event)"
+      @grab="grab"
+    >
+      <template #actions="{ id }">
+        <slot name="actions" :id="id" />
+      </template>
+      <template #panel="{ id }">
+        <slot name="panel" :id="id" />
+      </template>
+    </DockStack>
+    <div
+      v-if="dragged"
+      class="ghost"
+      :style="{ left: `${dragged.x}px`, top: `${dragged.y}px` }"
+    >
+      {{ titles[dragged.panel] }}
+    </div>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { computed, shallowRef, useTemplateRef } from 'vue'
+import DockStack from './DockStack.vue'
+import { getShown, movePanel, sides } from './layout.ts'
+import type { Layout, Place, Side, Stack } from './layout.ts'
+
+// The stage with the panels docked along its sides and floating over it.
+// Panels move by their tabs: onto a stack's header to join it as a tab, onto
+// its body to sit before or after it, to the edge of an empty side, or
+// anywhere else to float.
+
+type Panel = { id: string; title: string }
+// A stack with the panels it has to show:
+type Entry<T extends Stack = Stack> = {
+  key: string
+  stack: T
+  panels: Panel[]
+  active: string
+}
+// Where the dragged panel would go, and what shows it:
+type Drop = { place: Place; side?: Side; stack?: Stack; at?: string }
+
+const { layout, panels } = defineProps<{
+  // Changed in place as panels move and resize:
+  layout: Layout
+  // The panels there are, of which the hidden ones don't show:
+  panels: Panel[]
+}>()
+
+const emit = defineEmits<{ close: [id: string] }>()
+
+const minSize = 160
+const shell = useTemplateRef('shell')
+const dragged = shallowRef<{ panel: string; x: number; y: number } | null>(
+  null
+)
+const drop = shallowRef<Drop | null>(null)
+
+const titles = computed(() =>
+  Object.fromEntries(panels.map(({ id, title }) => [id, title]))
+)
+
+const shown = computed(() => {
+  const ids = panels
+    .map(panel => panel.id)
+    .filter(id => !layout.hidden.includes(id))
+  const show = <T extends Stack>(stacks: T[]) =>
+    stacks.flatMap((stack): Entry<T>[] => {
+      const { panels, active } = getShown(stack, ids)
+      return active
+        ? [
+            {
+              key: panels[0],
+              stack,
+              panels: panels.map(id => ({ id, title: titles.value[id] })),
+              active
+            }
+          ]
+        : []
+    })
+  return {
+    left: show(layout.sides.left.stacks),
+    right: show(layout.sides.right.stacks),
+    bottom: show(layout.sides.bottom.stacks),
+    floating: show(layout.floating)
+  }
+})
+
+// The grid's areas, without the sides that show nothing:
+const gridTemplate = computed(() => {
+  const { left, right, bottom } = shown.value
+  const row = (middle: string) =>
+    `"${
+      [left.length && 'left', middle, right.length && 'right']
+        .filter(Boolean)
+        .join(' ')
+    }"`
+  const size = (side: Side) =>
+    shown.value[side].length ? `${layout.sides[side].size}px` : ''
+  const fill = 'minmax(0, 1fr)'
+  return [
+    `${row('center')} ${fill}`,
+    bottom.length ? `${row('bottom')} ${size('bottom')}` : '',
+    `/ ${size('left')} ${fill} ${size('right')}`
+  ].join(' ')
+})
+
+function getStackProps({ stack, panels, active }: Entry) {
+  return {
+    panels,
+    active,
+    'class': drop.value?.stack === stack ? drop.value.at : undefined,
+    'data-stack': getStacks().indexOf(stack)
+  }
+}
+
+function getStacks(): Stack[] {
+  return [
+    ...sides.flatMap(side => shown.value[side]),
+    ...shown.value.floating
+  ].map(entry => entry.stack)
+}
+
+// Follows the pointer from `event` on until its button is up.
+function track(
+  event: PointerEvent,
+  onMove: (event: PointerEvent) => void,
+  onUp?: (event: PointerEvent) => void
+) {
+  const target = event.currentTarget as HTMLElement
+  target.setPointerCapture(event.pointerId)
+  target.addEventListener('pointermove', onMove)
+  target.addEventListener(
+    'pointerup',
+    event => {
+      target.removeEventListener('pointermove', onMove)
+      onUp?.(event)
+    },
+    { once: true }
+  )
+}
+
+function resizeSide(side: Side, down: PointerEvent) {
+  const { size } = layout.sides[side]
+  const { width, height } = shell.value!.getBoundingClientRect()
+  track(down, event => {
+    const delta =
+      side === 'left'
+        ? event.clientX - down.clientX
+        : side === 'right'
+          ? down.clientX - event.clientX
+          : down.clientY - event.clientY
+    const max = (side === 'bottom' ? height : width) - minSize
+    layout.sides[side].size = Math.max(minSize, Math.min(size + delta, max))
+  })
+}
+
+// Moves the line between two stacks of a side, which share its length by
+// their sizes.
+function resizeStacks(entries: Entry[], index: number, down: PointerEvent) {
+  const splitter = down.currentTarget as HTMLElement
+  const isRow = (
+    getComputedStyle(splitter.parentElement!).flexDirection === 'row'
+  )
+  const getLength = (element: Element | null) => {
+    const { width, height } = element!.getBoundingClientRect()
+    return isRow ? width : height
+  }
+  const [before, after] = [entries[index - 1].stack, entries[index].stack]
+  const length = getLength(splitter.previousElementSibling)
+  const total = length + getLength(splitter.nextElementSibling)
+  const size = before.size + after.size
+  track(down, event => {
+    const delta = isRow
+      ? event.clientX - down.clientX
+      : event.clientY - down.clientY
+    const min = Math.min(60, total / 2)
+    const share = Math.max(min, Math.min(length + delta, total - min)) / total
+    before.size = size * share
+    after.size = size * (1 - share)
+  })
+}
+
+// A panel's tab starts to move it once the pointer has left its place.
+function grab(panel: string, down: PointerEvent) {
+  const header = (down.currentTarget as HTMLElement).closest('header')!
+  const { left, top } = header.getBoundingClientRect()
+  const offset = { x: down.clientX - left, y: down.clientY - top }
+  track(
+    down,
+    event => {
+      const { clientX: x, clientY: y } = event
+      if (dragged.value || Math.hypot(x - down.clientX, y - down.clientY) > 4) {
+        const bounds = shell.value!.getBoundingClientRect()
+        dragged.value = { panel, x: x - bounds.left, y: y - bounds.top }
+        drop.value = getDrop(panel, x, y, {
+          x: Math.max(0, x - bounds.left - offset.x),
+          y: Math.max(0, y - bounds.top - offset.y)
+        })
+      }
+    },
+    () => {
+      if (drop.value) {
+        movePanel(layout, panel, drop.value.place)
+      }
+      dragged.value = drop.value = null
+    }
+  )
+}
+
+// Where the panel dragged to a point of the window would go, or to
+// `floating` over the stage.
+function getDrop(
+  panel: string,
+  x: number,
+  y: number,
+  floating: { x: number; y: number }
+): Drop {
+  const element = document.elementFromPoint(x, y)
+  const edge = element?.closest<HTMLElement>('[data-side]')
+  const target = element?.closest<HTMLElement>('[data-stack]')
+  const stack = target && getStacks()[+target.dataset.stack!]
+  if (edge) {
+    const side = edge.dataset.side as Side
+    return { place: { side }, side }
+  } else if (stack && target) {
+    const side = sides.find(side => layout.sides[side].stacks.includes(stack))
+    if (!side || element!.closest('header')) {
+      // Floating stacks take panels as tabs only:
+      return { place: { stack }, stack, at: 'tab' }
+    } else {
+      const { left, top, width, height } = target.getBoundingClientRect()
+      const isBefore =
+        side === 'bottom' ? x < left + width / 2 : y < top + height / 2
+      const { stacks } = layout.sides[side]
+      const before = isBefore ? stack : stacks[stacks.indexOf(stack) + 1]
+      return {
+        place: { side, before },
+        stack,
+        at: isBefore ? 'before' : 'after'
+      }
+    }
+  } else {
+    return { place: floating }
+  }
+}
+</script>
+
+<style scoped>
+/* The lines between the parts are the shell's ground showing through: */
+.dock-shell {
+  position: relative;
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+  min-height: 0;
+  background: var(--border);
+}
+
+.center {
+  grid-area: center;
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+}
+
+.center > :deep(*) {
+  flex: 1;
+}
+
+.side {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  min-height: 0;
+}
+
+.side.bottom {
+  flex-direction: row;
+}
+
+.side > .dock-stack {
+  flex-basis: 0;
+}
+
+/* The lines that resize lie over the gaps, wider than those: */
+.resizer,
+.splitter {
+  position: absolute;
+  z-index: 1;
+  touch-action: none;
+}
+
+.resizer {
+  top: 0;
+  bottom: 0;
+  width: 7px;
+  cursor: col-resize;
+}
+
+.left > .resizer {
+  right: -4px;
+}
+
+.right > .resizer {
+  left: -4px;
+}
+
+.bottom > .resizer {
+  top: -4px;
+  right: 0;
+  bottom: auto;
+  left: 0;
+  width: auto;
+  height: 7px;
+  cursor: row-resize;
+}
+
+.splitter {
+  position: relative;
+  flex: none;
+  height: 7px;
+  margin: -4px 0;
+  cursor: row-resize;
+}
+
+.bottom > .splitter {
+  width: 7px;
+  height: auto;
+  margin: 0 -4px;
+  cursor: col-resize;
+}
+
+.floating {
+  position: absolute;
+  z-index: 2;
+  width: 260px;
+  max-height: 70%;
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-surface);
+  overflow: hidden;
+  box-shadow: var(--shadow-raised);
+}
+
+/* Where the dragged panel would go: */
+.dock-stack.tab {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+.dock-stack.before {
+  box-shadow: inset 0 3px 0 var(--accent);
+}
+
+.dock-stack.after {
+  box-shadow: inset 0 -3px 0 var(--accent);
+}
+
+.bottom > .dock-stack.before {
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.bottom > .dock-stack.after {
+  box-shadow: inset -3px 0 0 var(--accent);
+}
+
+.edge {
+  position: absolute;
+  z-index: 3;
+  background: var(--accent);
+  opacity: 0.15;
+}
+
+.edge.target {
+  opacity: 0.5;
+}
+
+.edge.left,
+.edge.right {
+  top: 0;
+  bottom: 0;
+  width: 48px;
+}
+
+.edge.left {
+  left: 0;
+}
+
+.edge.right {
+  right: 0;
+}
+
+.edge.bottom {
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 48px;
+}
+
+.ghost {
+  position: absolute;
+  z-index: 4;
+  padding: 3px 10px;
+  border: 1px solid var(--edge);
+  border-radius: var(--radius);
+  transform: translate(8px, 8px);
+  background: var(--panel);
+  box-shadow: var(--shadow-raised);
+  font-weight: 600;
+  pointer-events: none;
+}
+</style>

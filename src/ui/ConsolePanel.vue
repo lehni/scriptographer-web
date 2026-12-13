@@ -1,29 +1,12 @@
 <template>
-  <section class="console-panel" :class="{ open }">
-    <div class="section-title">
-      <button
-        class="icon"
-        :title="open ? 'Hide Console' : 'Show Console'"
-        @click="open = !open"
-      >
-        <Icon name="chevron" :size="14" :class="{ open }" />
-      </button>
-      Console
-      <span v-if="!open && last" class="last" :class="last.kind">
-        {{ last.text }}
-      </span>
-      <span class="spacer" />
-      <button :disabled="!output.lines.value.length" @click="output.clear()">
-        Clear
-      </button>
-    </div>
-    <pre v-show="open" ref="text" @scroll="onScroll"><span
+  <section class="console-panel">
+    <pre ref="text" @scroll="onScroll"><span
       v-for="(line, index) in output.lines.value"
       :key="index"
       :class="line.kind"
     >{{ line.text }}
 </span></pre>
-    <label v-show="open" class="entry">
+    <label class="entry">
       <span>›</span>
       <input
         v-model="code"
@@ -38,18 +21,13 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
+import { nextTick, ref, useTemplateRef, watch } from 'vue'
 import type { Console } from '../scripts/Console.ts'
-import Icon from './Icon.vue'
 
 // Not `console`, which templates read as the global:
 const { output } = defineProps<{ output: Console }>()
 
 const emit = defineEmits<{ evaluate: [code: string] }>()
-
-// Closed, the console is its head, showing the last line:
-const open = defineModel<boolean>('open', { required: true })
-const last = computed(() => output.lines.value.at(-1))
 
 const code = ref('')
 // What was typed before, to recall with the arrow keys:
@@ -80,7 +58,7 @@ function onScroll() {
   isFollowing = scrollHeight - scrollTop - clientHeight < 4
 }
 
-watch([output.lines, open], async () => {
+watch(output.lines, async () => {
   if (isFollowing) {
     await nextTick()
     text.value!.scrollTop = text.value!.scrollHeight
@@ -96,47 +74,13 @@ watch([output.lines, open], async () => {
   background: var(--panel);
 }
 
-/* As tall as what it holds, up to a limit: */
-.console-panel.open {
-  max-height: 200px;
-}
-
-.section-title {
-  justify-content: flex-start;
-  gap: 4px;
-  flex: none;
-  height: 28px;
-  padding-left: 4px;
-}
-
-.icon svg.open {
-  transform: rotate(90deg);
-}
-
-.last {
-  min-width: 0;
-  margin-left: 6px;
-  overflow: hidden;
-  color: var(--faint);
-  font: 11px var(--mono);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.spacer {
-  flex: 1;
-}
-
 pre {
+  flex: 1;
   margin: 0;
   padding: 2px 10px 6px;
   overflow: auto;
   font: 11px/1.65 var(--mono);
   white-space: pre-wrap;
-}
-
-pre:empty {
-  display: none;
 }
 
 .error {

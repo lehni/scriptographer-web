@@ -1,0 +1,110 @@
+import { beforeEach, describe, expect, it } from 'vitest'
+import { reactive } from 'vue'
+import {
+  createLayout,
+  findStack,
+  getShown,
+  movePanel,
+  setHidden
+} from '../../src/ui/dock/layout.ts'
+import type { Layout } from '../../src/ui/dock/layout.ts'
+
+describe('layout', () => {
+  let layout: Layout
+  const list = (side: 'left' | 'right' | 'bottom') =>
+    layout.sides[side].stacks.map(stack => stack.panels)
+
+  beforeEach(() => {
+    // Reactive, as the shell holds it:
+    layout = reactive(
+      createLayout(
+        {
+          left: [['scripts'], ['editor', 'console']],
+          right: [['properties'], ['layers']],
+          bottom: []
+        },
+        { left: 400, right: 260, bottom: 200 }
+      )
+    )
+  })
+
+  it('creates stacks along the sides, showing their first panels', () => {
+    expect(list('left')).toEqual([['scripts'], ['editor', 'console']])
+    expect(list('right')).toEqual([['properties'], ['layers']])
+    expect(findStack(layout, 'console')!.active).toBe('editor')
+    expect(layout.sides.left.size).toBe(400)
+  })
+
+  it('moves a panel into a stack as its front tab', () => {
+    const stack = findStack(layout, 'properties')!
+    movePanel(layout, 'layers', { stack })
+    expect(list('right')).toEqual([['properties', 'layers']])
+    expect(stack.active).toBe('layers')
+  })
+
+  it('moves a panel to a side, before a stack or at its end', () => {
+    movePanel(layout, 'console', { side: 'bottom' })
+    expect(list('left')).toEqual([['scripts'], ['editor']])
+    expect(list('bottom')).toEqual([['console']])
+    const before = findStack(layout, 'properties')!
+    movePanel(layout, 'scripts', { side: 'right', before })
+    expect(list('left')).toEqual([['editor']])
+    expect(list('right')).toEqual([['scripts'], ['properties'], ['layers']])
+  })
+
+  it('moves a panel within its side', () => {
+    movePanel(layout, 'layers', {
+      side: 'right',
+      before: findStack(layout, 'properties')!
+    })
+    expect(list('right')).toEqual([['layers'], ['properties']])
+    movePanel(layout, 'layers', {
+      side: 'right',
+      before: findStack(layout, 'layers')!
+    })
+    expect(list('right')).toEqual([['layers'], ['properties']])
+  })
+
+  it('shows another tab when the front one leaves', () => {
+    const stack = findStack(layout, 'editor')!
+    movePanel(layout, 'editor', { x: 20, y: 30 })
+    expect(stack.active).toBe('console')
+    expect(layout.floating).toEqual([
+      { panels: ['editor'], active: 'editor', size: 1, x: 20, y: 30 }
+    ])
+    movePanel(layout, 'editor', { x: 40, y: 50 })
+    expect(layout.floating.length).toBe(1)
+    expect(layout.floating[0].x).toBe(40)
+  })
+
+  it('adds a panel it does not know', () => {
+    movePanel(layout, 'palette', {
+      side: 'right',
+      before: findStack(layout, 'layers')!
+    })
+    expect(list('right')).toEqual([['properties'], ['palette'], ['layers']])
+  })
+
+  it('hides a panel in its place, and shows it there in front again', () => {
+    setHidden(layout, 'console', true)
+    setHidden(layout, 'console', true)
+    expect(layout.hidden).toEqual(['console'])
+    expect(list('left')).toEqual([['scripts'], ['editor', 'console']])
+    setHidden(layout, 'console', false)
+    expect(layout.hidden).toEqual([])
+    expect(findStack(layout, 'console')!.active).toBe('console')
+  })
+
+  it('shows the panels there are, and another in front of a missing one', () => {
+    const stack = findStack(layout, 'editor')!
+    expect(getShown(stack, ['editor', 'console'])).toEqual({
+      panels: ['editor', 'console'],
+      active: 'editor'
+    })
+    expect(getShown(stack, ['console'])).toEqual({
+      panels: ['console'],
+      active: 'console'
+    })
+    expect(getShown(stack, [])).toEqual({ panels: [], active: null })
+  })
+})
