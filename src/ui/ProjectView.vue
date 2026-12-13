@@ -36,7 +36,7 @@ import {
   useEventListener,
   useResizeObserver
 } from '@vueuse/core'
-import { Rectangle } from 'paper/hosted'
+import { Matrix, Rectangle } from 'paper/hosted'
 import {
   arrange,
   copy,
@@ -95,20 +95,26 @@ useEventListener(
   () => (isPointerDown.value = false)
 )
 
-// Where the task bar shows, below the selection, if there is one:
-const taskBarStyle = computed(() => {
+// The bounds of the selection, if there is one:
+const selectionBounds = computed(() => {
   version.value
-  // The view's matrix is read to follow its zoom and pan:
-  if (zoomPan.value?.matrix.value && !isPointerDown.value) {
-    const items = getSelection(project)
-    if (items.length) {
-      const bounds = items.reduce(
+  const items = project ? getSelection(project) : []
+  return items.length
+    ? items.reduce(
         (bounds, item) => bounds.unite(item.bounds),
         new Rectangle(items[0].bounds)
       )
-      const { x, y } = project.view!.projectToView(bounds.bottomCenter)
-      return { left: `${x}px`, top: `${y + 12}px` }
-    }
+    : null
+})
+
+// Where the task bar shows, below the selection. It follows where zoom and
+// pan have taken the view, which a slow project draws a little later.
+const taskBarStyle = computed(() => {
+  const bounds = selectionBounds.value
+  const matrix = zoomPan.value?.matrix.value
+  if (bounds && matrix && !isPointerDown.value) {
+    const { x, y } = new Matrix(matrix).transform(bounds.bottomCenter)
+    return { left: `${x}px`, top: `${y + 12}px` }
   }
   return null
 })
