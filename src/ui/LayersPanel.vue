@@ -106,7 +106,11 @@ const rows = computed(() => {
   version.value
   const rows: Row[] = []
   const add = (item: Item, depth: number) => {
-    const canOpen = item instanceof Layer || item instanceof Group
+    // Layers and groups open, unless they are empty:
+    const canOpen = (
+      (item instanceof Layer || item instanceof Group) &&
+      item.children!.length > 0
+    )
     const isOpen = canOpen && (open.get(item.id) ?? item instanceof Layer)
     rows.push({ item, depth, canOpen, isOpen })
     if (isOpen) {
