@@ -19,7 +19,7 @@
           />
           <DockStack
             v-bind="getStackProps(entry)"
-            :style="{ flexGrow: entry.stack.size }"
+            :style="{ flexGrow: getShare(shown[side], entry) }"
             @select="showInFront(entry.stack, $event)"
             @collapse="entry.stack.isCollapsed = $event"
             @close="emit('close', $event)"
@@ -174,6 +174,16 @@ function getStacks(): Stack[] {
     ...sides.flatMap(side => shown.value[side]),
     ...shown.value.floating
   ].map(entry => entry.stack)
+}
+
+// A stack's share of its side's room, of the stacks that are open: these
+// fill the side also when their sizes are small numbers.
+function getShare(entries: Entry[], { stack }: Entry) {
+  const total = entries.reduce(
+    (total, { stack }) => total + (stack.isCollapsed ? 0 : stack.size),
+    0
+  )
+  return stack.size / total
 }
 
 // Whether the line between two stacks can't move, as one is collapsed:
