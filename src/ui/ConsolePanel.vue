@@ -110,10 +110,14 @@ label.entry {
   gap: 6px;
   margin: 0 8px 8px;
   padding: 0 8px;
-  border: 1px solid var(--edge);
   border-radius: var(--radius);
-  background: var(--sunken);
+  background: var(--field);
   font: 11px/1.5 var(--mono);
+}
+
+/* The whole entry is the field, so it shows the focus, not the text in it: */
+label.entry:focus-within {
+  box-shadow: inset 0 0 0 1px var(--accent);
 }
 
 label.entry span {
@@ -127,6 +131,7 @@ label.entry textarea {
   resize: none;
   outline: 0;
   background: none;
+  box-shadow: none;
   color: var(--text);
   font: inherit;
 }
