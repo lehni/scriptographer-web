@@ -51,11 +51,13 @@
             min="0"
             max="1"
             step="0.01"
-            :value="first.opacity"
+            :value="opacity === mixed ? 1 : opacity"
             @input="apply('opacity', getNumber($event))"
             @change="project.commit('Opacity')"
           />
-          <span class="value">{{ Math.round(first.opacity * 100) }}%</span>
+          <span class="value">
+            {{ opacity === mixed ? '—' : `${Math.round(opacity * 100)}%` }}
+          </span>
         </label>
       </div>
     </template>
@@ -72,25 +74,35 @@
         <button
           class="icon"
           :title="
-            target[paint.key] ? `Remove ${paint.label}` : `Add ${paint.label}`
+            style[paint.key] ? `Remove ${paint.label}` : `Add ${paint.label}`
           "
           @click="
-            set(paint.key, target[paint.key] ? null : '#000000', paint.label)
+            set(paint.key, style[paint.key] ? null : '#000000', paint.label)
           "
         >
-          <Icon :name="target[paint.key] ? 'close' : 'plus'" :size="14" />
+          <Icon :name="style[paint.key] ? 'close' : 'plus'" :size="14" />
         </button>
       </div>
-      <div v-if="target[paint.key]" class="row">
-        <input
-          type="color"
-          :value="toHex(target[paint.key])"
-          @input="apply(paint.key, getText($event))"
-          @change="commit(paint.label)"
-        />
+      <!-- Where the selected items differ, the fields show no value, and
+      setting one gives it to all: -->
+      <div v-if="style[paint.key]" class="row">
+        <label class="swatch" :class="{ mixed: style[paint.key] === mixed }">
+          <input
+            type="color"
+            :value="toHex(style[paint.key])"
+            @input="apply(paint.key, getText($event))"
+            @change="commit(paint.label)"
+          />
+          <span v-if="style[paint.key] === mixed">?</span>
+        </label>
         <input
           class="hex"
-          :value="toHex(target[paint.key]).slice(1).toUpperCase()"
+          :value="
+            style[paint.key] === mixed
+              ? ''
+              : toHex(style[paint.key]).slice(1).toUpperCase()
+          "
+          :placeholder="style[paint.key] === mixed ? '—' : ''"
           @change="set(paint.key, `#${getText($event)}`, paint.label)"
         />
         <template v-if="paint.key === 'strokeColor'">
@@ -100,7 +112,8 @@
             min="0"
             step="0.5"
             title="Stroke width"
-            :value="target.strokeWidth"
+            :value="style.strokeWidth === mixed ? '' : style.strokeWidth"
+            :placeholder="style.strokeWidth === mixed ? '—' : ''"
             @change="set('strokeWidth', getNumber($event), 'Stroke Width')"
           />
         </template>
@@ -114,6 +127,12 @@ import { computed } from 'vue'
 import { Rectangle } from 'paper/hosted'
 import type { Color, Item } from 'paper/hosted'
 import type { Project } from '../project/Project.ts'
+import {
+  getShared,
+  getStyle,
+  getStyleTargets,
+  mixed
+} from '../project/style.ts'
 import Icon from './Icon.vue'
 import { useProjectState } from './useProjectState.ts'
 
@@ -132,11 +151,16 @@ const items = computed(() => {
 })
 
 const first = computed(() => items.value[0])
-// What the paints show and change: the selection, or the style of new items.
-const target = computed(() => {
+// What the paints show: the selection's, or the style of new items.
+const style = computed(() => {
   version.value
-  return first.value ?? project.currentStyle
+  return {
+    fillColor: getStyle(project, 'fillColor'),
+    strokeColor: getStyle(project, 'strokeColor'),
+    strokeWidth: getStyle(project, 'strokeWidth')
+  }
 })
+const opacity = computed(() => getShared(items.value.map(item => item.opacity)))
 
 const bounds = computed(() =>
   items.value.reduce(
@@ -153,8 +177,9 @@ function round(value: number) {
   return Math.round(value * 100) / 100
 }
 
-function toHex(color: Color | null) {
-  return color ? color.toCSS(true) : '#000000'
+// Vue's templates widen `mixed` to any symbol:
+function toHex(color: Color | null | symbol) {
+  return color && typeof color !== 'symbol' ? color.toCSS(true) : '#000000'
 }
 
 function move(key: 'x' | 'y', value: number) {
@@ -177,10 +202,8 @@ function resize(key: 'width' | 'height', value: number) {
 
 // While a color or a slider is dragged, its changes wait for one step:
 function apply(key: keyof Item, value: unknown) {
-  for (const item of items.value.length
-    ? items.value
-    : [project.currentStyle]) {
-    ;(item as any)[key] = value
+  for (const target of getStyleTargets(project)) {
+    ;(target as any)[key] = value
   }
 }
 
@@ -255,6 +278,30 @@ function getNumber(event: Event) {
 
 .row input[type='range'] {
   flex: 1;
+}
+
+.swatch {
+  position: relative;
+  display: flex;
+}
+
+.swatch.mixed input {
+  opacity: 0;
+}
+
+.swatch.mixed {
+  border: 1px solid var(--edge);
+  border-radius: var(--radius);
+}
+
+.swatch span {
+  position: absolute;
+  inset: 0;
+  color: var(--muted);
+  font-weight: 600;
+  line-height: 24px;
+  text-align: center;
+  pointer-events: none;
 }
 
 .hex {
