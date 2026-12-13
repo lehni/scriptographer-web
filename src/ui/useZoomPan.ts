@@ -22,7 +22,12 @@ type GestureEvent = MouseEvent & { scale: number }
 // shows.
 const slowRedrawTime = 5
 // How long a gesture rests before a slow project is drawn again:
-const settleDelay = 120
+const settleDelay = 80
+// While a gesture goes on, a slow project is drawn again after this many
+// times its redraw's time, and this many milliseconds at least, so that the
+// picture gets sharp and its edges fill in without holding up the gesture:
+const redrawPause = 6
+const minRedrawPause = 50
 
 export function useZoomPan(
   view: View,
@@ -31,11 +36,18 @@ export function useZoomPan(
 ) {
   const document = element.ownerDocument
   const window = document.defaultView!
+  // Where the gestures are taken from and measured in: what holds the
+  // view's element, which itself moves and scales with slow projects.
+  const surface = element.parentElement ?? element
   // Where the gestures have taken the view. The view itself follows at
   // once if it draws fast. If not, the picture that it drew last is moved
-  // and scaled to there, and the view draws again when the gesture rests.
+  // and scaled to there, and the view draws again every now and then, and
+  // when the gesture rests.
   let target = view.matrix.clone()
   let isSlow = false
+  // When the view drew last, and how long that took:
+  let drawnAt = 0
+  let drawTime = 0
   let timer: ReturnType<typeof setTimeout> | null = null
   const zoom = shallowRef(view.zoom)
   const matrix = shallowRef(view.matrix.values)
@@ -52,7 +64,11 @@ export function useZoomPan(
     zoom.value = target.scaling.x
     matrix.value = target.values
     clearTimeout(timer ?? undefined)
-    if (isSlow) {
+    if (
+      isSlow &&
+      performance.now() - drawnAt <
+      Math.max(drawTime * redrawPause, minRedrawPause)
+    ) {
       element.style.transformOrigin = '0 0'
       element.style.transform = `matrix(${
         target
@@ -73,7 +89,11 @@ export function useZoomPan(
       view.matrix = target.clone()
       const start = performance.now()
       view.update()
-      isSlow = performance.now() - start >= slowRedraw
+      drawnAt = performance.now()
+      drawTime = drawnAt - start
+      // Once slow, a project counts as fast again only when it draws in
+      // half the time, so that it doesn't go back and forth:
+      isSlow = drawTime >= (isSlow ? slowRedraw / 2 : slowRedraw)
     }
     element.style.transform = ''
   }
@@ -115,7 +135,7 @@ export function useZoomPan(
   }
 
   function getPoint(event: MouseEvent): PointLike {
-    const { left, top } = element.getBoundingClientRect()
+    const { left, top } = surface.getBoundingClientRect()
     return [event.clientX - left, event.clientY - top]
   }
 
@@ -124,7 +144,7 @@ export function useZoomPan(
   // The wheel pans, and zooms with Cmd or Ctrl, which is also how browsers
   // report a pinch on a trackpad.
   useEventListener(
-    element,
+    surface,
     'wheel',
     (event: WheelEvent) => {
       event.preventDefault()
@@ -150,11 +170,11 @@ export function useZoomPan(
 
   // Safari reports a pinch as gesture events of its own:
   let gestureZoom = 1
-  useEventListener(element, 'gesturestart', (event: Event) => {
+  useEventListener(surface, 'gesturestart', (event: Event) => {
     event.preventDefault()
     gestureZoom = zoom.value
   })
-  useEventListener(element, 'gesturechange', (event: Event) => {
+  useEventListener(surface, 'gesturechange', (event: Event) => {
     event.preventDefault()
     const gesture = event as GestureEvent
     zoomTo(gestureZoom * gesture.scale ** cameraSpeed, getPoint(gesture))
@@ -198,7 +218,7 @@ export function useZoomPan(
 
   // Capture, so that tools don't take the press that pans:
   useEventListener(
-    element,
+    surface,
     'pointerdown',
     (event: PointerEvent) => {
       // Tools find their points in the view as it is drawn:
@@ -229,9 +249,11 @@ export function useZoomPan(
   return { zoom, matrix, zoomTo, fit }
 }
 
-// Where one wheel event takes the zoom. log1p dampens the large deltas of
-// mice while keeping the small ones of trackpads responsive.
+// Where one wheel event takes the zoom. The small deltas of a trackpad's
+// pinch zoom as the fingers move, by the factor that browsers mean them to
+// be. log1p dampens the large deltas of mice.
 function getWheelZoom(zoom: number, deltaY: number) {
-  const delta = Math.sign(deltaY) * Math.log1p(Math.abs(deltaY))
-  return zoom * 2 ** (-delta * 0.05 * cameraSpeed)
+  const delta = Math.abs(deltaY)
+  const steps = Math.min(delta / 100 / Math.LN2, Math.log1p(delta) * 0.05)
+  return zoom * 2 ** (-Math.sign(deltaY) * steps * cameraSpeed)
 }

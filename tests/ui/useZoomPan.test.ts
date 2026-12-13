@@ -94,6 +94,19 @@ describe('useZoomPan', () => {
       expect(element.style.transform).toBe('')
     })
 
+    it('draws again while the gesture goes on, after a pause', async () => {
+      sendWheel({ deltaX: 20, deltaY: 10 })
+      expect(view.matrix.values[4]).toBe(0)
+      await wait(60)
+      sendWheel({ deltaX: 20, deltaY: 10 })
+      expect(view.matrix.values[4]).toBe(-60)
+      expect(element.style.transform).toBe('')
+      // And not again right after:
+      sendWheel({ deltaX: 20, deltaY: 10 })
+      expect(view.matrix.values[4]).toBe(-60)
+      expect(zoomPan.matrix.value[4]).toBe(-90)
+    })
+
     it('draws at once when the pointer goes down', () => {
       sendWheel({ deltaX: 20, deltaY: 10 })
       expect(view.matrix.values).toEqual([2, 0, 0, 2, 0, 0])
