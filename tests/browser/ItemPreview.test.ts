@@ -43,6 +43,13 @@ describe('ItemPreview', () => {
     await wait(500)
     expect(root.textContent).toBe('')
     expect(getPixel()).toEqual([255, 0, 0, 255])
+    // The picture keeps off the edges, so that strokes there show whole:
+    const canvas = root.querySelector('canvas')!
+    expect([
+      ...canvas
+        .getContext('2d')!
+        .getImageData(1, canvas.height >> 1, 1, 1).data
+    ]).toEqual([0, 0, 0, 0])
     item.fillColor = 'blue'
     expect(project.commit('Fill')).toBe(true)
     version.value++

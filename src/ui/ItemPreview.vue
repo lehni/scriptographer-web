@@ -33,6 +33,8 @@ function schedule(draw: () => void) {
 
 const settleDelay = 300
 const size = 20
+// The room around the picture, for strokes at its edges to show whole:
+const margin = 2
 </script>
 
 <script setup lang="ts">
@@ -61,7 +63,7 @@ function draw() {
     const pixels = size * devicePixelRatio
     // Not inserted, so it is no change of the project:
     const raster = item.rasterize({
-      resolution: 72 * pixels / length,
+      resolution: 72 * (pixels - 2 * margin * devicePixelRatio) / length,
       insert: false
     })
     const source = raster.canvas!
