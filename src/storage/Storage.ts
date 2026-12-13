@@ -3,6 +3,8 @@ export type Kind = 'script' | 'project'
 export type Entry = { url: string; owner: string; modified: number }
 
 export const scriptsDirectory = 'scriptographer://local/scripts/'
+// The scripts that come with the app, which aren't stored:
+export const builtInDirectory = 'scriptographer://app/scripts/'
 export const projectsDirectory = 'scriptographer://local/projects/'
 
 // What a person owns, wherever it is kept: scripts and projects by URL, and

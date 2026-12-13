@@ -2,10 +2,11 @@
 // implementation of it in memory.
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { useScripts } from '../../src/scripts/useScripts.ts'
+import { isBuiltIn, useScripts } from '../../src/scripts/useScripts.ts'
 import { BrowserStorage } from '../../src/storage/BrowserStorage.ts'
 
 const directory = 'scriptographer://local/scripts/'
+const builtInDirectory = 'scriptographer://app/scripts/'
 const decoder = new TextDecoder()
 const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
 
@@ -93,41 +94,98 @@ describe('useScripts', () => {
     expect(await readStored(`${directory}b.js`)).toBe('b')
   })
 
-  it('runs the given scripts at startup until marked otherwise', async () => {
+  it('runs the scripts marked for it at startup', async () => {
     const scripts = useScripts(storage)
-    await scripts.load({ 'a.js': '', 'b.js': '', 'c.js': '' }, ['b.js', 'a.js'])
-    expect(scripts.startup.value).toEqual([
-      `${directory}b.js`,
-      `${directory}a.js`
-    ])
-    scripts.setStartup(`${directory}b.js`, false)
+    await scripts.load({ 'a.js': '', 'b.js': '', 'c.js': '' })
+    expect(scripts.startup.value).toEqual([])
+    scripts.setStartup(`${directory}b.js`, true)
     scripts.setStartup(`${directory}c.js`, true)
+    scripts.setStartup(`${directory}b.js`, false)
     await scripts.flush()
     const again = useScripts(storage)
-    await again.load({}, ['b.js'])
-    expect(again.startup.value).toEqual([
-      `${directory}a.js`,
-      `${directory}c.js`
-    ])
+    await again.load()
+    expect(again.startup.value).toEqual([`${directory}c.js`])
   })
 
   it('keeps the startup mark of renamed scripts, and drops removed ones', async () => {
     const scripts = useScripts(storage)
-    await scripts.load({ 'a.js': '', 'b.js': '' }, ['a.js', 'b.js'])
+    await scripts.load({ 'a.js': '', 'b.js': '' })
+    scripts.setStartup(`${directory}a.js`, true)
+    scripts.setStartup(`${directory}b.js`, true)
     const renamed = scripts.rename(`${directory}a.js`, 'Wobble')
     scripts.remove(`${directory}b.js`)
     expect(scripts.startup.value).toEqual([renamed])
   })
 
-  it('adds the given scripts when the storage has none', async () => {
+  it('adds the examples, and new ones later', async () => {
     const scripts = useScripts(storage)
-    await scripts.load({ 'Circles.js': 'Path.circle([0, 0], 10)' })
-    expect(scripts.read(`${directory}Circles.js`)).toBe(
-      'Path.circle([0, 0], 10)'
-    )
+    await scripts.load({ 'Circles.js': 'one' })
+    expect(scripts.read(`${directory}Circles.js`)).toBe('one')
     await scripts.flush()
     const again = useScripts(storage)
-    await again.load({ 'Other.js': '' })
-    expect(again.urls.value).toEqual([`${directory}Circles.js`])
+    await again.load({ 'Circles.js': 'one', 'Other.js': 'two' })
+    expect(again.urls.value).toEqual([
+      `${directory}Circles.js`,
+      `${directory}Other.js`
+    ])
+  })
+
+  it('updates the examples that the person did not change', async () => {
+    const scripts = useScripts(storage)
+    await scripts.load({ 'a.js': 'a1', 'b.js': 'b1', 'c.js': 'c1' })
+    scripts.write(`${directory}b.js`, 'mine')
+    scripts.remove(`${directory}c.js`)
+    await scripts.flush()
+    const again = useScripts(storage)
+    await again.load({ 'a.js': 'a2', 'b.js': 'b2', 'c.js': 'c2' })
+    expect(again.read(`${directory}a.js`)).toBe('a2')
+    expect(again.read(`${directory}b.js`)).toBe('mine')
+    expect(again.read(`${directory}c.js`)).toBeNull()
+    await again.flush()
+    expect(await readStored(`${directory}a.js`)).toBe('a2')
+    // And again from there:
+    const third = useScripts(storage)
+    await third.load({ 'a.js': 'a3', 'b.js': 'b3', 'c.js': 'c3' })
+    expect(third.read(`${directory}a.js`)).toBe('a3')
+    expect(third.urls.value).toEqual([`${directory}a.js`, `${directory}b.js`])
+  })
+
+  it('reads built-in scripts without storing or listing them', async () => {
+    const scripts = useScripts(storage, { 'Select.js': 'select' })
+    await scripts.load()
+    expect(scripts.builtIn).toEqual([`${builtInDirectory}Select.js`])
+    expect(scripts.read(`${builtInDirectory}Select.js`)).toBe('select')
+    expect(scripts.urls.value).toEqual([])
+    expect(isBuiltIn(scripts.builtIn[0])).toBe(true)
+    await scripts.flush()
+    expect(await storage.list('script')).toEqual([])
+  })
+
+  it('duplicates a built-in script as one of the person, once', async () => {
+    const scripts = useScripts(storage, { 'Select.js': 'select' })
+    await scripts.load()
+    const url = scripts.duplicate(scripts.builtIn[0])
+    expect(url).toBe(`${directory}Select.js`)
+    expect(scripts.read(url)).toBe('select')
+    scripts.write(url, 'mine')
+    expect(scripts.duplicate(scripts.builtIn[0])).toBe(url)
+    expect(scripts.read(url)).toBe('mine')
+  })
+
+  it('leaves the scripts of an older storage, but not at startup where built in', async () => {
+    const encoder = new TextEncoder()
+    await storage.write(`${directory}Select.js`, encoder.encode('old'))
+    await storage.write(`${directory}Wave.js`, encoder.encode('old wave'))
+    await storage.write(`${directory}Mine.js`, encoder.encode('mine'))
+    await storage.setSetting('startup', [
+      `${directory}Select.js`,
+      `${directory}Mine.js`
+    ])
+    const scripts = useScripts(storage, { 'Select.js': 'select' })
+    await scripts.load({ 'Wave.js': 'wave', 'Tree.js': 'tree' })
+    expect(scripts.read(`${directory}Select.js`)).toBe('old')
+    expect(scripts.read(`${directory}Wave.js`)).toBe('old wave')
+    expect(scripts.read(`${directory}Tree.js`)).toBeNull()
+    expect(scripts.startup.value).toEqual([`${directory}Mine.js`])
   })
 })

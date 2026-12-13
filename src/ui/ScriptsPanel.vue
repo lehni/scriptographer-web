@@ -48,6 +48,23 @@
           </button>
         </template>
       </li>
+      <!-- The scripts that come with the app, to read and to duplicate: -->
+      <li class="group" @click="isBuiltInOpen = !isBuiltInOpen">
+        <Icon name="chevron" :size="12" :class="{ open: isBuiltInOpen }" />
+        Built-in
+      </li>
+      <template v-if="isBuiltInOpen">
+        <li
+          v-for="url in scripts.builtIn"
+          :key="url"
+          class="built-in"
+          :class="{ selected: url === selected }"
+          @click="emit('select', url)"
+        >
+          <Icon name="tool" class="kind" />
+          <span class="name">{{ getFileName(url) }}</span>
+        </li>
+      </template>
     </ul>
     <template v-if="menu">
       <div
@@ -116,6 +133,7 @@ const emit = defineEmits<{
 }>()
 
 const renaming = ref<string | null>(null)
+const isBuiltInOpen = ref(false)
 // The context menu of a script, where it opened:
 const menu = ref<{ url: string; x: number; y: number } | null>(null)
 const nameInput = useTemplateRef<HTMLInputElement[]>('nameInput')
@@ -155,6 +173,21 @@ function finishRename(event: Event) {
 </script>
 
 <style scoped>
+li.group {
+  gap: 4px;
+  margin-top: 4px;
+  color: var(--faint);
+}
+
+li.group svg.open {
+  transform: rotate(90deg);
+}
+
+li.built-in {
+  padding-left: 22px;
+  color: var(--muted);
+}
+
 .scripts-panel {
   display: flex;
   flex-direction: column;

@@ -1,5 +1,6 @@
 import { reactive, shallowRef } from 'vue'
 import {
+  builtInDirectory,
   getFreeURL,
   scriptsDirectory as directory
 } from '../storage/Storage.ts'
@@ -9,10 +10,25 @@ const saveDelay = 500
 
 // The person's scripts, kept in memory, as Core's bundle reads the modules
 // that scripts import synchronously, and saved to the storage as they change.
-export function useScripts(storage: Storage) {
+// The scripts in `builtIn`, by name, come with the app: they can be read and
+// run, but not changed, and aren't stored.
+export function useScripts(
+  storage: Storage,
+  builtIn: Record<string, string> = {}
+) {
   // Reactive, so that what is derived from the sources follows edits:
   const sources = reactive(new Map<string, string>())
+  const builtInSources = new Map(
+    Object.entries(builtIn).map(([name, source]) => [
+      `${builtInDirectory}${name}`,
+      source
+    ])
+  )
   const urls = shallowRef<string[]>([])
+  // The examples that were added, by URL, as they were then, to tell the
+  // ones the person changed since. Null for those of older storages, of
+  // which this isn't known.
+  let examples: Record<string, string | null> = {}
   // The scripts that run when the app starts, in their order:
   const startup = shallowRef<string[]>([])
   // What waits to be saved, by URL: the timer, and the work once it runs.
@@ -44,15 +60,17 @@ export function useScripts(storage: Storage) {
     )
   }
 
-  // Adds the given scripts by name, the ones it doesn't have yet:
+  // Adds the given examples by name, the ones it doesn't have yet:
   function add(scripts: Record<string, string>) {
     const added = Object.entries(scripts)
       .map(([name, source]) => [`${directory}${name}`, source])
       .filter(([url]) => !sources.has(url))
     for (const [url, source] of added) {
       sources.set(url, source)
+      examples[url] = source
       save(url)
     }
+    track(storage.setSetting('examples', examples))
     update()
     return added.map(([url]) => url)
   }
@@ -64,30 +82,45 @@ export function useScripts(storage: Storage) {
 
   return {
     urls,
+    builtIn: [...builtInSources.keys()].sort(),
     startup,
     add,
 
-    // Loads the scripts of the storage, or adds the given ones, by name,
-    // when it has none yet. The scripts named in `startupNames` run at
-    // startup until the person marks others.
-    async load(
-      defaults: Record<string, string> = {},
-      startupNames: string[] = []
-    ) {
-      const entries = await storage.list('script', directory)
-      if (entries.length) {
-        for (const { url } of entries) {
-          sources.set(url, decoder.decode((await storage.read(url))!))
-        }
-        update()
-      } else {
-        add(defaults)
+    // Loads the scripts of the storage and brings the given examples, by
+    // name, up to date: new ones are added, and those that the person didn't
+    // change follow the app's. Removed ones stay removed.
+    async load(current: Record<string, string> = {}) {
+      for (const { url } of await storage.list('script', directory)) {
+        sources.set(url, decoder.decode((await storage.read(url))!))
       }
-      const marked = (await storage.getSetting('startup')) as
-        string[] | undefined
-      startup.value = (
-        marked ?? startupNames.map(name => `${directory}${name}`)
-      ).filter(url => sources.has(url))
+      const stored = (await storage.getSetting('examples')) as
+        typeof examples | undefined
+      const marked = ((await storage.getSetting('startup')) ?? []) as string[]
+      // A storage with scripts but no record of the examples is from before
+      // there was one:
+      const isOld = !stored && sources.size > 0
+      examples = stored ?? {}
+      for (const [name, source] of Object.entries(current)) {
+        const url = `${directory}${name}`
+        if (isOld) {
+          examples[url] = sources.get(url) === source ? source : null
+        } else if (
+          url in examples
+            ? sources.get(url) === examples[url]
+            : !sources.has(url)
+        ) {
+          sources.set(url, source)
+          examples[url] = source
+          save(url)
+        }
+      }
+      track(storage.setSetting('examples', examples))
+      update()
+      // Older storages hold copies of what is built in now, which ran at
+      // startup: the built-in ones do so in their place.
+      startup.value = marked.filter(
+        url => sources.has(url) && !(isOld && getFileName(url) in builtIn)
+      )
     },
 
     setStartup(url: string, isStartup: boolean) {
@@ -96,7 +129,19 @@ export function useScripts(storage: Storage) {
     },
 
     read(url: string) {
-      return sources.get(url) ?? null
+      return sources.get(url) ?? builtInSources.get(url) ?? null
+    },
+
+    // The person's own copy of a built-in script, by the same name, made
+    // when there is none yet:
+    duplicate(url: string) {
+      const to = `${directory}${getFileName(url)}`
+      if (!sources.has(to)) {
+        sources.set(to, builtInSources.get(url)!)
+        save(to)
+        update()
+      }
+      return to
     },
 
     write(url: string, source: string) {
@@ -163,6 +208,10 @@ export function useScripts(storage: Storage) {
 }
 
 export type Scripts = ReturnType<typeof useScripts>
+
+export function isBuiltIn(url: string) {
+  return url.startsWith(builtInDirectory)
+}
 
 // The file name of a script's URL, as people see it:
 export function getFileName(url: string) {

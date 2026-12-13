@@ -1,26 +1,27 @@
 <template>
   <nav class="tool-rail">
-    <button
-      v-for="(url, index) in tools"
-      :key="url"
-      :class="{ active: url === tool }"
-      :title="
-        index < 9 ? `${getScriptName(url)} (${index + 1})` : getScriptName(url)
-      "
-      @click="emit('pick', url)"
-    >
-      <Icon
-        v-if="icons[getScriptName(url)]"
-        :name="icons[getScriptName(url)]"
-        :size="18"
-      />
-      <template v-else>{{ getScriptName(url).slice(0, 2) }}</template>
-    </button>
+    <template v-for="(entry, index) in entries" :key="entry.url">
+      <!-- The person's tools come after the basic ones: -->
+      <hr v-if="index && !entry.basic && entries[index - 1].basic" />
+      <button
+        :class="{ active: entry.url === tool }"
+        :title="
+          entry.basic
+            ? `${entry.name} (${entry.basic.key.toUpperCase()})`
+            : entry.name
+        "
+        @click="emit('pick', entry.url)"
+      >
+        <Icon v-if="entry.basic" :name="entry.basic.icon" :size="18" />
+        <template v-else>{{ entry.name.slice(0, 2) }}</template>
+      </button>
+    </template>
     <slot />
   </nav>
 </template>
 
 <script setup lang="ts">
+import { computed } from 'vue'
 import { onKeyStroke } from '@vueuse/core'
 import { getScriptName } from '../scripts/useScripts.ts'
 import { isEditing } from './dom.ts'
@@ -35,37 +36,66 @@ const { tools, tool } = defineProps<{
 
 const emit = defineEmits<{ pick: [url: string] }>()
 
-// The icons of the basic tools, by their scripts' names. Other tools show
-// the start of theirs, until scripts can give their tools an icon:
-const icons: Record<string, Name> = {
-  Select: 'pointer',
-  Rectangle: 'shape',
-  Ellipse: 'ellipse',
-  Line: 'line',
-  Pen: 'pen',
-  Text: 'text'
+// The icons and keys of the basic tools, by their scripts' names and in
+// their order. Other tools show the start of their name and have no key,
+// until scripts can give their tools those.
+const basics: Record<string, { icon: Name; key: string }> = {
+  Select: { icon: 'pointer', key: 'v' },
+  Rectangle: { icon: 'shape', key: 'r' },
+  Ellipse: { icon: 'ellipse', key: 'e' },
+  Line: { icon: 'line', key: 'l' },
+  Pen: { icon: 'pen', key: 'p' },
+  Text: { icon: 'text', key: 't' }
+}
+const names = Object.keys(basics)
+
+// The basic tools first, then the others as they were installed:
+const entries = computed(() =>
+  tools
+    .map(url => {
+      const name = getScriptName(url)
+      return {
+        url,
+        name,
+        basic: basics[name] as (typeof basics)[string] | undefined
+      }
+    })
+    .sort((a, b) => getOrder(a.name) - getOrder(b.name))
+)
+
+function getOrder(name: string) {
+  const index = names.indexOf(name)
+  return index < 0 ? names.length : index
 }
 
-// The number keys pick the tools, outside of fields:
+// Their keys pick the basic tools, outside of fields:
 onKeyStroke(
   event => (
-    /^[1-9]$/.test(event.key) &&
     !event.metaKey &&
     !event.ctrlKey &&
-    !event.shiftKey &&
+    !event.altKey &&
     !isEditing(event.target)
   ),
   event => {
-    const url = tools[+event.key - 1]
-    if (url) {
+    const entry = entries.value.find(
+      ({ basic }) => basic?.key === event.key.toLowerCase()
+    )
+    if (entry) {
       event.preventDefault()
-      emit('pick', url)
+      emit('pick', entry.url)
     }
   }
 )
 </script>
 
 <style scoped>
+hr {
+  width: 20px;
+  margin: 4px 0;
+  border: 0;
+  border-top: 1px solid var(--edge);
+}
+
 .tool-rail {
   display: flex;
   flex-direction: column;

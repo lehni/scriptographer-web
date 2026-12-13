@@ -115,6 +115,8 @@
             :url="selected"
             :source="scripts.read(selected) ?? ''"
             :is-running="running.includes(selected)"
+            :is-built-in="isBuiltIn(selected)"
+            @duplicate="edit(scripts.duplicate(selected))"
             @change="scripts.write(selected, $event)"
             @run="run(selected)"
             @stop="stop(selected)"
@@ -206,12 +208,13 @@ import { ScriptRunner } from './scripts/ScriptRunner.ts'
 import {
   getFileName,
   getScriptName,
+  isBuiltIn,
   useScripts
 } from './scripts/useScripts.ts'
 import { scope } from './scope.ts'
 import { downloadFile } from './ui/dom.ts'
 import { BrowserStorage } from './storage/BrowserStorage.ts'
-import { projectsDirectory } from './storage/Storage.ts'
+import { builtInDirectory, projectsDirectory } from './storage/Storage.ts'
 import AppMenu from './ui/AppMenu.vue'
 import CommandPalette from './ui/CommandPalette.vue'
 import type { Command } from './ui/CommandPalette.vue'
@@ -239,29 +242,33 @@ import ToolRail from './ui/ToolRail.vue'
 
 const storage = new BrowserStorage()
 const output = new Console()
-const scripts = useScripts(storage)
-const examples = import.meta.glob<string>('./scripts/examples/*.js', {
-  query: '?raw',
-  import: 'default',
-  eager: true
-})
-// The examples by file name, for a start and to add back:
-const exampleScripts = Object.fromEntries(
-  Object.entries(examples).map(([path, source]) => [
-    path.split('/').at(-1)!,
-    source
-  ])
+// The scripts that come with the app, by file name: the basic tools, which
+// are built in and always run, and the examples, which become the person's.
+const byName = (sources: Record<string, string>) =>
+  Object.fromEntries(
+    Object.entries(sources).map(([path, source]) => [
+      path.split('/').at(-1)!,
+      source
+    ])
+  )
+// Vite takes the options of each glob as a literal:
+const exampleScripts = byName(
+  import.meta.glob<string>('./scripts/examples/*.js', {
+    query: '?raw',
+    import: 'default',
+    eager: true
+  })
 )
-// The examples that make the basic tools, running at startup until the
-// person marks others:
-const startupScripts = [
-  'Select.js',
-  'Rectangle.js',
-  'Ellipse.js',
-  'Line.js',
-  'Pen.js',
-  'Text.js'
-]
+const scripts = useScripts(
+  storage,
+  byName(
+    import.meta.glob<string>('./scripts/tools/*.js', {
+      query: '?raw',
+      import: 'default',
+      eager: true
+    })
+  )
+)
 
 const root = shallowRef<Root>()
 const projectURL = ref(`${projectsDirectory}Untitled`)
@@ -272,6 +279,8 @@ const selected = ref<string | null>(null)
 const project = shallowRef<Project>()
 const runner = shallowRef<ScriptRunner>()
 const running = computed(() => runner.value?.running.value ?? [])
+// The built-in scripts always run:
+const stoppable = computed(() => running.value.filter(url => !isBuiltIn(url)))
 const tools = computed(() => runner.value?.tools.value ?? [])
 const tool = computed(() => runner.value?.tool.value ?? null)
 // The scripts' palettes, by their script's URL and their title:
@@ -330,7 +339,7 @@ let core: Core
 Promise.all([
   storage.getSetting('project'),
   storage.getSetting('layout'),
-  scripts.load(exampleScripts, startupScripts)
+  scripts.load(exampleScripts)
 ]).then(async ([url, stored]) => {
   if (stored) {
     Object.assign(layout, stored as Layout)
@@ -452,6 +461,7 @@ async function onLoadProject(loaded: Project) {
   // The scripts marked to run at startup install their tools, of which the
   // one used last is picked again:
   const tool = (await storage.getSetting('tool')) as string | undefined
+  await Promise.all(scripts.builtIn.map(run))
   await Promise.all(scripts.startup.value.map(run))
   const { tools } = runner.value
   runner.value.pick(
@@ -476,7 +486,18 @@ function answer(values: Record<string, unknown> | null) {
   }
 }
 
+// The built-in script that one of the person's stands in for while it
+// runs: the one of its name.
+function getBuiltIn(url: string) {
+  const builtIn = `${builtInDirectory}${getFileName(url)}`
+  return !isBuiltIn(url) && scripts.builtIn.includes(builtIn) ? builtIn : null
+}
+
 function run(url: string) {
+  const builtIn = getBuiltIn(url)
+  if (builtIn) {
+    runner.value?.stop(builtIn)
+  }
   return runner.value?.run(url, scripts.read(url) ?? '')
 }
 
@@ -588,7 +609,7 @@ const appCommands = computed<Command[][]>(() => [
     {
       label: 'Stop Running Scripts',
       icon: 'stop',
-      run: () => runner.value?.stopAll()
+      run: () => stoppable.value.forEach(stop)
     },
     {
       label: 'Add missing example scripts',
@@ -609,7 +630,7 @@ const commands = computed<Command[]>(() => [
     icon: 'code' as const,
     run: () => edit(url)
   })),
-  ...running.value.map(url => ({
+  ...stoppable.value.map(url => ({
     label: `Stop ${getFileName(url)}`,
     icon: 'stop' as const,
     run: () => stop(url)
@@ -625,6 +646,10 @@ function evaluate(code: string) {
 
 function stop(url: string) {
   runner.value?.stop(url)
+  const builtIn = getBuiltIn(url)
+  if (builtIn) {
+    run(builtIn)
+  }
 }
 
 onKeyStroke(

@@ -8,7 +8,14 @@
       <button class="icon" title="Download" @click="emit('download')">
         <Icon name="download" :size="14" />
       </button>
-      <button v-if="isRunning" title="Stop" @click="emit('stop')">
+      <button
+        v-if="isBuiltIn"
+        title="Make a copy of your own, which stands in for this one while it runs"
+        @click="emit('duplicate')"
+      >
+        Duplicate to Edit
+      </button>
+      <button v-else-if="isRunning" title="Stop" @click="emit('stop')">
         <Icon name="stop" :size="14" /> Stop
       </button>
       <button v-else class="primary" title="Run (⌘↩)" @click="emit('run')">
@@ -34,15 +41,18 @@ import { tags } from '@lezer/highlight'
 import { basicSetup } from 'codemirror'
 import Icon from './Icon.vue'
 
-const { url, source, isRunning } = defineProps<{
+const { url, source, isRunning, isBuiltIn } = defineProps<{
   url: string
   source: string
   isRunning: boolean
+  // Built-in scripts can be read, but not changed, run or stopped:
+  isBuiltIn?: boolean
 }>()
 
 const emit = defineEmits<{
   change: [source: string]
   run: []
+  duplicate: []
   stop: []
   download: []
   share: []
@@ -69,6 +79,7 @@ onMounted(() => {
         basicSetup,
         javascript(),
         syntaxHighlighting(highlightStyle),
+        EditorState.readOnly.of(isBuiltIn),
         EditorState.tabSize.of(2),
         indentUnit.of('  '),
         EditorView.updateListener.of(update => {
