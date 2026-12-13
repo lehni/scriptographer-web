@@ -197,7 +197,7 @@ li.built-in {
 ul {
   flex: 1;
   margin: 0;
-  padding: 6px;
+  padding: 2px 8px 8px;
   overflow: auto;
   list-style: none;
 }
@@ -206,8 +206,8 @@ li {
   display: flex;
   align-items: center;
   gap: 6px;
-  height: 28px;
-  padding: 0 2px 0 8px;
+  height: 30px;
+  padding: 0 4px 0 10px;
   border-radius: var(--radius);
   cursor: default;
 }

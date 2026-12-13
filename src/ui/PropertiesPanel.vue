@@ -5,7 +5,7 @@
         {{ items.length === 1 ? getName(first) : `${items.length} items` }}
       </div>
       <div class="group">
-        <div class="label">Position</div>
+        <div class="label">Position and Size</div>
         <div class="fields">
           <label class="field">
             <span>X</span>
@@ -43,24 +43,27 @@
           </label>
         </div>
       </div>
-      <div class="group">
+      <div class="group fields">
         <div class="label">Opacity</div>
-        <label class="row">
+        <div class="label">Blend Mode</div>
+        <label class="field">
+          <span>%</span>
           <input
-            type="range"
+            type="number"
             min="0"
-            max="1"
-            step="0.01"
-            :value="opacity === mixed ? 1 : opacity"
-            @input="apply('opacity', getNumber($event))"
-            @change="project.commit('Opacity')"
+            max="100"
+            :value="opacity === mixed ? '' : Math.round(opacity * 100)"
+            :placeholder="opacity === mixed ? '—' : ''"
+            @change="
+              set(
+                'opacity',
+                Math.min(Math.max(getNumber($event), 0), 100) / 100,
+                'Opacity'
+              )
+            "
           />
-          <span class="value">
-            {{ opacity === mixed ? '—' : `${Math.round(opacity * 100)}%` }}
-          </span>
         </label>
         <select
-          class="blend"
           title="Blend mode"
           :value="blendMode === mixed ? '' : blendMode"
           @change="set('blendMode', getText($event), 'Blend Mode')"
@@ -80,7 +83,7 @@
       </p>
     </template>
     <div v-for="paint in paints" :key="paint.key" class="group">
-      <div class="label">
+      <div class="title">
         {{ paint.label }}
         <button
           class="icon"
@@ -194,7 +197,10 @@ const blendMode = computed(() => {
   version.value
   return getShared(items.value.map(item => item.blendMode))
 })
-const opacity = computed(() => getShared(items.value.map(item => item.opacity)))
+const opacity = computed(() => {
+  version.value
+  return getShared(items.value.map(item => item.opacity))
+})
 
 const bounds = computed(() =>
   items.value.reduce(
@@ -271,27 +277,50 @@ function getNumber(event: Event) {
 
 <style scoped>
 .group {
-  padding: 4px 12px 10px;
-  border-bottom: 1px solid var(--divider);
+  padding: 4px 14px 12px;
+  border-top: 1px solid var(--divider);
 }
 
-.group:last-child {
-  border-bottom: none;
+.section-title + .group {
+  border-top: none;
+}
+
+.title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 30px;
+  margin-right: -6px;
+  font-weight: 600;
+}
+
+/* A paint that isn't set is its title alone, dimmed: */
+.title:last-child {
+  margin-bottom: -8px;
+  color: var(--label);
 }
 
 .label {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: 26px;
-  color: var(--muted);
-  font-weight: 500;
+  height: 24px;
+  color: var(--label);
+  font-size: 11px;
 }
 
 .fields {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 6px;
+  gap: 6px 8px;
+}
+
+.group.fields .label {
+  margin-bottom: -6px;
+}
+
+.fields select {
+  min-width: 0;
 }
 
 .field {
@@ -303,18 +332,18 @@ function getNumber(event: Event) {
   position: absolute;
   top: 0;
   left: 0;
-  width: 22px;
+  width: 24px;
   line-height: 26px;
-  color: var(--disabled);
-  font-size: 9px;
-  font-weight: 600;
+  color: var(--label);
+  font-size: 10px;
+  font-weight: 500;
   text-align: center;
   pointer-events: none;
 }
 
 .field input {
   width: 100%;
-  padding-left: 22px;
+  padding-left: 24px;
   font-variant-numeric: tabular-nums;
 }
 
@@ -322,10 +351,6 @@ function getNumber(event: Event) {
   display: flex;
   align-items: center;
   gap: 6px;
-}
-
-.row input[type='range'] {
-  flex: 1;
 }
 
 .swatch {
@@ -338,8 +363,8 @@ function getNumber(event: Event) {
 }
 
 .swatch.mixed {
-  border: 1px solid var(--edge);
   border-radius: var(--radius);
+  background: var(--field);
 }
 
 .swatch span {
@@ -352,11 +377,6 @@ function getNumber(event: Event) {
   pointer-events: none;
 }
 
-.blend {
-  width: 100%;
-  margin-top: 6px;
-}
-
 .hex {
   flex: 1;
   min-width: 0;
@@ -366,12 +386,6 @@ function getNumber(event: Event) {
 
 .width {
   width: 56px;
-}
-
-.value {
-  width: 36px;
-  text-align: right;
-  font-variant-numeric: tabular-nums;
 }
 
 .empty {
