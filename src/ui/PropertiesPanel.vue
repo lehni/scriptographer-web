@@ -44,7 +44,7 @@
         </div>
       </div>
       <div class="group">
-        <div class="label">Layer</div>
+        <div class="label">Opacity</div>
         <label class="row">
           <input
             type="range"
