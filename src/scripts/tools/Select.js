@@ -4,7 +4,7 @@
 var mode, marquee
 
 function onMouseDown(event) {
-  var hit = project.hitTest(event.point, { fill: true, stroke: true, tolerance: 4 })
+  var hit = project.hitTest(event.point, { fill: true, stroke: true })
   // The item at the top, below its layer:
   var item = hit && hit.item
   while (item && !(item.parent instanceof Layer)) {
