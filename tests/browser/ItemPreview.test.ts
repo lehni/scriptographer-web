@@ -51,4 +51,26 @@ describe('ItemPreview', () => {
     // Drawing the picture changed nothing in the project:
     expect(project.commit('None')).toBe(false)
   })
+
+  it('draws nothing while changes keep coming', async () => {
+    scope.activate()
+    new Project(undefined, document.createElement('canvas'))
+    const item = Path.rectangle({
+      point: [0, 0],
+      size: [100, 50],
+      fillColor: 'red'
+    })
+    const version = ref(0)
+    app = createApp(() =>
+      h(ItemPreview, { item, version: version.value }, () => 'fallback')
+    )
+    app.mount(root)
+    for (let i = 0; i < 8; i++) {
+      await wait(100)
+      version.value++
+    }
+    expect(root.textContent).toBe('fallback')
+    await wait(500)
+    expect(root.textContent).toBe('')
+  })
 })

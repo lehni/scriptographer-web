@@ -22,12 +22,15 @@ function drawNext() {
   }
 }
 
+// Each change puts the drawing off again, so that nothing is drawn while
+// something is dragged or animates: drawing a layer's picture takes as long
+// as drawing the layer.
 function schedule(draw: () => void) {
   waiting.add(draw)
-  timer ??= setTimeout(drawNext, settleDelay)
+  clearTimeout(timer ?? undefined)
+  timer = setTimeout(drawNext, settleDelay)
 }
 
-// Previews follow changes once they settle, not while something animates:
 const settleDelay = 300
 const size = 20
 </script>
