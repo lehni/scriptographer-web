@@ -8,13 +8,14 @@
 </span></pre>
     <label class="entry">
       <span>›</span>
-      <input
+      <textarea
         v-model="code"
+        :rows="Math.min(code.split('\n').length, 8)"
         spellcheck="false"
-        placeholder="Type code to run, ↑ for earlier"
-        @keydown.enter="evaluate"
-        @keydown.up.prevent="recall(-1)"
-        @keydown.down.prevent="recall(1)"
+        placeholder="Type code to run: ⇧↩ for a new line, ↑ for earlier"
+        @keydown.enter.exact.prevent="evaluate"
+        @keydown.up="recall(-1, $event)"
+        @keydown.down="recall(1, $event)"
       />
     </label>
   </section>
@@ -44,9 +45,17 @@ function evaluate() {
   }
 }
 
-function recall(step: number) {
-  recalled = Math.min(Math.max(recalled + step, 0), typed.length)
-  code.value = typed[recalled] ?? ''
+// The arrows recall from the first and the last line, and move the caret
+// between the others:
+function recall(step: number, event: KeyboardEvent) {
+  const { value, selectionStart } = event.target as HTMLTextAreaElement
+  const rest =
+    step < 0 ? value.slice(0, selectionStart) : value.slice(selectionStart)
+  if (!rest.includes('\n')) {
+    event.preventDefault()
+    recalled = Math.min(Math.max(recalled + step, 0), typed.length)
+    code.value = typed[recalled] ?? ''
+  }
 }
 
 const text = useTemplateRef('text')
@@ -97,7 +106,7 @@ pre {
 
 label.entry {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 6px;
   margin: 0 8px 8px;
   padding: 0 8px;
@@ -107,10 +116,15 @@ label.entry {
   font: 11px/1.5 var(--mono);
 }
 
-label.entry input {
+label.entry span {
+  line-height: 24px;
+}
+
+label.entry textarea {
   flex: 1;
-  height: 24px;
+  padding: 4px 0;
   border: 0;
+  resize: none;
   outline: 0;
   background: none;
   color: var(--text);
