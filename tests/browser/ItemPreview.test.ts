@@ -1,0 +1,54 @@
+import { afterEach, describe, expect, it } from 'vitest'
+import { createApp, h, ref } from 'vue'
+import type { App } from 'vue'
+import { Path } from 'paper/hosted'
+import { Project } from '../../src/project/Project.ts'
+import { scope } from '../../src/scope.ts'
+import ItemPreview from '../../src/ui/ItemPreview.vue'
+
+const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
+
+describe('ItemPreview', () => {
+  let app: App
+  const root = document.body.appendChild(document.createElement('div'))
+
+  function getPixel() {
+    const canvas = root.querySelector('canvas')!
+    const { width, height } = canvas
+    return [
+      ...canvas
+        .getContext('2d')!
+        .getImageData(width >> 1, height >> 1, 1, 1).data
+    ]
+  }
+
+  afterEach(() => app.unmount())
+
+  it('draws the item once things settle, and again after a change', async () => {
+    scope.activate()
+    const project = new Project(undefined, document.createElement('canvas'))
+    const item = Path.rectangle({
+      point: [0, 0],
+      size: [100, 50],
+      fillColor: 'red',
+      strokeColor: null
+    })
+    project.commit('Draw')
+    const version = ref(0)
+    app = createApp(() =>
+      h(ItemPreview, { item, version: version.value }, () => 'fallback')
+    )
+    app.mount(root)
+    expect(root.textContent).toBe('fallback')
+    await wait(500)
+    expect(root.textContent).toBe('')
+    expect(getPixel()).toEqual([255, 0, 0, 255])
+    item.fillColor = 'blue'
+    expect(project.commit('Fill')).toBe(true)
+    version.value++
+    await wait(500)
+    expect(getPixel()).toEqual([0, 0, 255, 255])
+    // Drawing the picture changed nothing in the project:
+    expect(project.commit('None')).toBe(false)
+  })
+})

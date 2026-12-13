@@ -41,7 +41,9 @@
             <Icon name="chevron" :size="12" />
           </button>
           <span v-else class="disclosure" />
-          <Icon :name="getIcon(row.item)" class="kind" />
+          <ItemPreview :item="row.item" :version="version">
+            <Icon :name="getIcon(row.item)" class="kind" />
+          </ItemPreview>
           <input
             v-if="renaming === row.item"
             class="name"
@@ -69,6 +71,7 @@ import type { Item } from 'paper/hosted'
 import { toggleLock } from '../project/edit.ts'
 import type { Project } from '../project/Project.ts'
 import Icon from './Icon.vue'
+import ItemPreview from './ItemPreview.vue'
 import type { Name } from './Icon.vue'
 import { useProjectState } from './useProjectState.ts'
 
