@@ -6,8 +6,10 @@ import {
   copy,
   deleteSelection,
   duplicate,
+  getSelectionIn,
   group,
   lock,
+  moveItems,
   nudge,
   paste,
   selectAll,
@@ -175,5 +177,24 @@ describe('edit', () => {
 
   it('copies nothing without a selection', () => {
     expect(copy(project)).toBeNull()
+  })
+
+  it('moves the selected items of a layer to another, in their order', () => {
+    const from = project.activeLayer
+    const to = new Layer()
+    from.activate()
+    a.selected = c.selected = true
+    expect(getSelectionIn(project, from)).toEqual([a, c])
+    expect(getSelectionIn(project, to)).toEqual([])
+    moveItems(project, getSelectionIn(project, from), to, 'into')
+    expect(to.children).toEqual([a, c])
+    expect(from.children).toEqual([b])
+    expect(getSelectionIn(project, to)).toEqual([a, c])
+    moveItems(project, [a, c], b, 'above')
+    expect(from.children).toEqual([b, a, c])
+    moveItems(project, [a, c], b, 'below')
+    expect(from.children).toEqual([a, c, b])
+    project.undo()
+    expect(from.children!.map(item => item.id)).toEqual([b.id, a.id, c.id])
   })
 })

@@ -25,11 +25,11 @@
           :style="{ paddingLeft: `${8 + row.depth * 16}px` }"
           :draggable="!(row.item instanceof Layer) && renaming !== row.item"
           @click="onClick(row.item, $event)"
-          @dragstart="dragged = row.item"
+          @dragstart="dragged = [row.item]"
           @dragover.prevent="onDragOver(row.item, $event)"
           @dragleave="dropTarget = null"
           @drop.prevent="onDrop"
-          @dragend="dragged = dropTarget = null"
+          @dragend="stopDrag"
         >
           <button
             v-if="row.canOpen"
@@ -57,6 +57,15 @@
           <span v-else class="name" @dblclick.stop="renaming = row.item">
             {{ getName(row.item) }}
           </span>
+          <!-- Marks layers and groups with selected items, which it moves
+          when dragged to another: -->
+          <span
+            v-if="row.canOpen && getSelectionIn(project, row.item).length"
+            class="selection"
+            title="Drag to move the selected items"
+            draggable="true"
+            @dragstart.stop="dragged = getSelectionIn(project, row.item)"
+          />
           <ItemToggles :item="row.item" @toggle="toggle" />
         </li>
       </template>
@@ -68,7 +77,7 @@
 import { computed, defineComponent, h, reactive, shallowRef } from 'vue'
 import { Group, Layer } from 'paper/hosted'
 import type { Item } from 'paper/hosted'
-import { toggleLock } from '../project/edit.ts'
+import { getSelectionIn, moveItems, toggleLock } from '../project/edit.ts'
 import type { Project } from '../project/Project.ts'
 import Icon from './Icon.vue'
 import ItemPreview from './ItemPreview.vue'
@@ -100,7 +109,7 @@ const version = useProjectState(project)
 // Which layers and groups show their items, by id: layers do by default.
 const open = reactive(new Map<number, boolean>())
 const renaming = shallowRef<Item | null>(null)
-const dragged = shallowRef<Item | null>(null)
+const dragged = shallowRef<Item[]>([])
 const dropTarget = shallowRef<Item | null>(null)
 const dropAt = shallowRef<'above' | 'below' | 'into'>('above')
 
@@ -231,8 +240,11 @@ function rename(item: Item, event: Event) {
 // Items drop above or below others, and into layers and groups, at their
 // top:
 function onDragOver(target: Item, event: DragEvent) {
-  const item = dragged.value
-  if (item && target !== item && !target.isDescendant(item)) {
+  const items = dragged.value
+  if (
+    items.length &&
+    items.every(item => target !== item && !target.isDescendant(item))
+  ) {
     const { top, height } = (
       event.currentTarget as Element
     ).getBoundingClientRect()
@@ -258,19 +270,16 @@ function onDragOver(target: Item, event: DragEvent) {
 }
 
 function onDrop() {
-  const item = dragged.value
   const target = dropTarget.value
-  if (item && target) {
-    if (dropAt.value === 'into') {
-      target.addChild(item)
-    } else if (dropAt.value === 'above') {
-      item.insertAbove(target)
-    } else {
-      item.insertBelow(target)
-    }
-    project.commit('Arrange')
+  if (dragged.value.length && target) {
+    moveItems(project, dragged.value, target, dropAt.value)
   }
-  dragged.value = dropTarget.value = null
+  stopDrag()
+}
+
+function stopDrag() {
+  dragged.value = []
+  dropTarget.value = null
 }
 </script>
 
@@ -284,7 +293,7 @@ function onDrop() {
 ul {
   flex: 1;
   margin: 0;
-  padding: 6px;
+  padding: 2px 8px 8px;
   overflow: auto;
   list-style: none;
 }
@@ -293,8 +302,8 @@ li {
   display: flex;
   align-items: center;
   gap: 6px;
-  height: 28px;
-  padding: 0 2px 0 8px;
+  height: 30px;
+  padding: 0 4px 0 10px;
   border-radius: var(--radius);
   cursor: default;
 }
@@ -334,7 +343,6 @@ input.name {
   height: 22px;
   margin-left: -4px;
   padding: 0 4px;
-  border: 1px solid var(--accent);
   border-radius: 4px;
   background: var(--sunken);
   font: inherit;
@@ -354,6 +362,16 @@ li.drop-into {
 
 .kind {
   color: var(--muted);
+}
+
+.selection {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin: 0 4px;
+  border-radius: 2px;
+  background: var(--accent);
+  cursor: grab;
 }
 
 .name {

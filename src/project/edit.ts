@@ -163,6 +163,33 @@ export function getSelection(project: Project): Item[] {
   )
 }
 
+// The selected items inside the given layer or group:
+export function getSelectionIn(project: Project, container: Item): Item[] {
+  return getSelection(project).filter(item => item.isDescendant(container))
+}
+
+// Moves the items into the given layer or group, at its top, or above or
+// below the given item, keeping their order:
+export function moveItems(
+  project: Project,
+  items: Item[],
+  target: Item,
+  at: 'into' | 'above' | 'below'
+) {
+  if (at === 'into') {
+    target.addChildren(items)
+  } else if (at === 'above') {
+    for (const item of items.toReversed()) {
+      item.insertAbove(target)
+    }
+  } else {
+    for (const item of items) {
+      item.insertBelow(target)
+    }
+  }
+  project.commit('Arrange')
+}
+
 function hasSelectedParent(item: Item) {
   for (let parent = item.parent; parent; parent = parent.parent) {
     if (parent.selected && !(parent instanceof Layer)) {
