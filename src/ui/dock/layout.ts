@@ -4,8 +4,14 @@
 
 export type Side = 'left' | 'right' | 'bottom'
 
-// Panels that share a place as tabs, with its share of the side's length:
-export type Stack = { panels: string[]; active: string; size: number }
+// Panels that share a place as tabs, with its share of the side's length.
+// Collapsed, it shows its tabs only.
+export type Stack = {
+  panels: string[]
+  active: string
+  size: number
+  isCollapsed?: boolean
+}
 
 export type Layout = {
   // The sides' widths, or height at the bottom, and their stacks in order:
@@ -89,7 +95,13 @@ export function movePanel(layout: Layout, panel: string, place: Place) {
     }
     layout.floating = layout.floating.filter(hasPanels)
   }
-  findStack(layout, panel)!.active = panel
+  showInFront(findStack(layout, panel)!, panel)
+}
+
+// Shows a panel of a stack, which opens a collapsed one:
+export function showInFront(stack: Stack, panel: string) {
+  stack.active = panel
+  stack.isCollapsed = false
 }
 
 export function setHidden(layout: Layout, panel: string, isHidden: boolean) {
@@ -99,7 +111,7 @@ export function setHidden(layout: Layout, panel: string, isHidden: boolean) {
   } else {
     const stack = findStack(layout, panel)
     if (stack) {
-      stack.active = panel
+      showInFront(stack, panel)
     }
   }
 }

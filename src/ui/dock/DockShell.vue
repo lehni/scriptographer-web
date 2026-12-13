@@ -13,14 +13,15 @@
         <div class="resizer" @pointerdown="resizeSide(side, $event)" />
         <template v-for="(entry, index) in shown[side]" :key="entry.key">
           <div
-            v-if="index"
+            v-if="index && !isFixed(shown[side], index)"
             class="splitter"
             @pointerdown="resizeStacks(shown[side], index, $event)"
           />
           <DockStack
             v-bind="getStackProps(entry)"
             :style="{ flexGrow: entry.stack.size }"
-            @select="entry.stack.active = $event"
+            @select="showInFront(entry.stack, $event)"
+            @collapse="entry.stack.isCollapsed = $event"
             @close="emit('close', $event)"
             @grab="grab"
           >
@@ -47,7 +48,8 @@
       v-bind="getStackProps(entry)"
       class="floating"
       :style="{ left: `${entry.stack.x}px`, top: `${entry.stack.y}px` }"
-      @select="entry.stack.active = $event"
+      @select="showInFront(entry.stack, $event)"
+      @collapse="entry.stack.isCollapsed = $event"
       @close="emit('close', $event)"
       @grab="grab"
     >
@@ -63,7 +65,7 @@
       class="ghost"
       :style="{ left: `${dragged.x}px`, top: `${dragged.y}px` }"
     >
-      {{ titles[dragged.panel] }}
+      {{ byId[dragged.panel].title }}
     </div>
   </div>
 </template>
@@ -71,7 +73,7 @@
 <script setup lang="ts">
 import { computed, shallowRef, useTemplateRef } from 'vue'
 import DockStack from './DockStack.vue'
-import { getShown, movePanel, sides } from './layout.ts'
+import { getShown, movePanel, showInFront, sides } from './layout.ts'
 import type { Layout, Place, Side, Stack } from './layout.ts'
 
 // The stage with the panels docked along its sides and floating over it.
@@ -79,7 +81,8 @@ import type { Layout, Place, Side, Stack } from './layout.ts'
 // its body to sit before or after it, to the edge of an empty side, or
 // anywhere else to float.
 
-type Panel = { id: string; title: string }
+// Panels collapse, and those that can be closed also end that way:
+type Panel = { id: string; title: string; canClose?: boolean }
 // A stack with the panels it has to show:
 type Entry<T extends Stack = Stack> = {
   key: string
@@ -106,8 +109,8 @@ const dragged = shallowRef<{ panel: string; x: number; y: number } | null>(
 )
 const drop = shallowRef<Drop | null>(null)
 
-const titles = computed(() =>
-  Object.fromEntries(panels.map(({ id, title }) => [id, title]))
+const byId = computed(() =>
+  Object.fromEntries(panels.map(panel => [panel.id, panel]))
 )
 
 const shown = computed(() => {
@@ -122,7 +125,7 @@ const shown = computed(() => {
             {
               key: panels[0],
               stack,
-              panels: panels.map(id => ({ id, title: titles.value[id] })),
+              panels: panels.map(id => byId.value[id]),
               active
             }
           ]
@@ -159,6 +162,8 @@ function getStackProps({ stack, panels, active }: Entry) {
   return {
     panels,
     active,
+    'isCollapsed': stack.isCollapsed,
+    'canClose': byId.value[active].canClose,
     'class': drop.value?.stack === stack ? drop.value.at : undefined,
     'data-stack': getStacks().indexOf(stack)
   }
@@ -169,6 +174,14 @@ function getStacks(): Stack[] {
     ...sides.flatMap(side => shown.value[side]),
     ...shown.value.floating
   ].map(entry => entry.stack)
+}
+
+// Whether the line between two stacks can't move, as one is collapsed:
+function isFixed(entries: Entry[], index: number) {
+  return (
+    entries[index - 1].stack.isCollapsed ||
+    entries[index].stack.isCollapsed
+  )
 }
 
 // Follows the pointer from `event` on until its button is up.

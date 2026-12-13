@@ -49,7 +49,11 @@
         @click="showPanel('properties')"
       />
     </ToolRail>
-    <DockShell :layout="layout" :panels="panels" @close="closePanel">
+    <DockShell
+      :layout="layout"
+      :panels="panels"
+      @close="onPaletteEvent($event, 'close')"
+    >
       <main class="stage">
         <ProjectView
           :key="projectKey"
@@ -296,7 +300,11 @@ const panels = computed(() => [
     title:
       id === 'editor' && selected.value ? getFileName(selected.value) : title
   })),
-  ...[...palettes].map(([id, { palette }]) => ({ id, title: palette.title }))
+  ...[...palettes].map(([id, { palette }]) => ({
+    id,
+    title: palette.title,
+    canClose: true
+  }))
 ])
 const isCommandPaletteOpen = ref(false)
 // Counts the project's changes, for what reads its history:
@@ -493,15 +501,6 @@ function createDefaultLayout() {
   // The code gets most of its side:
   findStack(layout, 'editor')!.size = 3
   return layout
-}
-
-// Closing hides the shell's panels, and ends a script's palette:
-function closePanel(id: string) {
-  if (palettes.has(id)) {
-    onPaletteEvent(id, 'close')
-  } else {
-    setHidden(layout, id, true)
-  }
 }
 
 // Errors open the console:

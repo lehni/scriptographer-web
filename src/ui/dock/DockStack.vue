@@ -1,6 +1,13 @@
 <template>
-  <section class="dock-stack">
+  <section class="dock-stack" :class="{ collapsed: isCollapsed }">
     <header class="tabs">
+      <button
+        class="icon"
+        :title="isCollapsed ? 'Expand' : 'Collapse'"
+        @click="emit('collapse', !isCollapsed)"
+      >
+        <Icon name="chevron" :size="12" :class="{ open: !isCollapsed }" />
+      </button>
       <button
         v-for="panel in panels"
         :key="panel.id"
@@ -12,12 +19,19 @@
       </button>
       <!-- The rest of the header moves the panel in front: -->
       <span class="grip" @pointerdown="emit('grab', active, $event)" />
-      <slot name="actions" :id="active" />
-      <button class="icon" title="Close" @click="emit('close', active)">
+      <template v-if="!isCollapsed">
+        <slot name="actions" :id="active" />
+      </template>
+      <button
+        v-if="canClose"
+        class="icon"
+        title="Close"
+        @click="emit('close', active)"
+      >
         <Icon name="close" :size="14" />
       </button>
     </header>
-    <div class="body">
+    <div v-if="!isCollapsed" class="body">
       <slot name="panel" :id="active" />
     </div>
   </section>
@@ -30,11 +44,15 @@ import Icon from '../Icon.vue'
 defineProps<{
   panels: { id: string; title: string }[]
   active: string
+  isCollapsed?: boolean
+  // Whether the panel in front can be closed, not only collapsed:
+  canClose?: boolean
 }>()
 
 const emit = defineEmits<{
   select: [id: string]
   close: [id: string]
+  collapse: [isCollapsed: boolean]
   grab: [id: string, event: PointerEvent]
 }>()
 </script>
@@ -50,8 +68,17 @@ const emit = defineEmits<{
 
 .tabs {
   height: 30px;
-  padding: 0 4px;
+  gap: 0;
+  padding: 0 4px 0 2px;
   touch-action: none;
+}
+
+.dock-stack.collapsed {
+  flex: none !important;
+}
+
+svg.open {
+  transform: rotate(90deg);
 }
 
 .tabs button.single {

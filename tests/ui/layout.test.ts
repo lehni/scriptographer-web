@@ -70,7 +70,14 @@ describe('layout', () => {
     movePanel(layout, 'editor', { x: 20, y: 30 })
     expect(stack.active).toBe('console')
     expect(layout.floating).toEqual([
-      { panels: ['editor'], active: 'editor', size: 1, x: 20, y: 30 }
+      {
+        panels: ['editor'],
+        active: 'editor',
+        size: 1,
+        isCollapsed: false,
+        x: 20,
+        y: 30
+      }
     ])
     movePanel(layout, 'editor', { x: 40, y: 50 })
     expect(layout.floating.length).toBe(1)
@@ -93,6 +100,17 @@ describe('layout', () => {
     setHidden(layout, 'console', false)
     expect(layout.hidden).toEqual([])
     expect(findStack(layout, 'console')!.active).toBe('console')
+  })
+
+  it('opens a collapsed stack for a panel that shows or arrives', () => {
+    const stack = findStack(layout, 'editor')!
+    stack.isCollapsed = true
+    setHidden(layout, 'console', false)
+    expect(stack.isCollapsed).toBe(false)
+    expect(stack.active).toBe('console')
+    stack.isCollapsed = true
+    movePanel(layout, 'scripts', { stack })
+    expect(stack.isCollapsed).toBe(false)
   })
 
   it('shows the panels there are, and another in front of a missing one', () => {
