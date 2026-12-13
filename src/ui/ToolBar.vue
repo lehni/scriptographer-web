@@ -1,5 +1,6 @@
 <template>
-  <nav class="tool-rail">
+  <!-- The tools, floating over the canvas at its bottom: -->
+  <nav class="tool-bar card">
     <template v-for="(entry, index) in entries" :key="entry.url">
       <!-- The person's tools come after the basic ones: -->
       <hr v-if="index && !entry.basic && entries[index - 1].basic" />
@@ -16,6 +17,7 @@
         <template v-else>{{ entry.name.slice(0, 2) }}</template>
       </button>
     </template>
+    <hr />
     <slot />
   </nav>
 </template>
@@ -90,30 +92,39 @@ onKeyStroke(
 
 <style scoped>
 hr {
-  width: 20px;
-  margin: 4px 0;
+  align-self: stretch;
+  margin: 4px 3px;
   border: 0;
-  border-top: 1px solid var(--edge);
+  border-left: 1px solid var(--divider);
 }
 
-.tool-rail {
+.tool-bar {
+  position: absolute;
+  bottom: 14px;
+  left: 50%;
   display: flex;
-  flex-direction: column;
   align-items: center;
   gap: 2px;
-  padding: 6px 0;
-  background: var(--panel);
+  max-width: calc(100% - 28px);
+  padding: 5px;
+  border-color: var(--divider);
+  border-radius: 10px;
+  overflow-x: auto;
+  transform: translateX(-50%);
 }
 
 button {
-  width: 30px;
-  height: 28px;
+  flex: none;
+  width: 32px;
+  height: 30px;
+  border-radius: 6px;
   padding: 0;
   font-size: 11px;
   font-weight: 600;
 }
 
 button.active {
-  background: var(--pressed);
+  background: var(--accent);
+  color: var(--accent-text);
 }
 </style>

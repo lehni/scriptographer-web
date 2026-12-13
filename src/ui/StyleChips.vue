@@ -40,8 +40,8 @@ function show(color: Color | null | typeof mixed) {
 .style-chips {
   position: relative;
   width: 30px;
+  flex: none;
   height: 30px;
-  margin-top: auto;
   padding: 0;
 }
 

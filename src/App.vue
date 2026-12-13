@@ -42,13 +42,6 @@
         @change="onPickFile"
       />
     </header>
-    <ToolRail :tools="tools" :tool="tool" @pick="url => runner!.pick(url)">
-      <StyleChips
-        v-if="project"
-        :project="project"
-        @click="showPanel('properties')"
-      />
-    </ToolRail>
     <DockShell
       :layout="layout"
       :panels="panels"
@@ -64,11 +57,17 @@
           @load="onLoadProject"
         />
         <p v-if="isEmpty" class="empty-hint">
-          Pick a tool on the left and draw, or press <kbd>⌘K</kbd> to run a
-          script.
+          Pick a tool below and draw, or press <kbd>⌘K</kbd> to run a script.
           <br />
           Drop SVG files here to bring them in.
         </p>
+        <ToolBar :tools="tools" :tool="tool" @pick="url => runner!.pick(url)">
+          <StyleChips
+            v-if="project"
+            :project="project"
+            @click="showPanel('properties')"
+          />
+        </ToolBar>
       </main>
       <template #actions="{ id }">
         <button
@@ -267,7 +266,7 @@ import PropertiesPanel from './ui/PropertiesPanel.vue'
 import ScriptEditor from './ui/ScriptEditor.vue'
 import ScriptsPanel from './ui/ScriptsPanel.vue'
 import StyleChips from './ui/StyleChips.vue'
-import ToolRail from './ui/ToolRail.vue'
+import ToolBar from './ui/ToolBar.vue'
 
 const storage = new BrowserStorage()
 const output = new Console()
@@ -736,7 +735,7 @@ function onPickFile() {
 /* The lines between the shell's parts are its ground showing through: */
 .shell {
   display: grid;
-  grid-template: 32px minmax(0, 1fr) 24px / 38px minmax(0, 1fr);
+  grid-template: 32px minmax(0, 1fr) 24px / minmax(0, 1fr);
   gap: 1px;
   height: 100%;
   background: var(--border);
