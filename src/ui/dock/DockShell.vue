@@ -148,8 +148,11 @@ const gridTemplate = computed(() => {
         .filter(Boolean)
         .join(' ')
     }"`
+  // A side is never narrower than the headers of its panels:
   const size = (side: Side) =>
-    shown.value[side].length ? `${layout.sides[side].size}px` : ''
+    shown.value[side].length
+      ? `minmax(min-content, ${layout.sides[side].size}px)`
+      : ''
   const fill = 'minmax(0, 1fr)'
   return [
     `${row('center')} ${fill}`,

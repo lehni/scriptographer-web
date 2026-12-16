@@ -70,6 +70,7 @@ const emit = defineEmits<{
   height: 30px;
   gap: 0;
   padding: 0 4px 0 2px;
+  white-space: nowrap;
   touch-action: none;
 }
 
@@ -96,6 +97,8 @@ svg.open {
   flex-direction: column;
   min-height: 0;
   overflow: auto;
+  /* Only the header decides how narrow a stack can get: */
+  contain: inline-size;
 }
 
 .body > :deep(*) {
