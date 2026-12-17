@@ -144,6 +144,31 @@ describe('edit', () => {
     expect(project.history.undoLabel).toBe('Move')
   })
 
+  it('nudges the selected points of a path alone', () => {
+    const [first, second] = a.segments
+    const from = first.point.clone()
+    const other = second.point.clone()
+    first.selected = true
+    project.commit('Select')
+    nudge(project, [10, 5])
+    expect(first.point.equals(from.add([10, 5]))).toBe(true)
+    expect(second.point.equals(other)).toBe(true)
+    project.undo()
+    expect(a.firstSegment!.point.equals(from)).toBe(true)
+    expect(a.firstSegment!.selected).toBe(true)
+  })
+
+  it('deletes the selected points of a path, and the path with all', () => {
+    const count = a.segments.length
+    a.firstSegment!.selected = true
+    deleteSelection(project)
+    expect(a.segments.length).toBe(count - 1)
+    expect(a.isInserted()).toBe(true)
+    a.fullySelected = true
+    deleteSelection(project)
+    expect(a.isInserted()).toBe(false)
+  })
+
   it('pastes what it copied as SVG, selected', () => {
     b.selected = true
     const svg = copy(project)!

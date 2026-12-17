@@ -1,5 +1,9 @@
 <template>
-  <div ref="container" class="project-view">
+  <div
+    ref="container"
+    class="project-view"
+    :style="{ '--cursor': getCursor(cursor) }"
+  >
     <!-- The artboard is the shell's, not an item of the project: -->
     <div class="artboard" :style="artboardStyle" />
     <canvas ref="canvas" />
@@ -57,14 +61,22 @@ import { scope } from '../scope.ts'
 import { getFileName } from '../scripts/useScripts.ts'
 import type { Command } from './CommandPalette.vue'
 import { downloadFile, isEditing } from './dom.ts'
+import { getCursor } from './cursors.ts'
 import Icon from './Icon.vue'
 import { useZoomPan } from './useZoomPan.ts'
 
-const { file, url, storage } = defineProps<{
+const {
+  file,
+  url,
+  storage,
+  cursor = null
+} = defineProps<{
   // The project's file, if it has one yet:
   file?: Uint8Array
   url: string
   storage: Storage
+  // The cursor that the picked tool asks for:
+  cursor?: string | null
 }>()
 
 const emit = defineEmits<{ load: [project: Project] }>()
@@ -211,9 +223,11 @@ const commands: Command[] = [
   }
 ]
 
-useEventListener(document, 'keydown', (event: KeyboardEvent) => {
+// On the window, after the tool: a key that its handler claims, with
+// preventDefault(), is not the shell's.
+useEventListener(window, 'keydown', (event: KeyboardEvent) => {
   // Fields keep their own keys:
-  if (!isEditing(event.target)) {
+  if (!event.defaultPrevented && !isEditing(event.target)) {
     const isCommand = event.metaKey || event.ctrlKey
     const step = event.shiftKey ? 10 : 1
     const arrows: Record<string, [number, number]> = {
@@ -404,6 +418,8 @@ canvas {
   inset: 0;
   width: 100%;
   height: 100%;
+  /* Under the cursors that the tools and the view set on it themselves: */
+  cursor: var(--cursor);
   touch-action: none;
 }
 </style>

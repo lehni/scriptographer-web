@@ -35,9 +35,13 @@ export class ScriptRunner {
   tools = shallowRef<string[]>([])
   // The URL of the script whose tool the view uses:
   tool = shallowRef<string | null>(null)
+  // The cursor that this tool asks for, if any:
+  cursor = shallowRef<string | null>(null)
   #scripts = new Map<string, Script>()
   // While a drag lasts, its changes wait for it to end:
   #isDragging = false
+  // The URL of the script whose tool the view uses meanwhile, see lend():
+  #lent: string | null = null
   #frame: number | null = null
 
   constructor({
@@ -102,8 +106,11 @@ export class ScriptRunner {
           mouseup: () => {
             this.#isDragging = false
             script.commit()
+            this.#useTool()
           },
-          keydown: script.commit
+          keydown: script.commit,
+          // Tools change their cursor with what is below it:
+          mousemove: () => this.#updateCursor()
         })
         this.pick(url)
       }
@@ -121,18 +128,28 @@ export class ScriptRunner {
   // both tools, as Tool#activate() does within one scope. Returns whether
   // the script has a tool, which it may have gained only in its source.
   pick(url: string): boolean {
-    const { scope } = this.project.view!
-    const previous = scope.tool
-    const tool = this.#scripts.get(url)?.scope.tool
+    const previous = this.#getTool(this.tool.value)
+    const tool = this.#getTool(url)
     if (tool) {
       if (tool !== previous) {
         previous?.emit('deactivate')
-        scope.tool = tool
         tool.emit('activate', previous)
       }
       this.tool.value = url
+      this.#useTool()
     }
     return !!tool
+  }
+
+  // Lends the view to the tool of the script at `url` for a while, as long
+  // as a key is held, and gives it back to the picked tool with null.
+  // Neither tool is told, so the picked one goes on where it was. A drag
+  // ends with the tool that it began with.
+  lend(url: string | null) {
+    this.#lent = url
+    if (!this.#isDragging) {
+      this.#useTool()
+    }
   }
 
   // Ends a unit of work of the script at `url` that the runner can't see
@@ -174,6 +191,7 @@ export class ScriptRunner {
       if (this.tool.value === url) {
         this.project.view!.scope.tool = null!
         this.tool.value = null
+        this.cursor.value = null
         this.#isDragging = false
       }
       script.scope.remove()
@@ -237,6 +255,23 @@ export class ScriptRunner {
       .map(({ url }) => url)
   }
 
+  #getTool(url: string | null) {
+    return this.#scripts.get(url ?? '')?.scope.tool ?? null
+  }
+
+  // Gives the view the tool that it is lent to, or else the picked one.
+  #useTool() {
+    const tool = this.#getTool(this.#lent) ?? this.#getTool(this.tool.value)
+    if (tool) {
+      this.project.view!.scope.tool = tool
+      this.#updateCursor()
+    }
+  }
+
+  #updateCursor() {
+    this.cursor.value = this.project.view!.scope.tool?.cursor ?? null
+  }
+
   // Ends a unit of the script's work: a step, when it changed the project,
   // and its preferences, when it changed them. A script with nothing left
   // to do, no tool, handlers, palettes or timers, ends with it. Without
@@ -250,6 +285,7 @@ export class ScriptRunner {
       if (isStep) {
         this.project.commit(label)
       }
+      this.#updateCursor()
       // A script may make its tool later, in its handlers:
       if (!!scope.tool !== this.tools.value.includes(url)) {
         this.#update()

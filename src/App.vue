@@ -54,6 +54,7 @@
           :file="file"
           :url="projectURL"
           :storage="storage"
+          :cursor="cursor"
           @load="onLoadProject"
         />
         <p v-if="isEmpty" class="empty-hint">
@@ -61,7 +62,12 @@
           <br />
           Drop SVG files here to bring them in.
         </p>
-        <ToolBar :tools="tools" :tool="tool" @pick="url => runner!.pick(url)">
+        <ToolBar
+          :tools="tools"
+          :tool="tool"
+          @pick="url => runner!.pick(url)"
+          @lend="url => runner!.lend(url)"
+        >
           <StyleChips
             v-if="project"
             :project="project"
@@ -309,6 +315,7 @@ const running = computed(() => runner.value?.running.value ?? [])
 const stoppable = computed(() => running.value.filter(url => !isBuiltIn(url)))
 const tools = computed(() => runner.value?.tools.value ?? [])
 const tool = computed(() => runner.value?.tool.value ?? null)
+const cursor = computed(() => runner.value?.cursor.value ?? null)
 // The scripts' palettes, by their script's URL and their title:
 const palettes = reactive(new Map<string, { url: string; palette: Palette }>())
 // The prompt a script waits on, one at a time:

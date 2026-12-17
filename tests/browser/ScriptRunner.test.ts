@@ -417,6 +417,29 @@ describe('ScriptRunner', () => {
     ])
   })
 
+  it('lends the view to another tool, without telling either', async () => {
+    const tool = (name: string) =>
+      `function onMouseDown() { print('${name} down') }
+      function onMouseUp() { print('${name} up') }
+      function onActivate() { tool.cursor = '${name}' }
+      function onDeactivate() { print('${name} off') }`
+    await runner.run(`${directory}Arrow.js`, tool('arrow'))
+    await runner.run(`${directory}Pen.js`, tool('pen'))
+    printed.length = 0
+    const view = project.view!
+    runner.lend(`${directory}Arrow.js`)
+    expect(runner.tool.value).toBe(`${directory}Pen.js`)
+    expect(runner.cursor.value).toBe('arrow')
+    view.dispatchMouseEvent('mousedown', [10, 10])
+    // The tool that a drag began with also ends it:
+    runner.lend(null)
+    view.dispatchMouseEvent('mouseup', [10, 10])
+    expect(runner.cursor.value).toBe('pen')
+    view.dispatchMouseEvent('mousedown', [10, 10])
+    view.dispatchMouseEvent('mouseup', [10, 10])
+    expect(printed).toEqual(['arrow down', 'arrow up', 'pen down', 'pen up'])
+  })
+
   it('animates scripts side by side, as one step when one stops', async () => {
     const animation = (x: number) =>
       `var path = Path.circle([${x}, 0], 5)

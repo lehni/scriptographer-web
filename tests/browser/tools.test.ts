@@ -1,0 +1,349 @@
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { Path, Point } from 'paper/hosted'
+import { Project } from '../../src/project/Project.ts'
+import { scope } from '../../src/scope.ts'
+import { loadCore } from '../../src/scripts/core.ts'
+import type { Core } from '../../src/scripts/core.ts'
+import { createNatives } from '../../src/scripts/natives.ts'
+import { ScriptRunner } from '../../src/scripts/ScriptRunner.ts'
+import directSelect from '../../src/scripts/tools/Direct Select.js?raw'
+import pen from '../../src/scripts/tools/Pen.js?raw'
+import select from '../../src/scripts/tools/Select.js?raw'
+import { BrowserStorage } from '../../src/storage/BrowserStorage.ts'
+
+type Modifiers = { shift?: boolean; alt?: boolean }
+
+let core: Core
+let project: Project
+let runner: ScriptRunner
+
+type PointLike = Point | [number, number]
+
+beforeAll(async () => {
+  core = await loadCore(
+    createNatives({
+      print: () => {},
+      readModule: () => '',
+      // These scripts don't prompt:
+      prompt: async () => null
+    })
+  )
+})
+
+beforeEach(() => {
+  scope.activate()
+  project = new Project(document.createElement('canvas'))
+})
+
+function run(name: string, source: string) {
+  runner = new ScriptRunner({
+    core,
+    project,
+    storage: new BrowserStorage(`test-${Math.random()}`),
+    onError: error => {
+      throw error
+    }
+  })
+  return runner.run(`scriptographer://local/scripts/tools/${name}`, source)
+}
+
+// The modifiers stay as the last event had them, so each event says all:
+const getOptions = (modifiers?: Modifiers) => ({
+  modifiers: { shift: false, alt: false, ...modifiers }
+})
+
+function move(point: PointLike, modifiers?: Modifiers) {
+  project.view!.dispatchMouseEvent('mousemove', point, getOptions(modifiers))
+}
+
+function click(point: PointLike, modifiers?: Modifiers) {
+  drag(point, point, modifiers)
+}
+
+function drag(from: PointLike, to: PointLike, modifiers?: Modifiers) {
+  const view = project.view!
+  const options = getOptions(modifiers)
+  view.dispatchMouseEvent('mousedown', from, options)
+  view.dispatchMouseEvent('mousemove', to, options)
+  view.dispatchMouseEvent('mouseup', to, options)
+}
+
+function press(key: string) {
+  project.view!.dispatchKeyEvent('keydown', key)
+  project.view!.dispatchKeyEvent('keyup', key)
+}
+
+// The points of a path, with the handles that they have:
+const describePath = (path: Path) =>
+  path.segments
+    .map(({ point, handleIn, handleOut }) =>
+      [point, handleIn, handleOut]
+        .filter((value, index) => !index || !value.isZero())
+        .map(({ x, y }) => `${Math.round(x)},${Math.round(y)}`)
+        .join(' ')
+    )
+    .join(' | ')
+
+const getSelected = (path: Path) =>
+  path.segments.flatMap(({ selected }, index) => (selected ? [index] : []))
+
+const getPath = () => project.activeLayer.lastChild as Path
+
+describe('Select.js', () => {
+  let a: Path, b: Path
+
+  beforeEach(async () => {
+    a = Path.rectangle([0, 0], [20, 20])
+    b = Path.rectangle([40, 0], [20, 20])
+    await run('Select.js', select)
+  })
+
+  it('moves the selection in line with Shift', () => {
+    drag([10, 10], [60, 15], { shift: true })
+    expect(a.selected).toBe(true)
+    expect(a.position.toString()).toBe('{ x: 60, y: 10 }')
+    expect(project.history.undoLabel).toBe('Select')
+  })
+
+  it('moves a copy with Alt, which is then the selection', () => {
+    drag([10, 10], [10, 60], { alt: true })
+    const [copy] = project.selectedItems
+    expect(project.activeLayer.children!.length).toBe(3)
+    expect([a, b]).not.toContain(copy)
+    expect(copy.position.toString()).toBe('{ x: 10, y: 60 }')
+    expect(a.position.toString()).toBe('{ x: 10, y: 10 }')
+    expect(project.selectedItems).toEqual([copy])
+  })
+})
+
+describe('Direct Select.js', () => {
+  let path: Path
+
+  beforeEach(async () => {
+    path = new Path({
+      segments: [[0, 0], [[100, 0], [-30, 0], [30, 0]], [200, 0], [200, 100]],
+      fillColor: null,
+      strokeColor: 'black'
+    })
+    project.commit('Draw')
+    await run('Direct Select.js', directSelect)
+  })
+
+  it('asks for the white arrow', () => {
+    expect(runner.cursor.value).toBe('direct-select')
+  })
+
+  it('selects points: one, more with Shift, all of a path with Alt', () => {
+    click([200, 0])
+    expect(getSelected(path)).toEqual([2])
+    click([200, 100], { shift: true })
+    expect(getSelected(path)).toEqual([2, 3])
+    click([200, 100], { shift: true })
+    expect(getSelected(path)).toEqual([2])
+    click([0, 0], { alt: true })
+    expect(getSelected(path)).toEqual([0, 1, 2, 3])
+    click([300, 300])
+    expect(project.selectedItems).toEqual([])
+  })
+
+  it('moves the selected points, in line with Shift, as one step', () => {
+    click([200, 0])
+    click([200, 100], { shift: true })
+    drag([200, 100], [260, 110])
+    expect(describePath(path)).toBe('0,0 | 100,0 -30,0 30,0 | 260,10 | 260,110')
+    expect(project.history.undoLabel).toBe('Direct Select')
+    project.undo()
+    expect(describePath(path)).toBe('0,0 | 100,0 -30,0 30,0 | 200,0 | 200,100')
+    // Shift on a selected point would take it out of the selection, so it
+    // is only held once the drag is under way:
+    const view = project.view!
+    view.dispatchMouseEvent('mousedown', [200, 100], getOptions())
+    view.dispatchMouseEvent(
+      'mousemove',
+      [260, 110],
+      getOptions({ shift: true })
+    )
+    view.dispatchMouseEvent('mouseup', [260, 110], getOptions({ shift: true }))
+    expect(describePath(path)).toBe('0,0 | 100,0 -30,0 30,0 | 260,0 | 260,100')
+  })
+
+  it('moves a handle with the one across, and alone with Alt', () => {
+    click([100, 0])
+    drag([130, 0], [130, 30])
+    const [, { handleIn, handleOut }] = path.segments
+    expect(handleOut.toString()).toBe('{ x: 30, y: 30 }')
+    expect(Math.round(handleIn.length)).toBe(30)
+    expect(handleIn.isCollinear(handleOut)).toBe(true)
+    const before = path.segments[1].handleIn.clone()
+    drag([130, 30], [130, -20], { alt: true })
+    expect(path.segments[1].handleOut.toString()).toBe('{ x: 30, y: -20 }')
+    expect(path.segments[1].handleIn.equals(before)).toBe(true)
+  })
+
+  it('takes no handle of a point that has none', () => {
+    click([200, 0])
+    drag([200, 0], [220, 0])
+    expect(describePath(path)).toBe('0,0 | 100,0 -30,0 30,0 | 220,0 | 200,100')
+  })
+
+  it('moves a straight line with both its points', () => {
+    drag([200, 50], [220, 50])
+    expect(describePath(path)).toBe('0,0 | 100,0 -30,0 30,0 | 220,0 | 220,100')
+    expect(getSelected(path)).toEqual([])
+    expect(path.selected).toBe(true)
+  })
+
+  it('bends a curve where it is grabbed', () => {
+    const point = path.curves[0].getPointAtTime(0.5)!
+    drag(point, point.add([0, 20]))
+    expect(
+      path.curves[0].getPointAtTime(0.5)!.isClose(point.add([0, 20]), 1e-6)
+    )
+      .toBe(true)
+    expect(path.segments[0].point.toString()).toBe('{ x: 0, y: 0 }')
+    expect(path.segments[1].point.toString()).toBe('{ x: 100, y: 0 }')
+  })
+
+  it('selects the points inside a rectangle', () => {
+    drag([150, -50], [250, 150])
+    expect(getSelected(path)).toEqual([2, 3])
+    expect(project.activeLayer.children!.length).toBe(1)
+    drag([150, -50], [250, 50], { alt: true })
+    expect(getSelected(path)).toEqual([3])
+  })
+})
+
+describe('Pen.js', () => {
+  beforeEach(() => run('Pen.js', pen))
+
+  it('adds corners with clicks and curves with drags', () => {
+    click([0, 0])
+    drag([100, 0], [130, 20])
+    click([200, 0])
+    expect(describePath(getPath())).toBe(
+      '0,0 | 100,0 -30,-20 30,20 | 200,0'
+    )
+    expect(getSelected(getPath())).toEqual([2])
+  })
+
+  it('goes on from the last point after others were selected', () => {
+    click([0, 0])
+    click([100, 0])
+    getPath().firstSegment!.selected = true
+    click([200, 0])
+    expect(getSelected(getPath())).toEqual([2])
+  })
+
+  it('pulls one handle alone with Alt, and in line with Shift', () => {
+    click([0, 0])
+    drag([100, 0], [130, 20], { alt: true })
+    expect(describePath(getPath())).toBe('0,0 | 100,0 30,20')
+    drag([200, 0], [230, 5], { shift: true })
+    expect(describePath(getPath())).toBe(
+      '0,0 | 100,0 30,20 | 200,0 -30,0 30,0'
+    )
+  })
+
+  it('places a point in line with the last with Shift', () => {
+    click([0, 0])
+    click([100, 8], { shift: true })
+    expect(Math.round(getPath().lastSegment!.point.y)).toBe(0)
+  })
+
+  it('closes the path at its first point, and starts another', () => {
+    click([0, 0])
+    click([100, 0])
+    click([100, 100])
+    move([1, 1])
+    expect(runner.cursor.value).toBe('pen-close')
+    click([1, 1])
+    const path = getPath()
+    expect(path.closed).toBe(true)
+    expect(path.segments.length).toBe(3)
+    expect(path.selected).toBe(false)
+    click([300, 300])
+    expect(getPath()).not.toBe(path)
+  })
+
+  it('takes back the handle of the last point', () => {
+    click([0, 0])
+    drag([100, 0], [130, 20])
+    click([100, 0])
+    expect(describePath(getPath())).toBe('0,0 | 100,0 -30,-20')
+  })
+
+  it('adds a point on a curve and removes a point', () => {
+    click([0, 0])
+    click([100, 0])
+    click([200, 0])
+    click([200, 100])
+    move([50, 0])
+    expect(runner.cursor.value).toBe('pen-add')
+    click([50, 0])
+    expect(describePath(getPath())).toBe('0,0 | 50,0 | 100,0 | 200,0 | 200,100')
+    move([100, 0])
+    expect(runner.cursor.value).toBe('pen-remove')
+    click([100, 0])
+    expect(describePath(getPath())).toBe('0,0 | 50,0 | 200,0 | 200,100')
+  })
+
+  it('ends the path with Enter, and takes back points with Backspace', () => {
+    click([0, 0])
+    click([100, 0])
+    click([200, 0])
+    press('backspace')
+    expect(describePath(getPath())).toBe('0,0 | 100,0')
+    press('enter')
+    const path = getPath()
+    expect(path.selected).toBe(false)
+    click([300, 300])
+    expect(getPath()).not.toBe(path)
+    // One point alone is no path:
+    press('escape')
+    expect(getPath()).toBe(path)
+  })
+
+  it('makes a step of its own of a point that Backspace takes back', () => {
+    click([0, 0])
+    click([100, 0])
+    click([200, 0])
+    press('backspace')
+    project.undo()
+    expect(describePath(getPath())).toBe('0,0 | 100,0 | 200,0')
+    project.undo()
+    expect(describePath(getPath())).toBe('0,0 | 100,0')
+  })
+
+  it('goes on with an open path from its end', () => {
+    click([0, 0])
+    click([100, 0])
+    press('enter')
+    const path = getPath()
+    move([0, 0])
+    expect(runner.cursor.value).toBe('pen-continue')
+    click([0, 0])
+    click([0, 100])
+    expect(getPath()).toBe(path)
+    expect(describePath(path)).toBe('100,0 | 0,0 | 0,100')
+  })
+
+  it('turns a point into a corner or a curve with Alt', () => {
+    click([0, 0])
+    drag([100, 0], [130, 20])
+    click([200, 0])
+    press('enter')
+    click([100, 0], { alt: true })
+    expect(describePath(getPath())).toBe('0,0 | 100,0 | 200,0')
+    drag([100, 0], [120, 0], { alt: true })
+    expect(describePath(getPath())).toBe('0,0 | 100,0 -20,0 20,0 | 200,0')
+  })
+
+  it('goes on after undo took the path away', () => {
+    click([0, 0])
+    project.undo()
+    expect(project.activeLayer.children).toEqual([])
+    click([50, 50])
+    click([100, 50])
+    expect(describePath(getPath())).toBe('50,50 | 100,50')
+  })
+})

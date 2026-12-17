@@ -1,5 +1,5 @@
-import { Group, Layer } from 'paper/hosted'
-import type { Item } from 'paper/hosted'
+import { Group, Layer, Path } from 'paper/hosted'
+import type { Item, Segment } from 'paper/hosted'
 import { scope } from '../scope.ts'
 import type { Project } from './Project.ts'
 
@@ -21,7 +21,13 @@ export function selectAll(project: Project) {
 
 export function deleteSelection(project: Project) {
   for (const item of getSelection(project)) {
-    item.remove()
+    const segments = getSelectedSegments(item)
+    if (segments) {
+      // From the end, as those after a removed one move up:
+      segments.reverse().forEach(segment => segment.remove())
+    } else {
+      item.remove()
+    }
   }
   project.commit('Delete')
 }
@@ -117,7 +123,14 @@ export function toggleLock(project: Project, item: Item) {
 
 export function nudge(project: Project, delta: [number, number]) {
   for (const item of getSelection(project)) {
-    item.translate(delta)
+    const segments = getSelectedSegments(item)
+    if (segments) {
+      for (const segment of segments) {
+        segment.point = segment.point.add(delta)
+      }
+    } else {
+      item.translate(delta)
+    }
   }
   project.commit('Move')
 }
@@ -188,6 +201,17 @@ export function moveItems(
     }
   }
   project.commit('Arrange')
+}
+
+// The selected points of a path of which only some are, as the white arrow
+// selects them, or null: the commands then work on these in place of the
+// item.
+function getSelectedSegments(item: Item): Segment[] | null {
+  const segments =
+    item instanceof Path ? item.segments.filter(({ selected }) => selected) : []
+  return segments.length && segments.length < (item as Path).segments.length
+    ? segments
+    : null
 }
 
 function hasSelectedParent(item: Item) {

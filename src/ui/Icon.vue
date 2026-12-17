@@ -4,7 +4,7 @@
     class="icon"
     :size="size"
     :stroke-width="1.75"
-    :class="{ filled: name === 'play' || name === 'stop' }"
+    :class="{ filled: filled.includes(name) }"
     aria-hidden="true"
   />
 </template>
@@ -34,7 +34,6 @@ import {
   Link,
   Lock,
   LockOpen,
-  MousePointer2,
   MousePointerClick,
   PanelRight,
   PenTool,
@@ -58,6 +57,29 @@ import {
   X,
   ZoomIn
 } from 'lucide-vue-next'
+import { h } from 'vue'
+import type { FunctionalComponent } from 'vue'
+import { arrowPath } from './cursors.ts'
+
+// The arrow of the cursors, drawn the way the other icons are:
+const Arrow: FunctionalComponent<{ size?: number; strokeWidth?: number }> = ({
+  size = 24,
+  strokeWidth = 2
+}) =>
+  h(
+    'svg',
+    {
+      'width': size,
+      'height': size,
+      'viewBox': '0 0 24 24',
+      'fill': 'none',
+      'stroke': 'currentColor',
+      'stroke-width': strokeWidth,
+      'stroke-linejoin': 'round'
+    },
+    h('path', { d: arrowPath })
+  )
+Arrow.props = ['size', 'strokeWidth']
 
 // The shell's icons, by what they stand for:
 const icons = {
@@ -97,7 +119,8 @@ const icons = {
   chevron: ChevronRight,
   check: Check,
   startup: Power,
-  pointer: MousePointer2,
+  select: Arrow,
+  directSelect: Arrow,
   ellipse: Circle,
   line: Slash,
   pen: PenTool,
@@ -106,6 +129,8 @@ const icons = {
 }
 
 export type Name = keyof typeof icons
+
+const filled: Name[] = ['play', 'stop', 'select']
 </script>
 
 <style scoped>

@@ -1,7 +1,8 @@
-// A tool: click to select, shift-click to add, drag to move the selection,
-// drag on empty space to select with a rectangle.
+// A tool: the black arrow, for whole items. Click to select, with Shift to
+// add or remove, drag to move the selection, with Shift held in line, with
+// Alt a copy of it. Drag on empty space to select with a rectangle.
 
-var mode, marquee
+var mode, marquee, origins, isCopy
 
 function onMouseDown(event) {
   var hit = project.hitTest(event.point, { fill: true, stroke: true })
@@ -18,6 +19,8 @@ function onMouseDown(event) {
       item.selected = true
     }
     mode = 'move'
+    origins = null
+    isCopy = event.modifiers.alt
   } else {
     if (!event.modifiers.shift) {
       project.deselectAll()
@@ -28,12 +31,27 @@ function onMouseDown(event) {
 
 function onMouseDrag(event) {
   if (mode === 'move') {
-    var items = project.selectedItems
-    for (var i = 0; i < items.length; i++) {
-      if (items[i].parent instanceof Layer) {
-        items[i].position += event.delta
-      }
+    if (!origins) {
+      // The items as they were when the drag began, or their copies:
+      origins = project.selectedItems.filter(function (item) {
+        return item.parent instanceof Layer
+      }).map(function (item) {
+        if (isCopy) {
+          var copy = item.clone()
+          item.selected = false
+          copy.selected = true
+          item = copy
+        }
+        return { item: item, position: item.position }
+      })
     }
+    var delta = event.point - event.downPoint
+    if (event.modifiers.shift) {
+      delta = lockToAxes(delta, 30)
+    }
+    origins.forEach(function (origin) {
+      origin.item.position = origin.position + delta
+    })
   } else {
     if (marquee) {
       marquee.remove()
@@ -65,5 +83,21 @@ function onMouseUp(event) {
         item.selected = true
       }
     }
+  }
+}
+
+// Brings a vector onto the horizontal or vertical axis when it is within the
+// given angle of it, and onto the diagonal otherwise.
+function lockToAxes(vector, degrees) {
+  var slope = Math.tan(degrees * Math.PI / 180)
+  var x = Math.abs(vector.x)
+  var y = Math.abs(vector.y)
+  if (y < x * slope) {
+    return new Point(vector.x, 0)
+  } else if (x < y * slope) {
+    return new Point(0, vector.y)
+  } else {
+    var length = Math.min(x, y)
+    return new Point(vector.x < 0 ? -length : length, vector.y < 0 ? -length : length)
   }
 }

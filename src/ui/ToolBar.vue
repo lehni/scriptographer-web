@@ -24,7 +24,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import { onKeyStroke } from '@vueuse/core'
+import { onKeyStroke, useEventListener } from '@vueuse/core'
 import { getScriptName } from '../scripts/useScripts.ts'
 import { isEditing } from './dom.ts'
 import Icon from './Icon.vue'
@@ -36,18 +36,23 @@ const { tools, tool } = defineProps<{
   tool: string | null
 }>()
 
-const emit = defineEmits<{ pick: [url: string] }>()
+const emit = defineEmits<{
+  pick: [url: string]
+  // For as long as a key is held, and `null` when it no longer is:
+  lend: [url: string | null]
+}>()
 
 // The icons and keys of the basic tools, by their scripts' names and in
 // their order. Other tools show the start of their name and have no key,
 // until scripts can give their tools those.
 const basics: Record<string, { icon: Name; key: string }> = {
-  Select: { icon: 'pointer', key: 'v' },
-  Rectangle: { icon: 'shape', key: 'r' },
-  Ellipse: { icon: 'ellipse', key: 'e' },
-  Line: { icon: 'line', key: 'l' },
-  Pen: { icon: 'pen', key: 'p' },
-  Text: { icon: 'text', key: 't' }
+  'Select': { icon: 'select', key: 'v' },
+  'Direct Select': { icon: 'directSelect', key: 'a' },
+  'Rectangle': { icon: 'shape', key: 'r' },
+  'Ellipse': { icon: 'ellipse', key: 'e' },
+  'Line': { icon: 'line', key: 'l' },
+  'Pen': { icon: 'pen', key: 'p' },
+  'Text': { icon: 'text', key: 't' }
 }
 const names = Object.keys(basics)
 
@@ -88,6 +93,26 @@ onKeyStroke(
     }
   }
 )
+
+// The command key gives the white arrow to the other tools for as long as it
+// is held, as in other drawing apps. The black arrow keeps its own.
+const arrows = ['Select', 'Direct Select']
+
+useEventListener(window, ['keydown', 'keyup', 'blur'], (event: Event) => {
+  const isCommand = (
+    event instanceof KeyboardEvent &&
+    ['Meta', 'Control'].includes(event.key)
+  )
+  if (isCommand && event.type === 'keydown') {
+    const entry = entries.value.find(({ name }) => name === arrows[1])
+    const isArrow = arrows.includes(tool ? getScriptName(tool) : '')
+    if (entry && !isArrow && !isEditing(event.target)) {
+      emit('lend', entry.url)
+    }
+  } else if (isCommand || event.type === 'blur') {
+    emit('lend', null)
+  }
+})
 </script>
 
 <style scoped>
