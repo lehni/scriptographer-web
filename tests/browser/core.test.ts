@@ -41,7 +41,7 @@ describe('Scriptographer Core in the page', () => {
   beforeEach(() => {
     printed.length = 0
     scope.activate()
-    project = new Project(undefined, document.createElement('canvas'))
+    project = new Project(document.createElement('canvas'))
   })
 
   it('gives a prompt to the shell, and its answer to the script', async () => {
@@ -60,7 +60,8 @@ describe('Scriptographer Core in the page', () => {
     const path = project.activeLayer.firstChild!
     expect(path).toBeInstanceOf(Path)
     expect(project.commit('Run')).toBe(true)
-    expect(project.root.nodes.get(path.key!)!.type).toBe('Path')
+    expect(project.undo()).toBe(true)
+    expect(path.isInserted()).toBe(false)
   })
 
   it('gives each script a tool of its own, on the same project', () => {

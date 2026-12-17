@@ -1,197 +1,232 @@
-import { CompoundPath, Layer, Project as PaperProject } from 'paper/hosted'
-import type { Item } from 'paper/hosted'
-import { History } from './history.ts'
-import { createHost, getColumns } from './host.ts'
-import { applyChanges, createRoot } from './records.ts'
-import type { Change, Key, NodeRecord, Root } from './records.ts'
+import { ChangeFlag, Group, Layer, Project as PaperProject } from 'paper/hosted'
+import type { ChangeEvent, Item } from 'paper/hosted'
 
-// A project of the shell: a Paper.js project that holds its items as
-// records, loads them from there, and takes what a unit of work changed back
-// into them with commit(), as a step of its history.
+type ProjectChange = NonNullable<ReturnType<PaperProject['takeChanges']>>[0]
+import { History, Step, isSameList } from './history.ts'
+import type { Owner } from './history.ts'
+
+// A project of the shell: a Paper.js project whose items are the document.
+// Next to them, it keeps what each item was when its unit of work ended, as
+// its own content and the list of its children, and makes a step of its
+// history of what the next unit changes, with commit().
 export class Project extends PaperProject {
-  root: Root
   history = new History()
+  // The committed state, for the items that the document holds or held:
+  #contents = new WeakMap<Item, string>()
+  #lists = new WeakMap<Owner, readonly Item[]>()
+  // What a unit of work changed before an undo or redo took the changes:
+  #pending: ProjectChange[] = []
+  #hasPendingContent = false
 
-  constructor(
-    root = createRoot(),
-    ...args: ConstructorParameters<typeof PaperProject>
-  ) {
+  constructor(...args: ConstructorParameters<typeof PaperProject>) {
     super(...args)
-    this.root = root
-    this.host = createHost(() => this.root)
+    // The shell has no document and no renderer of its own. Definitions stay
+    // with the items that use them, which carry them whole:
+    this.host = { draw: true }
     this.trackChanges = true
     // New items take the current style, as in drawing apps:
     this.currentStyle = { fillColor: 'white', strokeColor: 'black' }
+    this.addLayer(new Layer({ insert: false }))
+    this.adopt()
   }
 
-  // Ends a unit of work: records what it changed, as one step to undo, or as
-  // part of the last one with `merge`, see History#push().
-  // Returns whether it made a step, which a selection alone doesn't.
-  commit(label: string, options?: { merge?: boolean }): boolean {
-    const { root } = this
-    let { nextKey } = root
-    const changes: Change[] = []
-    let bytes = 0
-    let isStep = false
-    const record = (item: Item) => {
-      const isNew = item.key === null
-      if (isNew) {
-        item.key = nextKey++
+  // The committed content of an item and children of an owner, or null for
+  // what was never committed.
+  getContent(item: Item) {
+    return this.#contents.get(item) ?? null
+  }
+
+  getChildren(owner: Owner) {
+    return this.#lists.get(owner) ?? null
+  }
+
+  // Takes the items as they are as the committed state, without a step: after
+  // loading. `contents` gives the content of items where it is known.
+  adopt(contents?: Map<Item, string>) {
+    const adopt = (item: Item) => {
+      this.#contents.set(item, contents?.get(item) ?? this.exportContent(item))
+      if (item instanceof Group) {
+        const children = [...item.children!]
+        this.#lists.set(item, children)
+        children.forEach(adopt)
       }
-      const children = hasChildNodes(item) ? item.children! : []
-      // New items come with all they hold, which the changes don't list:
-      for (const child of children) {
-        if (isNew || child.key === null) {
-          record(child)
-        }
-      }
-      const node = createRecord(item, children)
-      const previous = root.nodes.get(node.key)
-      if (!previous || !isSameRecord(node, previous, 0)) {
-        changes.push({ kind: 'set', record: node })
-        if (!previous || !isSameRecord(node, previous, selected)) {
-          isStep = true
-          bytes += previous?.content.length ?? 0
+    }
+    const layers = [...this.layers]
+    this.#lists.set(this, layers)
+    layers.forEach(adopt)
+    this.#dropChanges()
+  }
+
+  // Ends a unit of work: makes one step to undo of what it changed.
+  // Returns whether it did, which a selection alone doesn't: that becomes
+  // part of the last step.
+  commit(label: string): boolean {
+    // The changed items, with all that the inserted ones hold, which the
+    // changes don't list:
+    const items = new Set<Item>()
+    const add = (item: Item, isDeep: boolean) => {
+      items.add(item)
+      if (isDeep && item instanceof Group) {
+        for (const child of item.children!) {
+          add(child, true)
         }
       }
     }
-    for (const { item } of this.takeChanges() ?? []) {
-      // The symbol and pattern definitions that scripts create stay with the
-      // items that use them, which carry them whole.
+    for (const { item, flags } of this.#pending.concat(this.takeChanges()!)) {
       if (item) {
-        if (item.isInserted()) {
-          record(item)
-        } else if (item.key !== null && root.nodes.has(item.key)) {
-          changes.push({ kind: 'remove', key: item.key })
-          bytes += root.nodes.get(item.key)!.content.length
-          isStep = true
+        const changed = getDocumentItem(item)
+        const isInserted = changed.isInserted()
+        if (isInserted || this.#contents.has(changed)) {
+          add(changed, isInserted && !!(flags & ChangeFlag.INSERTION))
         }
       }
     }
-    const layers = this.layers.map(layer => layer.key!)
-    if (!isSameList(layers, root.layers)) {
-      changes.push({ kind: 'layers', layers })
-      isStep = true
+    const isContentChange = takeContentChange(this) || this.#hasPendingContent
+    this.#pending = []
+    this.#hasPendingContent = false
+    const step = new Step(label)
+    // What the step keeps alive on top of its own texts: the items that
+    // entered or left the document, as only it may hold them.
+    let bytes = 0
+    for (const item of items) {
+      const before = this.#contents.get(item)
+      const content = this.exportContent(item)
+      this.#contents.set(item, content)
+      if (before === undefined) {
+        bytes += content.length
+      } else {
+        if (content !== before) {
+          step.setContent(item, before, content)
+        }
+        if (!item.parent && !item.isInserted()) {
+          bytes += this.#weigh(item)
+        }
+      }
+      if (item instanceof Group) {
+        this.#setList(step, item, item.children!)
+      }
     }
-    if (changes.length) {
+    this.#setList(step, this, this.layers)
+    const isStep = !step.isEmpty && isContentChange
+    if (isStep) {
+      this.history.push(step, step.getBytes() + bytes)
+    } else {
+      // The selection belongs to the step that it follows:
+      const { last } = this.history
+      if (last) {
+        for (const [item, { before, after }] of step.contents) {
+          last.setContent(item, before, after)
+        }
+      }
+    }
+    if (!step.isEmpty) {
       // The selection's style becomes the one of new items:
       const [selected] = this.selectedItems
       if (selected && !(selected instanceof Layer)) {
         const { fillColor, strokeColor, strokeWidth } = selected
         this.currentStyle = { fillColor, strokeColor, strokeWidth }
       }
-      if (isStep) {
-        this.history.push({ label, root, bytes }, options)
-      }
-      this.root = applyChanges(root, changes)
-      this.emit('change')
+      this.emit('commit')
     }
     return isStep
   }
 
   undo(): boolean {
-    return this.#goTo(this.history.undo(this.root)?.root)
+    return this.#apply(this.history.undo(), 'before')
   }
 
   redo(): boolean {
-    return this.#goTo(this.history.redo(this.root)?.root)
+    return this.#apply(this.history.redo(), 'after')
   }
 
-  // Loads the records that differ in the given root into the items that the
-  // project holds of them.
-  #goTo(root: Root | undefined): boolean {
-    if (root) {
-      const previous = this.root
-      const flags = new Map<Key, number>()
-      for (const [key, node] of root.nodes) {
-        const other = previous.nodes.get(key)
-        if (other && other !== node) {
-          flags.set(
-            key,
-            (node.content === other.content ? 0 : contentChanged) |
-            (isSameList(node.children, other.children) ? 0 : childrenChanged)
-          )
+  // Brings the items of a step to one of its sides: first to where they
+  // were, then to what they were.
+  #apply(step: Step | null, side: 'before' | 'after'): boolean {
+    if (step) {
+      // What a unit of work changed so far is not the step's, and stays for
+      // its commit:
+      const pending = this.takeChanges()!
+      this.#hasPendingContent ||= takeContentChange(this)
+      // All leave before any enters, so that items can swap their places:
+      const other = side === 'before' ? 'after' : 'before'
+      for (const lists of step.lists.values()) {
+        const kept = new Set(lists[side])
+        for (const item of lists[other]) {
+          if (!kept.has(item)) {
+            item.remove()
+          }
         }
       }
-      this.root = root
-      this.invalidate({
-        ...getColumns(root, [...flags.keys()], flags),
-        layers: !isSameList(root.layers, previous.layers)
-      })
-      this.emit('change')
+      for (const [owner, lists] of step.lists) {
+        lists[side].forEach((item, index) => insertChild(owner, index, item))
+        this.#lists.set(owner, lists[side])
+      }
+      for (const [item, contents] of step.contents) {
+        this.importContent(item, contents[side])
+        // Definitions import as new ones, which export with other ids:
+        this.#contents.set(item, this.exportContent(item))
+      }
+      this.#dropChanges()
+      // Except in the items that the step took out of the document:
+      this.#pending.push(
+        ...pending.filter(({ item }) => !item || item.isInserted())
+      )
+      this.emit('commit')
     }
-    return !!root
+    return !!step
+  }
+
+  // Drops what was logged for changes that aren't a unit of work.
+  #dropChanges() {
+    this.takeChanges()
+    this.emitChange()
+  }
+
+  #setList(step: Step, owner: Owner, children: readonly Item[]) {
+    const list = this.#lists.get(owner) ?? []
+    if (!isSameList(list, children)) {
+      const after = [...children]
+      step.setList(owner, list, after)
+      this.#lists.set(owner, after)
+    }
+  }
+
+  // The length of the committed content of an item and all it holds.
+  #weigh(item: Item): number {
+    return (this.#lists.get(item) ?? []).reduce(
+      (bytes, child) => bytes + this.#weigh(child),
+      this.#contents.get(item)?.length ?? 0
+    )
   }
 }
 
-// A record's flags, as Paper.js's hosts give them:
-const selected = 1
-const visible = 2
-const locked = 4
-const strokeScaling = 8
-const clipMask = 64
-const guide = 128
-const empty = 256
-// What Project#invalidate() takes on top:
-const contentChanged = 16
-const childrenChanged = 32
-
-// The paths of a compound path are part of its content.
-function hasChildNodes(item: Item) {
-  return !!item.children && !(item instanceof CompoundPath)
+// Emits Paper.js's change event, and returns whether more than the selection
+// changed since the last one, which it tells.
+function takeContentChange(project: PaperProject) {
+  let isContentChange = false
+  const onChange = ({ content }: ChangeEvent) => (isContentChange = content)
+  project.on('change', onChange)
+  project.emitChange()
+  project.off('change', onChange)
+  return isContentChange
 }
 
-function createRecord(item: Item, children: Item[]): NodeRecord {
-  const isEmpty = item.isEmpty(true)
-  // A container's own selection, not its children's:
-  const isSelected = item.selected && !children.length
-  const json = item.exportJSON({ asString: false }) as any[]
-  // Items that use definitions come with a dictionary of them first:
-  const [, props] = json[0][0] === 'dictionary' ? json[1] : json
-  // The selection is a flag, and the children are records of their own:
-  delete props.selected
-  if (hasChildNodes(item)) {
-    delete props.children
+// Returns the item of the document that the given item is part of: itself,
+// or the item that holds it as its content, as compound paths do with their
+// paths. Only groups and layers hold items of their own.
+function getDocumentItem(item: Item): Item {
+  const { parent } = item
+  return parent && !(parent instanceof Group) ? getDocumentItem(parent) : item
+}
+
+// Brings the item to the given place among the children of an owner, unless
+// it is there.
+function insertChild(owner: Owner, index: number, item: Item) {
+  if (owner instanceof PaperProject) {
+    if (owner.layers[index] !== item) {
+      owner.insertLayer(index, item as Layer)
+    }
+  } else if (owner.children![index] !== item) {
+    owner.insertChild(index, item)
   }
-  return {
-    key: item.key!,
-    type: item.className,
-    flags: (
-      (isSelected ? selected : 0) |
-      (item.visible ? visible : 0) |
-      (item.locked ? locked : 0) |
-      (item.strokeScaling ? strokeScaling : 0) |
-      (item.clipMask ? clipMask : 0) |
-      (item.guide ? guide : 0) |
-      (isEmpty ? empty : 0)
-    ),
-    name: item.name,
-    matrix: item.matrix.isIdentity() ? null : item.matrix.values,
-    box: isEmpty
-      ? null
-      : [{}, { stroke: true }, { stroke: true, handle: true }].flatMap(
-          options => {
-            const bounds = item.getBounds({ internal: true, ...options })
-            return [bounds.x, bounds.y, bounds.width, bounds.height]
-          }
-        ),
-    content: JSON.stringify(json),
-    children: children.map(child => child.key!)
-  }
-}
-
-// Whether two records of a node say the same, leaving out the given flags.
-function isSameRecord(a: NodeRecord, b: NodeRecord, flags: number) {
-  return (
-    a.content === b.content &&
-    (a.flags | flags) === (b.flags | flags) &&
-    a.name === b.name &&
-    isSameList(a.children, b.children) &&
-    isSameList(a.matrix ?? [], b.matrix ?? []) &&
-    isSameList(a.box ?? [], b.box ?? [])
-  )
-}
-
-function isSameList(a: readonly number[], b: readonly number[]) {
-  return a.length === b.length && a.every((value, index) => value === b[index])
 }

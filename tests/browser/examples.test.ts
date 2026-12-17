@@ -38,7 +38,7 @@ function run(project: Project, name: string, source: string) {
 describe('Tree.js', () => {
   it('draws leaves that composite directly, without a stroke', async () => {
     scope.activate()
-    const project = new Project(undefined, document.createElement('canvas'))
+    const project = new Project(document.createElement('canvas'))
     await run(project, 'Tree.js', tree)
     const leaves = project.activeLayer.children!.filter(
       item => item.opacity < 1
@@ -54,7 +54,7 @@ describe('Select.js', () => {
 
   beforeEach(async () => {
     scope.activate()
-    project = new Project(undefined, document.createElement('canvas'))
+    project = new Project(document.createElement('canvas'))
     a = Path.rectangle([10, 10], [20, 20])
     b = Path.rectangle([30, 10], [40, 20])
     await run(project, 'Select.js', select)

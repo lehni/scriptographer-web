@@ -10,7 +10,7 @@ describe('style', () => {
 
   beforeEach(() => {
     scope.activate()
-    project = new Project(undefined, document.createElement('canvas'))
+    project = new Project(document.createElement('canvas'))
     a = Path.rectangle({ point: [0, 0], size: [10, 10], fillColor: 'red' })
     b = Path.rectangle({ point: [20, 0], size: [10, 10], fillColor: 'red' })
     b.strokeWidth = 3

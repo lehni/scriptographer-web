@@ -51,7 +51,7 @@
         <ProjectView
           :key="projectKey"
           ref="view"
-          :root="root"
+          :file="file"
           :url="projectURL"
           :storage="storage"
           @load="onLoadProject"
@@ -225,8 +225,6 @@ import {
   watchDebounced
 } from '@vueuse/core'
 import type { Project } from './project/Project.ts'
-import { parseRoot } from './project/records.ts'
-import type { Root } from './project/records.ts'
 import { Console } from './scripts/Console.ts'
 import { createShareHash, readShareHash } from './scripts/share.ts'
 import { loadCore } from './scripts/core.ts'
@@ -298,7 +296,7 @@ const scripts = useScripts(
   )
 )
 
-const root = shallowRef<Root>()
+const file = shallowRef<Uint8Array>()
 const projectURL = ref(`${projectsDirectory}Untitled`)
 // Changes when another project opens, for a new view:
 const projectKey = ref(0)
@@ -422,8 +420,7 @@ async function openProject(url: string, shouldSave = true) {
   if (shouldSave) {
     await view.value?.save()
   }
-  const bytes = await storage.read(url)
-  root.value = bytes ? parseRoot(bytes) : undefined
+  file.value = (await storage.read(url)) ?? undefined
   projectURL.value = url
   projectKey.value++
   storage.setSetting('project', url)
@@ -467,7 +464,7 @@ async function onLoadProject(loaded: Project) {
     })
   )
   project.value = loaded
-  loaded.on('change', () => projectVersion.value++)
+  loaded.on('commit', () => projectVersion.value++)
   runner.value = new ScriptRunner({
     core,
     project: loaded,

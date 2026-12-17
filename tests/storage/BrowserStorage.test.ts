@@ -3,8 +3,8 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { PaperScope, Path } from 'paper/hosted'
+import { loadProject, serializeProject } from '../../src/project/file.ts'
 import { Project } from '../../src/project/Project.ts'
-import { parseRoot, serializeRoot } from '../../src/project/records.ts'
 import { BrowserStorage } from '../../src/storage/BrowserStorage.ts'
 
 const encoder = new TextEncoder()
@@ -73,23 +73,21 @@ describe('BrowserStorage', () => {
     expect(await storage.getSetting('startup')).toEqual([`${directory}a.js`])
   })
 
-  it('keeps a project as its root', async () => {
+  it('keeps a project as its file', async () => {
     new PaperScope().activate()
     const project = new Project()
-    const path = new Path({
+    new Path({
       segments: [[0, 0], [100, 0], [100, 50]],
       name: 'triangle',
       fillColor: 'red'
     })
     project.commit('Draw')
-    const { root } = project
-    expect(parseRoot(serializeRoot(root))).toEqual(root)
     const url = 'scriptographer://local/projects/Untitled'
-    await storage.write(url, serializeRoot(root))
+    await storage.write(url, serializeProject(project))
     new PaperScope().activate()
-    const loaded = new Project(parseRoot((await storage.read(url))!))
+    const loaded = new Project()
+    loadProject(loaded, (await storage.read(url))!)
     const copy = loaded.activeLayer.firstChild as Path
-    expect(copy.key).toBe(path.key)
     expect(copy.name).toBe('triangle')
     expect(copy.fillColor!.toCSS(true)).toBe('#ff0000')
     expect(copy.segments.length).toBe(3)

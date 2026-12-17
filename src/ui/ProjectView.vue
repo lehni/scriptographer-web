@@ -50,9 +50,8 @@ import {
   selectAll,
   ungroup
 } from '../project/edit.ts'
+import { loadProject, serializeProject } from '../project/file.ts'
 import { Project } from '../project/Project.ts'
-import { serializeRoot } from '../project/records.ts'
-import type { Root } from '../project/records.ts'
 import type { Storage } from '../storage/Storage.ts'
 import { scope } from '../scope.ts'
 import { getFileName } from '../scripts/useScripts.ts'
@@ -61,8 +60,9 @@ import { downloadFile, isEditing } from './dom.ts'
 import Icon from './Icon.vue'
 import { useZoomPan } from './useZoomPan.ts'
 
-const { root, url, storage } = defineProps<{
-  root?: Root
+const { file, url, storage } = defineProps<{
+  // The project's file, if it has one yet:
+  file?: Uint8Array
   url: string
   storage: Storage
 }>()
@@ -124,9 +124,12 @@ onMounted(() => {
   canvas.value!.width = clientWidth
   canvas.value!.height = clientHeight
   scope.activate()
-  project = new Project(root, canvas.value!)
-  project.on('change', saveLater)
-  project.on('change', () => version.value++)
+  project = new Project(canvas.value!)
+  if (file) {
+    loadProject(project, file)
+  }
+  project.on('commit', saveLater)
+  project.on('commit', () => version.value++)
   zoomPan.value = useZoomPan(project.view!, canvas.value!)
   fit()
   emit('load', project)
@@ -264,7 +267,7 @@ function onCopy(event: ClipboardEvent) {
   return !!svg
 }
 
-// Saves at most every 500 ms, also while an animation changes the project:
+// Saves at most every 500 ms:
 let saveTimer: ReturnType<typeof setTimeout> | null = null
 
 function saveLater() {
@@ -275,7 +278,7 @@ function saveLater() {
 function save() {
   clearTimeout(saveTimer!)
   saveTimer = null
-  return storage.write(url, serializeRoot(project.root))
+  return storage.write(url, serializeProject(project))
 }
 
 onBeforeUnmount(() => clearTimeout(saveTimer!))

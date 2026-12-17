@@ -26,7 +26,7 @@ describe('ItemPreview', () => {
 
   it('draws the item once things settle, and again after a change', async () => {
     scope.activate()
-    const project = new Project(undefined, document.createElement('canvas'))
+    const project = new Project(document.createElement('canvas'))
     const item = Path.rectangle({
       point: [0, 0],
       size: [100, 50],
@@ -61,7 +61,7 @@ describe('ItemPreview', () => {
 
   it('draws nothing while changes keep coming', async () => {
     scope.activate()
-    new Project(undefined, document.createElement('canvas'))
+    new Project(document.createElement('canvas'))
     const item = Path.rectangle({
       point: [0, 0],
       size: [100, 50],

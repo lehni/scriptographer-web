@@ -17,8 +17,6 @@ type Script = {
   // While it loads, its changes wait for it to be done:
   isLoading: boolean
   commit(): void
-  // An animation's frames continue one step:
-  commitFrame(): void
 }
 
 // Runs scripts on a project, side by side, each in a scope of its own, with
@@ -40,6 +38,7 @@ export class ScriptRunner {
   #scripts = new Map<string, Script>()
   // While a drag lasts, its changes wait for it to end:
   #isDragging = false
+  #frame: number | null = null
 
   constructor({
     core,
@@ -74,12 +73,12 @@ export class ScriptRunner {
       scope: createScriptScope(project),
       preferences: null,
       isLoading: true,
-      commit: () => this.#commit(script),
-      commitFrame: () => this.#commit(script, { merge: true })
+      commit: () => this.#commit(script)
     }
     // Before waiting, so that a run started meanwhile stops this one:
     this.#scripts.set(url, script)
     this.#update()
+    this.#requestFrame()
     script.preferences = (
       ((await storage.getSetting(`preferences:${url}`)) as string) ?? null
     )
@@ -96,9 +95,6 @@ export class ScriptRunner {
     if (isRunning()) {
       script.isLoading = false
       script.commit()
-      // After the script's own handlers, so that what each frame, drag or
-      // key changes is a step of this script:
-      project.view!.on('frame', script.commitFrame)
       const { tool } = script.scope
       if (tool) {
         tool.on({
@@ -148,6 +144,17 @@ export class ScriptRunner {
     }
   }
 
+  // Ends the work that the scripts did on their own since the last frame, in
+  // timers or after waiting, as a step. While anything animates, its frames
+  // are no steps: an animation becomes one when it stops, or part of the
+  // step that something else makes meanwhile.
+  endFrame() {
+    const isStep = !this.project.view!.responds('frame')
+    for (const script of [...this.#scripts.values()]) {
+      this.#commit(script, { isStep })
+    }
+  }
+
   stop(url: string) {
     const script = this.#scripts.get(url)
     if (script) {
@@ -164,7 +171,6 @@ export class ScriptRunner {
       this.onStop?.(url)
       script.isLoading = false
       script.commit()
-      this.project.view!.off('frame', script.commitFrame)
       if (this.tool.value === url) {
         this.project.view!.scope.tool = null!
         this.tool.value = null
@@ -212,6 +218,17 @@ export class ScriptRunner {
     return script ? this.core.takeCanvas(script.scope, id, name) : null
   }
 
+  // Calls endFrame() on each frame while scripts run.
+  #requestFrame() {
+    this.#frame ??= requestAnimationFrame(() => {
+      this.#frame = null
+      this.endFrame()
+      if (this.#scripts.size) {
+        this.#requestFrame()
+      }
+    })
+  }
+
   #update() {
     const scripts = [...this.#scripts.values()]
     this.running.value = scripts.map(({ url }) => url)
@@ -222,14 +239,17 @@ export class ScriptRunner {
 
   // Ends a unit of the script's work: a step, when it changed the project,
   // and its preferences, when it changed them. A script with nothing left
-  // to do, no tool, handlers, palettes or timers, ends with it.
+  // to do, no tool, handlers, palettes or timers, ends with it. Without
+  // `isStep`, the project's changes wait, see endFrame().
   #commit(
     script: Script,
-    { label = getScriptName(script.url), merge = false } = {}
+    { label = getScriptName(script.url), isStep = true } = {}
   ) {
     const { url, scope } = script
     if (!script.isLoading && !this.#isDragging) {
-      this.project.commit(label, { merge })
+      if (isStep) {
+        this.project.commit(label)
+      }
       // A script may make its tool later, in its handlers:
       if (!!scope.tool !== this.tools.value.includes(url)) {
         this.#update()

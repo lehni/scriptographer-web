@@ -255,10 +255,10 @@ function apply(key: keyof Item, value: unknown) {
   }
 }
 
-// The style of new items is no record, so we tell of its change ourselves:
+// The style of new items is no step, so we tell of its change ourselves:
 function commit(label: string) {
   project.commit(label)
-  project.emit('change')
+  project.emit('commit')
 }
 
 function set(key: keyof Item, value: unknown, label: string) {

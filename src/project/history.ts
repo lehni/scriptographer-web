@@ -1,16 +1,57 @@
-import type { Root } from './records.ts'
+import type { Item, Project } from 'paper/hosted'
 
-// One undo or redo step: the project as it was on the other side of a
-// change, with the bytes it keeps that the root next to it doesn't share.
-export type Step = { label: string; root: Root; bytes: number }
+// Whose list of children changed: a container, or the project for its layers.
+export type Owner = Item | Project
+
+// One undo or redo step: what a unit of work changed, as the content of its
+// items and the children of their owners, before and after.
+export class Step {
+  label: string
+  // By item, as Project#exportContent() gives it:
+  contents = new Map<Item, { before: string; after: string }>()
+  // By owner. The lists are never changed:
+  lists = new Map<Owner, { before: readonly Item[]; after: readonly Item[] }>()
+
+  constructor(label: string) {
+    this.label = label
+  }
+
+  get isEmpty() {
+    return !this.contents.size && !this.lists.size
+  }
+
+  // Content that changes again, as with the selections that follow a step,
+  // keeps its first `before`, and goes when it is back there.
+  setContent(item: Item, before: string, after: string) {
+    const entry = this.contents.get(item)
+    if ((entry?.before ?? before) === after) {
+      this.contents.delete(item)
+    } else if (entry) {
+      entry.after = after
+    } else {
+      this.contents.set(item, { before, after })
+    }
+  }
+
+  setList(owner: Owner, before: readonly Item[], after: readonly Item[]) {
+    this.lists.set(owner, { before, after })
+  }
+
+  // The length of all its texts.
+  getBytes() {
+    let bytes = 0
+    for (const { before, after } of this.contents.values()) {
+      bytes += before.length + after.length
+    }
+    return bytes
+  }
+}
 
 export class History {
   byteBudget: number
   minSteps: number
-  #undo: Step[] = []
-  #redo: Step[] = []
-  // Whether the last step merges what follows, see push():
-  #isMerging = false
+  #undo: Entry[] = []
+  #redo: Entry[] = []
 
   constructor({ byteBudget = 256 * 1024 * 1024, minSteps = 20 } = {}) {
     this.byteBudget = byteBudget
@@ -27,48 +68,50 @@ export class History {
 
   // What undo and redo would do, for menus:
   get undoLabel() {
-    return this.#undo.at(-1)?.label ?? null
+    return this.last?.label ?? null
   }
 
   get redoLabel() {
-    return this.#redo.at(-1)?.label ?? null
+    return this.#redo.at(-1)?.step.label ?? null
   }
 
-  // Adds the step back to the project as it was before a change, which ends
-  // what could be redone. Past the budget, the oldest steps go. With `merge`,
-  // the step continues the last one when that merged too, so that the frames
-  // of animations make one step.
-  push(step: Step, { merge = false } = {}) {
-    const steps = this.#undo
-    if (merge && this.#isMerging) {
-      steps.at(-1)!.bytes += step.bytes
-    } else {
-      steps.push(step)
-    }
-    this.#isMerging = merge
+  // The step that undo would undo, which takes the selections that follow:
+  get last() {
+    return this.#undo.at(-1)?.step ?? null
+  }
+
+  // Adds a step, which ends what could be redone. Past the budget, the oldest
+  // steps go.
+  push(step: Step, bytes: number) {
+    const entries = this.#undo
+    entries.push({ step, bytes })
     this.#redo = []
-    let bytes = steps.reduce((sum, { bytes }) => sum + bytes, 0)
-    while (bytes > this.byteBudget && steps.length > this.minSteps) {
-      bytes -= steps.shift()!.bytes
+    let total = entries.reduce((sum, { bytes }) => sum + bytes, 0)
+    while (total > this.byteBudget && entries.length > this.minSteps) {
+      total -= entries.shift()!.bytes
     }
   }
 
-  // Both take the current root and return the step to go to, or null.
-  undo(current: Root) {
-    this.#isMerging = false
-    return move(this.#undo, this.#redo, current)
+  // Both return the step to apply, its `before` or `after` side, or null.
+  undo() {
+    return move(this.#undo, this.#redo)
   }
 
-  redo(current: Root) {
-    this.#isMerging = false
-    return move(this.#redo, this.#undo, current)
+  redo() {
+    return move(this.#redo, this.#undo)
   }
 }
 
-function move(from: Step[], to: Step[], current: Root) {
-  const step = from.pop() ?? null
-  if (step) {
-    to.push({ ...step, root: current })
+type Entry = { step: Step; bytes: number }
+
+export function isSameList(a: readonly Item[], b: readonly Item[]) {
+  return a.length === b.length && a.every((item, index) => item === b[index])
+}
+
+function move(from: Entry[], to: Entry[]) {
+  const entry = from.pop()
+  if (entry) {
+    to.push(entry)
   }
-  return step
+  return entry?.step ?? null
 }

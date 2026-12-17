@@ -25,7 +25,7 @@ describe('edit', () => {
 
   beforeEach(() => {
     scope.activate()
-    project = new Project(undefined, document.createElement('canvas'))
+    project = new Project(document.createElement('canvas'))
     a = Path.rectangle([0, 0], [10, 10])
     b = Path.rectangle([20, 0], [10, 10])
     c = Path.rectangle([40, 0], [10, 10])

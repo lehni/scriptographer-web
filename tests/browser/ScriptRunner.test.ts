@@ -33,7 +33,7 @@ describe('ScriptRunner', () => {
     printed.length = 0
     errors.length = 0
     scope.activate()
-    project = new Project(undefined, document.createElement('canvas'))
+    project = new Project(document.createElement('canvas'))
     runner = new ScriptRunner({
       core,
       project,
@@ -80,7 +80,14 @@ describe('ScriptRunner', () => {
     expect(project.activeLayer.children).toEqual([])
   })
 
-  it("merges an animation's frames into its step", async () => {
+  // A frame of the view, with the runner's work at its end:
+  function frame() {
+    project.view!.emit('frame', {})
+    runner.endFrame()
+  }
+
+  // Draws a circle and runs a script that moves it by 10 on each frame.
+  async function animate(frames: number) {
     await runner.run(`${directory}Draw.js`, circle)
     await runner.run(
       `${directory}Move.js`,
@@ -89,15 +96,74 @@ describe('ScriptRunner', () => {
         path.position.x += 10
       }`
     )
-    const path = project.activeLayer.firstChild!
-    for (let i = 0; i < 3; i++) {
-      project.view!.emit('frame', {})
+    for (let i = 0; i < frames; i++) {
+      frame()
     }
-    expect(path.position.x).toBe(130)
+    return project.activeLayer.firstChild!
+  }
+
+  it('makes no step while a script animates', async () => {
+    let commits = 0
+    project.on('commit', () => commits++)
+    const path = await animate(5)
+    expect(path.position.x).toBe(150)
+    expect(project.history.undoLabel).toBe('Draw')
+    // Only the circle was committed:
+    expect(commits).toBe(1)
+  })
+
+  it('makes one step of an animation when its script stops', async () => {
+    const path = await animate(3)
+    runner.stop(`${directory}Move.js`)
     expect(project.history.undoLabel).toBe('Move')
     expect(project.undo()).toBe(true)
     expect(path.position.x).toBe(100)
     expect(project.history.undoLabel).toBe('Draw')
+  })
+
+  it('takes an animation so far into the step of other work', async () => {
+    const path = await animate(3)
+    await runner.run(`${directory}Other.js`, circle)
+    expect(project.history.undoLabel).toBe('Other')
+    expect(project.activeLayer.children!.length).toBe(2)
+    frame()
+    expect(project.undo()).toBe(true)
+    expect(project.activeLayer.children).toEqual([path])
+    expect(path.position.x).toBe(100)
+  })
+
+  it('makes a second step of what a script does later, in a timer', async () => {
+    await runner.run(
+      `${directory}Later.js`,
+      `${circle}
+      function onMouseDown() {}
+      setTimeout(() => ${circle}, 10)`
+    )
+    const { children } = project.activeLayer
+    expect(children!.length).toBe(1)
+    await new Promise(resolve => setTimeout(resolve, 50))
+    runner.endFrame()
+    expect(children!.length).toBe(2)
+    expect(project.undo()).toBe(true)
+    expect(children!.length).toBe(1)
+    expect(project.undo()).toBe(true)
+    expect(children!.length).toBe(0)
+  })
+
+  it('holds back what a timer changes while a script animates', async () => {
+    await animate(1)
+    await runner.run(
+      `${directory}Later.js`,
+      `function onMouseDown() {}
+      setTimeout(() => ${circle}, 10)`
+    )
+    await new Promise(resolve => setTimeout(resolve, 50))
+    frame()
+    const layer = project.activeLayer
+    expect(layer.children!.length).toBe(2)
+    expect(project.getChildren(layer)!.length).toBe(1)
+    runner.stop(`${directory}Move.js`)
+    expect(project.getChildren(layer)!.length).toBe(2)
   })
 
   it('stops a script: its onStop, its frame handler and its tool', async () => {
@@ -117,7 +183,7 @@ describe('ScriptRunner', () => {
     expect(printed).toEqual(['stopped'])
     expect(runner.running.value).toEqual([])
     expect(runner.tool.value).toBeNull()
-    project.view!.emit('frame', {})
+    frame()
     expect(project.activeLayer.firstChild!.position.x).toBe(100)
     expect(scope.tools.length).toBe(tools)
   })
@@ -132,7 +198,7 @@ describe('ScriptRunner', () => {
     const view = project.view!
     view.dispatchMouseEvent('mousedown', [50, 50])
     view.dispatchMouseEvent('mouseup', [50, 50])
-    view.emit('frame', {})
+    frame()
     expect(project.activeLayer.firstChild!.position.equals([50, 50])).toBe(
       true
     )
@@ -154,11 +220,11 @@ describe('ScriptRunner', () => {
     view.dispatchMouseEvent('mousedown', [10, 10])
     for (let x = 20; x <= 60; x += 10) {
       view.dispatchMouseEvent('mousemove', [x, 10])
-      view.emit('frame', {})
+      frame()
     }
     expect(project.history.canUndo).toBe(false)
     view.dispatchMouseEvent('mouseup', [60, 10])
-    view.emit('frame', {})
+    frame()
     expect((project.activeLayer.firstChild as Path).segments.length).toBe(6)
     expect(project.undo()).toBe(true)
     expect(project.activeLayer.children).toEqual([])
@@ -254,14 +320,19 @@ describe('ScriptRunner', () => {
     expect(runner.running.value).toEqual([])
     await runner.run(
       `${directory}Later.js`,
-      "setTimeout(() => print('later'))"
+      `setTimeout(() => {
+        print('later')
+        ${circle}
+      })`
     )
     expect(runner.running.value).toEqual([`${directory}Later.js`])
     await new Promise(resolve => setTimeout(resolve, 50))
     expect(printed).toEqual(['later'])
-    // The host learns of the timer's work with the next frame:
-    project.view!.emit('frame', {})
+    // The host learns of the timer's work with the next frame, and makes a
+    // step of it as the script ends:
+    frame()
     expect(runner.running.value).toEqual([])
+    expect(project.history.undoLabel).toBe('Later')
   })
 
   it('runs a script once when run twice at the same time', async () => {
@@ -329,7 +400,7 @@ describe('ScriptRunner', () => {
       'var made\nfunction onFrame() { made ??= new Tool() }'
     )
     expect(runner.tools.value).toEqual([])
-    project.view!.emit('frame', {})
+    frame()
     expect(runner.tools.value).toEqual([url])
   })
 
@@ -346,19 +417,20 @@ describe('ScriptRunner', () => {
     ])
   })
 
-  it('animates scripts side by side, their frames one step', async () => {
+  it('animates scripts side by side, as one step when one stops', async () => {
     const animation = (x: number) =>
       `var path = Path.circle([${x}, 0], 5)
       function onFrame() { path.position.y += 1 }`
     await runner.run(`${directory}One.js`, animation(0))
     await runner.run(`${directory}Two.js`, animation(100))
-    project.view!.emit('frame', {})
+    frame()
     const [one, two] = project.activeLayer.children!
     expect([one.position.y, two.position.y]).toEqual([1, 1])
     runner.stop(`${directory}Two.js`)
-    project.view!.emit('frame', {})
+    frame()
     expect([one.position.y, two.position.y]).toEqual([2, 1])
     expect(project.undo()).toBe(true)
+    expect([one.position.y, two.position.y]).toEqual([0, 0])
     expect(project.history.undoLabel).toBe('Two')
   })
 
