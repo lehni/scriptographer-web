@@ -9,20 +9,17 @@ describe('useZoomPan, in a page', () => {
 
   afterEach(() => container.replaceChildren())
 
-  it('zooms around the pointer while the drawn picture is moved', () => {
+  it('zooms fast around the pointer, and in full once the wheel rests', async () => {
     const canvas = container.appendChild(document.createElement('canvas'))
     canvas.style.cssText = 'position: absolute; inset: 0'
     canvas.width = 400
     canvas.height = 300
     new PaperScope().activate()
     const view = new Project(canvas).view!
-    // Every redraw counts as slow:
-    const zoomPan = useZoomPan(view, canvas, { slowRedraw: 0 })
-    zoomPan.zoomTo(1.5, [0, 0])
+    useZoomPan(view, canvas)
     const point: [number, number] = [100, 60]
     const before = view.viewToProject(point)
-
-    function zoom(target: Element) {
+    for (let i = 0; i < 3; i++) {
       const event = new WheelEvent('wheel', {
         bubbles: true,
         cancelable: true,
@@ -31,19 +28,30 @@ describe('useZoomPan, in a page', () => {
         clientX: 50 + point[0],
         clientY: 30 + point[1]
       })
-      target.dispatchEvent(event)
-      return event.defaultPrevented
+      canvas.dispatchEvent(event)
+      expect(event.defaultPrevented).toBe(true)
     }
-
-    // The picture shrinks towards the pointer, and is moved for it:
-    expect(zoom(canvas)).toBe(true)
-    expect(canvas.style.transform).not.toBe('')
-    // The pointer is measured the same then, also beside the picture:
-    expect(zoom(canvas)).toBe(true)
-    expect(zoom(container)).toBe(true)
-    canvas.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
-    expect(canvas.style.transform).toBe('')
-    expect(view.zoom).toBeLessThan(1.5)
+    expect(view.zoom).toBeLessThan(1)
+    expect(view.fastZoom).toBe(true)
     expect(view.viewToProject(point).isClose(before, 1e-6)).toBe(true)
+    await new Promise(resolve => setTimeout(resolve, 400))
+    expect(view.fastZoom).toBe(false)
+  })
+
+  it('ends a fast zoom as soon as the wheel pans', () => {
+    const canvas = container.appendChild(document.createElement('canvas'))
+    canvas.width = 400
+    canvas.height = 300
+    new PaperScope().activate()
+    const view = new Project(canvas).view!
+    useZoomPan(view, canvas)
+    canvas.dispatchEvent(
+      new WheelEvent('wheel', { cancelable: true, ctrlKey: true, deltaY: 40 })
+    )
+    expect(view.fastZoom).toBe(true)
+    canvas.dispatchEvent(
+      new WheelEvent('wheel', { cancelable: true, deltaY: 10 })
+    )
+    expect(view.fastZoom).toBe(false)
   })
 })

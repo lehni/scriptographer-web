@@ -37,9 +37,9 @@ describe('useZoomPan', () => {
     expect(view.center.isClose(new Point(400, 300), 1e-9)).toBe(true)
   })
 
-  it('keeps the zoom within 1% and 6400%', () => {
-    zoomPan.zoomTo(1000)
-    expect(zoomPan.zoom.value).toBe(64)
+  it('keeps the zoom within 1% and 64000%', () => {
+    zoomPan.zoomTo(10000)
+    expect(zoomPan.zoom.value).toBe(640)
     zoomPan.zoomTo(0.0001)
     expect(zoomPan.zoom.value).toBe(0.01)
   })
@@ -67,53 +67,13 @@ describe('useZoomPan', () => {
     expect(zoomPan.matrix.value).toEqual(view.matrix.values)
   })
 
-  describe('with a project that draws slowly', () => {
-    const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
-
-    beforeEach(() => {
-      new PaperScope().activate()
-      view = new Project([800, 600]).view!
-      element = view.element!
-      // Every redraw counts as slow:
-      zoomPan = useZoomPan(view, element, { slowRedraw: 0 })
-      // The first one tells:
-      zoomPan.zoomTo(2, [0, 0])
-      expect(view.zoom).toBe(2)
-    })
-
-    it('moves the drawn picture, and draws again once the gesture rests', async () => {
-      sendWheel({ deltaX: 20, deltaY: 10 })
-      zoomPan.zoomTo(4, [0, 0])
-      expect(zoomPan.zoom.value).toBe(4)
-      expect(zoomPan.matrix.value).toEqual([4, 0, 0, 4, -60, -30])
-      // The view still shows what it drew, scaled and moved to there:
-      expect(view.zoom).toBe(2)
-      expect(element.style.transform).toBe('matrix(2,0,0,2,-60,-30)')
-      await wait(200)
-      expect(view.matrix.values).toEqual([4, 0, 0, 4, -60, -30])
-      expect(element.style.transform).toBe('')
-    })
-
-    it('draws again while the gesture goes on, after a pause', async () => {
-      sendWheel({ deltaX: 20, deltaY: 10 })
-      expect(view.matrix.values[4]).toBe(0)
-      await wait(60)
-      sendWheel({ deltaX: 20, deltaY: 10 })
-      expect(view.matrix.values[4]).toBe(-60)
-      expect(element.style.transform).toBe('')
-      // And not again right after:
-      sendWheel({ deltaX: 20, deltaY: 10 })
-      expect(view.matrix.values[4]).toBe(-60)
-      expect(zoomPan.matrix.value[4]).toBe(-90)
-    })
-
-    it('draws at once when the pointer goes down', () => {
-      sendWheel({ deltaX: 20, deltaY: 10 })
-      expect(view.matrix.values).toEqual([2, 0, 0, 2, 0, 0])
-      const { MouseEvent } = element.ownerDocument.defaultView!
-      element.dispatchEvent(new MouseEvent('pointerdown', { button: 0 }))
-      expect(view.matrix.values).toEqual([2, 0, 0, 2, -30, -15])
-      expect(element.style.transform).toBe('')
-    })
+  it('pans by whole device pixels, and keeps the rest for later', () => {
+    // 0.4 pixels of the wheel are 0.6 of the view:
+    sendWheel({ deltaX: 0.4 })
+    expect(view.matrix.tx).toBe(-1)
+    sendWheel({ deltaX: 0.4 })
+    expect(view.matrix.tx).toBe(-1)
+    sendWheel({ deltaX: 0.4 })
+    expect(view.matrix.tx).toBe(-2)
   })
 })

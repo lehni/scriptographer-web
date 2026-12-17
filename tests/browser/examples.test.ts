@@ -1,5 +1,5 @@
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { Path } from 'paper/hosted'
+import { Color, Matrix, Path } from 'paper/hosted'
 import { Project } from '../../src/project/Project.ts'
 import { scope } from '../../src/scope.ts'
 import { loadCore } from '../../src/scripts/core.ts'
@@ -71,6 +71,25 @@ describe('Select.js', () => {
     expect(marquee.strokeScaling).toBe(false)
     expect(marquee.strokeWidth).toBe(1)
     view.dispatchMouseEvent('mouseup', [25, 25])
+    expect(project.selectedItems).toEqual([a])
+  })
+
+  it('picks items a few pixels from the pointer, at any zoom', () => {
+    const view = project.view!
+    a.fillColor = new Color('red')
+    view.matrix = new Matrix(4, 0, 0, 4, 0, 0)
+
+    function click(x: number, y: number) {
+      // The view's dispatch takes points of the project:
+      const point = view.viewToProject([x, y])
+      view.dispatchMouseEvent('mousedown', point)
+      view.dispatchMouseEvent('mouseup', point)
+    }
+
+    // The item's left edge is at 40 in the view then:
+    click(30, 60)
+    expect(project.selectedItems).toEqual([])
+    click(37, 60)
     expect(project.selectedItems).toEqual([a])
   })
 
