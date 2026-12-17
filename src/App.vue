@@ -150,7 +150,6 @@
         <template v-else-if="id === 'editor'">
           <ScriptEditor
             v-if="selected"
-            :key="selected"
             :url="selected"
             :source="scripts.read(selected) ?? ''"
             :is-built-in="isBuiltIn(selected)"

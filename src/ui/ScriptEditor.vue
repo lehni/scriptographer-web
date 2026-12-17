@@ -5,19 +5,8 @@
 </template>
 
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, useTemplateRef } from 'vue'
-import { indentWithTab } from '@codemirror/commands'
-import { javascript } from '@codemirror/lang-javascript'
-import {
-  HighlightStyle,
-  indentUnit,
-  syntaxHighlighting
-} from '@codemirror/language'
-import { EditorState } from '@codemirror/state'
-import { EditorView, keymap } from '@codemirror/view'
-import { tags } from '@lezer/highlight'
-import { basicSetup } from 'codemirror'
-import Icon from './Icon.vue'
+import { onBeforeUnmount, onMounted, useTemplateRef, watch } from 'vue'
+import { createEditor } from 'paperscript-editor'
 
 const { url, source, isBuiltIn } = defineProps<{
   url: string
@@ -33,105 +22,39 @@ const emit = defineEmits<{
 
 const container = useTemplateRef('container')
 
-onMounted(() => {
-  const view = new EditorView({
-    parent: container.value!,
-    state: EditorState.create({
-      doc: source,
-      extensions: [
-        keymap.of([
-          {
-            key: 'Mod-Enter',
-            run: () => {
-              emit('run')
-              return true
-            }
-          },
-          indentWithTab
-        ]),
-        basicSetup,
-        javascript(),
-        syntaxHighlighting(highlightStyle),
-        EditorState.readOnly.of(isBuiltIn),
-        EditorState.tabSize.of(2),
-        indentUnit.of('  '),
-        EditorView.updateListener.of(update => {
-          if (update.docChanged) {
-            emit('change', update.state.doc.toString())
-          }
-        }),
-        theme
-      ]
-    })
+onMounted(async () => {
+  const editor = createEditor(container.value!, {
+    code: source,
+    readOnly: isBuiltIn,
+    keys: { 'Mod-Enter': () => emit('run') },
+    onChange(code) {
+      // Opening another script changes the code too, but not the script:
+      if (code !== source) {
+        emit('change', code)
+      }
+    }
   })
-  onBeforeUnmount(() => view.destroy())
-})
-</script>
-
-<script lang="ts">
-// The editor in the colors of Sketch's:
-const theme = EditorView.theme({
-  '&': {
-    height: '100%',
-    background: 'var(--code-background)',
-    color: 'var(--code-text)',
-    fontSize: '12px'
-  },
-  '&.cm-focused': { outline: 'none' },
-  '.cm-scroller': { fontFamily: 'var(--mono)', lineHeight: '1.6' },
-  '.cm-gutters': {
-    background: 'var(--code-background)',
-    color: 'var(--code-gutter)',
-    borderRight: '1px solid var(--code-edge)'
-  },
-  '.cm-activeLine': { background: 'var(--code-active)' },
-  '.cm-activeLineGutter': {
-    background: 'var(--code-active)',
-    color: 'var(--text)'
-  },
-  '.cm-selectionBackground, &.cm-focused .cm-selectionBackground, ::selection':
-    { background: 'var(--selected) !important' },
-  '.cm-cursor': { borderLeft: '2px solid #7c7c7c' },
-  '.cm-tooltip': {
-    border: 'none',
-    borderRadius: 'var(--radius)',
-    background: 'var(--panel)',
-    boxShadow: 'var(--shadow-raised)'
-  },
-  '.cm-tooltip-autocomplete > ul > li[aria-selected]': {
-    background: 'var(--selected)',
-    color: 'var(--text)'
-  },
-  '&.cm-focused .cm-matchingBracket': {
-    background: 'transparent',
-    outline: '1px solid #b6b6b6'
+  // Another script opens in the same editor, with a history of its own:
+  const unwatch = watch(
+    () => url,
+    () => {
+      editor.setCode(source)
+      editor.setReadOnly(isBuiltIn)
+    },
+    { flush: 'post' }
+  )
+  let isMounted = true
+  onBeforeUnmount(() => {
+    isMounted = false
+    unwatch()
+    editor.destroy()
+  })
+  // The declarations are large, so they load apart from the app:
+  const { declarations } = await import('./declarations.ts')
+  if (isMounted) {
+    editor.setDeclarations(declarations)
   }
 })
-
-// The colors of the Lehni Syntax Light theme for VS Code, as in Sketch:
-const highlightStyle = HighlightStyle.define([
-  { tag: tags.keyword, color: '#fa8d3e' },
-  { tag: tags.operator, color: '#ed9366' },
-  { tag: [tags.number, tags.bool, tags.null, tags.atom], color: '#ff9940' },
-  { tag: tags.string, color: '#86b300' },
-  { tag: [tags.regexp, tags.escape], color: '#4cbf99' },
-  { tag: tags.comment, color: '#abb0b6', fontStyle: 'italic' },
-  { tag: tags.derefOperator, color: '#ed9366' },
-  { tag: tags.local(tags.variableName), color: '#a37acc' },
-  {
-    tag: [
-      tags.function(tags.variableName),
-      tags.function(tags.propertyName),
-      tags.function(tags.definition(tags.variableName)),
-      tags.className
-    ],
-    color: '#f2ae49'
-  },
-  { tag: tags.typeName, color: '#399ee6' },
-  { tag: tags.self, color: '#55b4d4', fontStyle: 'italic' },
-  { tag: tags.separator, color: '#6c7680b3' },
-  { tag: tags.invalid, color: '#f51818' }
-])
 </script>
 
 <style scoped>
@@ -147,5 +70,21 @@ const highlightStyle = HighlightStyle.define([
   margin: 0 6px;
   overflow: hidden;
   border-radius: var(--radius);
+  font-family: var(--mono);
+  font-size: 12px;
+  line-height: 1.6;
+
+  /* The editor in the colors of the app, where they differ from its own: */
+  --editor-background: var(--code-background);
+  --editor-text: var(--code-text);
+  --editor-selection: var(--selected);
+  --editor-active-line: var(--code-active);
+  --editor-gutter-background: var(--code-background);
+  --editor-gutter-text: var(--code-gutter);
+  --editor-gutter-active-text: var(--text);
+  --editor-gutter-border: var(--code-edge);
+  --editor-tooltip-background: var(--panel);
+  --editor-tooltip-text: var(--text);
+  --editor-tooltip-border: var(--divider);
 }
 </style>

@@ -8,36 +8,18 @@ importers:
 
   .:
     dependencies:
-      '@codemirror/commands':
-        specifier: ^6.11.2
-        version: 6.11.2
-      '@codemirror/lang-javascript':
-        specifier: ^6.2.5
-        version: 6.2.5
-      '@codemirror/language':
-        specifier: ^6.13.1
-        version: 6.13.1
-      '@codemirror/state':
-        specifier: ^6.7.6
-        version: 6.7.6
-      '@codemirror/view':
-        specifier: ^6.44.3
-        version: 6.44.3
-      '@lezer/highlight':
-        specifier: ^1.2.5
-        version: 1.2.5
       '@vueuse/core':
         specifier: ^15.1.0
         version: 15.1.0(vue@3.5.47(typescript@6.0.3))
-      codemirror:
-        specifier: ^6.0.2
-        version: 6.0.2
       lucide-vue-next:
         specifier: ^1.0.0
         version: 1.0.0(vue@3.5.47(typescript@6.0.3))
       paper:
         specifier: 1.0.0-rc.3
         version: 1.0.0-rc.3(@napi-rs/canvas@1.2.1)(happy-dom@21.0.4)
+      paperscript-editor:
+        specifier: ^0.1.0
+        version: 0.1.0
       vue:
         specifier: ^3.5.47
         version: 3.5.47(typescript@6.0.3)
@@ -493,9 +475,6 @@ packages:
     resolution: {integrity: sha512-XWAtwJ6OHO+tj0EKCs0Y2UamnyOxseZWltU4x2U2wh8g4AigdjwvtUjvLP2tqkA/avxHEtzxNaqGq/YGNwckKg==}
     engines: {node: '>=18'}
 
-  codemirror@6.0.2:
-    resolution: {integrity: sha512-VhydHotNW5w1UGK0Qj96BwSk/Zqbp9WbnyK2W/eVMv4QyF41INRGpjUhFJY7/uDNuudSc33a/PKr4iDqRduvHw==}
-
   convert-source-map@2.0.0:
     resolution: {integrity: sha512-Kvp459HrV2FEJ1CAsi1Ku+MY3kasH19TFykTz2xWmMeq6bk2NU3XXvfJ+Q61m0xktWwt+1HSYf3JZsTms3aRJg==}
 
@@ -673,6 +652,9 @@ packages:
         optional: true
       happy-dom:
         optional: true
+
+  paperscript-editor@0.1.0:
+    resolution: {integrity: sha512-phi2YRCdyeEoWoXFE5/p1I0+A6uWjon2iH5S9b5KPal/Ng66ILuwwFti8ZLpkUU61enO/0i8ehRayD/tEdegCQ==}
 
   path-browserify@1.0.1:
     resolution: {integrity: sha512-b7uo2UCUOYZcnF/3ID0lulOJi/bafxa1xPe7ZPsammBSpjSWQkjNxlt635YGS2MiR9GjvuXCtz2emr3jbsz98g==}
@@ -1309,16 +1291,6 @@ snapshots:
 
   chai@6.3.0: {}
 
-  codemirror@6.0.2:
-    dependencies:
-      '@codemirror/autocomplete': 6.20.4
-      '@codemirror/commands': 6.11.2
-      '@codemirror/language': 6.13.1
-      '@codemirror/lint': 6.9.8
-      '@codemirror/search': 6.7.3
-      '@codemirror/state': 6.7.6
-      '@codemirror/view': 6.44.3
-
   convert-source-map@2.0.0: {}
 
   crelt@1.0.7: {}
@@ -1443,6 +1415,19 @@ snapshots:
     optionalDependencies:
       '@napi-rs/canvas': 1.2.1
       happy-dom: 21.0.4
+
+  paperscript-editor@0.1.0:
+    dependencies:
+      '@codemirror/autocomplete': 6.20.4
+      '@codemirror/commands': 6.11.2
+      '@codemirror/lang-javascript': 6.2.5
+      '@codemirror/language': 6.13.1
+      '@codemirror/lint': 6.9.8
+      '@codemirror/search': 6.7.3
+      '@codemirror/state': 6.7.6
+      '@codemirror/view': 6.44.3
+      '@lezer/highlight': 1.2.5
+      typescript: 6.0.3
 
   path-browserify@1.0.1: {}
 
