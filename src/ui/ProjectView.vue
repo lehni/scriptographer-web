@@ -417,9 +417,9 @@ async function importSVG(file: File) {
   project.commit('Import SVG')
 }
 
-// Both export the artboard, as it shows:
-function getSVG() {
-  return project.exportSVG({ asString: true, bounds: artboard }) as string
+// Both show the artboard, unless another part of the project is asked for:
+function getSVG(bounds: Rectangle = artboard) {
+  return project.exportSVG({ asString: true, bounds }) as string
 }
 
 function exportSVG() {
@@ -429,16 +429,16 @@ function exportSVG() {
   )
 }
 
-async function getPNG(scale: number) {
+async function getPNG(scale: number, bounds: Rectangle = artboard) {
   const image = new Image()
   image.src = URL.createObjectURL(
-    new Blob([getSVG()], { type: 'image/svg+xml' })
+    new Blob([getSVG(bounds)], { type: 'image/svg+xml' })
   )
   await image.decode()
   URL.revokeObjectURL(image.src)
   const canvas = document.createElement('canvas')
-  canvas.width = artboard.width * scale
-  canvas.height = artboard.height * scale
+  canvas.width = bounds.width * scale
+  canvas.height = bounds.height * scale
   const context = canvas.getContext('2d')!
   context.fillStyle = 'white'
   context.fillRect(0, 0, canvas.width, canvas.height)

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { createApp, h, nextTick, shallowRef } from 'vue'
 import type { App } from 'vue'
-import { Group, Path } from 'paper/hosted'
+import { Group, Path, Rectangle } from 'paper/hosted'
 import { serializeProject } from '../../src/project/file.ts'
 import type { Project } from '../../src/project/Project.ts'
 import { BrowserStorage } from '../../src/storage/BrowserStorage.ts'
@@ -95,6 +95,25 @@ describe('ProjectView', () => {
     await nextTick()
     expect(root.querySelector('.transform-box')).not.toBe(null)
     expect(root.querySelector('.task-bar')).not.toBe(null)
+  })
+
+  it('makes pictures of the artboard, or of another part', async () => {
+    await mount()
+    const getSize = async (blob: Blob) => {
+      const { width, height } = await createImageBitmap(blob)
+      return `${width} ${height}`
+    }
+    const { getPNG, getSVG } = view.value!
+    const artboard = await getSize(await getPNG(1))
+    expect(await getSize(await getPNG(2))).toBe(
+      artboard
+        .split(' ')
+        .map(side => +side * 2)
+        .join(' ')
+    )
+    const bounds = new Rectangle(10, 20, 30, 40)
+    expect(await getSize(await getPNG(2, bounds))).toBe('60 80')
+    expect(getSVG(bounds)).toContain('viewBox="10,20,30,40"')
   })
 
   it('locks the selection with ⌘2', async () => {

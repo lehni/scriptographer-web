@@ -1,4 +1,4 @@
-import type { Item } from 'paper/hosted'
+import type { Item, Rectangle } from 'paper/hosted'
 import type { Project } from '../project/Project.ts'
 import { getSelection } from '../project/edit.ts'
 import type { Line } from '../scripts/Console.ts'
@@ -28,7 +28,8 @@ export type AgentHost = {
   getLines(): readonly Line[]
   evaluate(code: string): Promise<void>
   getSVG(): string
-  getPNG(scale: number): Promise<Blob>
+  // Of the artboard, unless bounds are given:
+  getPNG(scale: number, bounds?: Rectangle): Promise<Blob>
   getScripts(): string[]
   readScript(url: string): string | null
   writeScript(url: string, source: string): void
@@ -38,6 +39,9 @@ export type AgentHost = {
 
 // The URL under which the code of an agent runs, which names its steps:
 export const agentURL = `${scriptsDirectory}Agent`
+
+// The room around the selection in a picture of it, in points:
+const margin = 8
 
 // The items that an outline lists before it says how many more there are:
 const maxOutline = 200
@@ -127,15 +131,40 @@ export function createTools(host: AgentHost): Tool[] {
     {
       name: 'get_picture',
       description: (
-        'Shows the artboard of the open document as an image, at its size ' +
-        'in points times `scale`.'
+        'Shows the open document as an image, at its size in points times ' +
+        '`scale`: its artboard, the part that the person sees in the ' +
+        'view, or the part where the selected items are, with all that ' +
+        'is there.'
       ),
       inputSchema: {
         type: 'object',
-        properties: { scale: { type: 'number', default: 1 } }
+        properties: {
+          of: {
+            type: 'string',
+            enum: ['artboard', 'view', 'selection'],
+            default: 'artboard'
+          },
+          scale: { type: 'number', default: 1 }
+        }
       },
-      async run({ scale = 1 }) {
-        const blob = await host.getPNG(scale)
+      async run({ of = 'artboard', scale = 1 }) {
+        const project = host.getProject()
+        let bounds
+        if (of === 'view') {
+          bounds = project.view!.bounds
+        } else if (of === 'selection') {
+          const items = getSelection(project)
+          if (!items.length) {
+            throw new Error('Nothing is selected.')
+          }
+          bounds = items
+            .reduce<Rectangle>(
+              (bounds, item) => bounds.unite(item.strokeBounds),
+              items[0].strokeBounds
+            )
+            .expand(margin * 2)
+        }
+        const blob = await host.getPNG(scale, bounds)
         return [
           {
             type: 'image',

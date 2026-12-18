@@ -17,6 +17,7 @@ describe('the tools of an agent', () => {
   let project: Project
   let tools: Tool[]
   let ran: string[]
+  const pictures: string[] = []
   const output = new Console()
 
   async function call(name: string, input = {}) {
@@ -57,10 +58,12 @@ describe('the tools of an agent', () => {
       },
       // In the app, the view makes both of its artboard:
       getSVG: () => project.exportSVG({ asString: true }) as string,
-      getPNG: () =>
-        new Promise<Blob>(resolve =>
+      getPNG: (scale, bounds) => {
+        pictures.push(`${scale} ${bounds ?? 'artboard'}`)
+        return new Promise<Blob>(resolve =>
           document.createElement('canvas').toBlob(blob => resolve(blob!))
-        ),
+        )
+      },
       getScripts: () => scripts.urls.value,
       readScript: scripts.read,
       writeScript: scripts.write,
@@ -127,6 +130,28 @@ describe('the tools of an agent', () => {
     expect(content).toMatchObject({ type: 'image', mimeType: 'image/png' })
     // The signature of a PNG file:
     expect(atob((content as { data: string }).data).slice(1, 4)).toBe('PNG')
+  })
+
+  it('shows the view or the selection instead of the artboard', async () => {
+    const picture = tools.find(tool => tool.name === 'get_picture')!
+    pictures.length = 0
+    await picture.run({})
+    await picture.run({ of: 'view', scale: 2 })
+    await expect(picture.run({ of: 'selection' })).rejects.toThrow(
+      'Nothing is selected.'
+    )
+    await call('run_script', {
+      code: `new Path.Rectangle({ point: [10, 20], size: [30, 40], strokeColor: 'black', strokeWidth: 2 }).selected = true
+        new Path.Circle({ center: [200, 200], radius: 10, fillColor: 'red', strokeColor: null }).selected = true
+        Path.circle([500, 500], 10)`
+    })
+    await picture.run({ of: 'selection' })
+    expect(pictures).toEqual([
+      '1 artboard',
+      `2 ${project.view!.bounds}`,
+      // With the strokes, and some room around:
+      '1 { x: 1, y: 11, width: 217, height: 207 }'
+    ])
   })
 
   it('writes scripts that the person keeps, and reads them', async () => {

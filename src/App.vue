@@ -742,7 +742,7 @@ const {
       await runner.value!.evaluate(code, agentURL)
     },
     getSVG: () => view.value!.getSVG(),
-    getPNG: scale => view.value!.getPNG(scale),
+    getPNG: (scale, bounds) => view.value!.getPNG(scale, bounds),
     getScripts: () => scripts.urls.value,
     readScript: scripts.read,
     writeScript: scripts.write,
