@@ -126,32 +126,29 @@ useEventListener(
   () => (pressed.value = null)
 )
 
-// The bounds of the selection, if there is one:
-const selectionBounds = computed(() => {
-  version.value
-  const items = project ? getSelection(project) : []
-  return items.length
-    ? items.reduce(
-        (bounds, item) => bounds.unite(item.bounds),
-        new Rectangle(items[0].bounds)
-      )
-    : null
-})
-
 // The box of the selection, which keeps how it was rotated:
 const selectionBox = computed(() => {
   version.value
   return project ? getBox(getSelection(project)) : null
 })
 
-// Where the task bar shows, below the selection. It follows where zoom and
-// pan have taken the view, which a slow project draws a little later.
+// Where the task bar shows, below the box of the selection, however it is
+// turned. It follows where zoom and pan have taken the view, which a slow
+// project draws a little later.
 const taskBarStyle = computed(() => {
-  const bounds = selectionBounds.value
+  const box = selectionBox.value
   const matrix = zoomPan.value?.matrix.value
-  if (bounds && matrix && !pressed.value) {
-    const { x, y } = new Matrix(matrix).transform(bounds.bottomCenter)
-    return { left: `${x}px`, top: `${y + 12}px` }
+  if (box && matrix && !pressed.value) {
+    const { center, topLeft, topRight, bottomLeft, bottomRight } = box.bounds
+    const [{ x }, ...corners] = [
+      center,
+      topLeft,
+      topRight,
+      bottomLeft,
+      bottomRight
+    ].map(point => new Matrix(matrix).rotate(box.angle).transform(point))
+    const bottom = Math.max(...corners.map(({ y }) => y))
+    return { left: `${x}px`, top: `${bottom + 12}px` }
   }
   return null
 })

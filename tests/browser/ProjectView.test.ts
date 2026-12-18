@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { createApp, h } from 'vue'
+import { createApp, h, nextTick } from 'vue'
 import type { App } from 'vue'
 import { Group, Path } from 'paper/hosted'
 import type { Project } from '../../src/project/Project.ts'
@@ -18,6 +18,7 @@ describe('ProjectView', () => {
           url: 'scriptographer://local/projects/Test.json',
           storage: new BrowserStorage(`test-${Math.random()}`),
           onLoad: resolve,
+          hasTransformBox: true,
           style: 'width: 100%; height: 100%'
         })
       )
@@ -48,6 +49,21 @@ describe('ProjectView', () => {
     press('ArrowDown', { shiftKey: true })
     expect(path.bounds.point.toString()).toBe('{ x: 1, y: 10 }')
     expect(project.history.undoLabel).toBe('Move')
+  })
+
+  it('shows the task bar below the box, also when it is turned', async () => {
+    const project = await mount()
+    const path = Path.circle([200, 150], 50)
+    // As after a rotation, of which a circle shows nothing itself:
+    path.data.boxRotation = 45
+    path.selected = true
+    project.commit('Draw')
+    await nextTick()
+    const getRect = (selector: string) =>
+      root.querySelector(selector)!.getBoundingClientRect()
+    expect(
+      getRect('.task-bar').top - getRect('.transform-box').bottom
+    ).toBeCloseTo(12, 0)
   })
 
   it('groups with ⌘G and ungroups with ⇧⌘G', async () => {
