@@ -1,0 +1,69 @@
+import { afterEach, describe, expect, it } from 'vitest'
+import { createApp, h } from 'vue'
+import type { App } from 'vue'
+import { Group, Path } from 'paper/hosted'
+import type { Project } from '../../src/project/Project.ts'
+import { BrowserStorage } from '../../src/storage/BrowserStorage.ts'
+import ProjectView from '../../src/ui/ProjectView.vue'
+
+describe('ProjectView', () => {
+  let app: App
+  const root = document.body.appendChild(document.createElement('div'))
+  root.style.cssText = 'position: fixed; inset: 0'
+
+  async function mount() {
+    const project = await new Promise<Project>(resolve => {
+      app = createApp(() =>
+        h(ProjectView, {
+          url: 'scriptographer://local/projects/Test.json',
+          storage: new BrowserStorage(`test-${Math.random()}`),
+          onLoad: resolve,
+          style: 'width: 100%; height: 100%'
+        })
+      )
+      app.mount(root)
+    })
+    return project
+  }
+
+  function press(key: string, modifiers?: KeyboardEventInit) {
+    document.body.dispatchEvent(
+      new KeyboardEvent('keydown', {
+        key,
+        bubbles: true,
+        cancelable: true,
+        ...modifiers
+      })
+    )
+  }
+
+  afterEach(() => app.unmount())
+
+  it('nudges the selection with the arrow keys', async () => {
+    const project = await mount()
+    const path = Path.rectangle({ point: [0, 0], size: [10, 10] })
+    path.selected = true
+    project.commit('Draw')
+    press('ArrowRight')
+    press('ArrowDown', { shiftKey: true })
+    expect(path.bounds.point.toString()).toBe('{ x: 1, y: 10 }')
+    expect(project.history.undoLabel).toBe('Move')
+  })
+
+  it('groups with ⌘G and ungroups with ⇧⌘G', async () => {
+    const project = await mount()
+    const a = Path.rectangle({ point: [0, 0], size: [10, 10] })
+    const b = Path.rectangle({ point: [20, 0], size: [10, 10] })
+    a.selected = b.selected = true
+    project.commit('Draw')
+    press('g', { metaKey: true })
+    expect(a.parent).toBeInstanceOf(Group)
+    expect(a.parent).toBe(b.parent)
+    expect(project.history.undoLabel).toBe('Group')
+    // With Shift, the key comes as a capital:
+    press('G', { metaKey: true, shiftKey: true })
+    expect(a.parent).toBe(project.activeLayer)
+    expect(b.parent).toBe(project.activeLayer)
+    expect(project.history.undoLabel).toBe('Ungroup')
+  })
+})

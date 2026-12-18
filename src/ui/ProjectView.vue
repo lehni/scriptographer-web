@@ -266,7 +266,10 @@ useEventListener(window, 'keydown', (event: KeyboardEvent) => {
       ArrowUp: [0, -step],
       ArrowDown: [0, step]
     }
-    const command = commands.find(({ keys }) => isPressed(keys!, event))
+    // Not all commands have keys:
+    const command = commands.find(
+      ({ keys }) => keys && isPressed(keys, event)
+    )
     if (command) {
       event.preventDefault()
       command.run()
