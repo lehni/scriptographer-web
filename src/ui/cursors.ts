@@ -17,11 +17,18 @@ const badges = {
   'pen-continue': 'M16 23l6-6'
 }
 
+// A quarter turn with an arrow at each end, around (10, 10):
+const turnPath = 'M5 16a11 11 0 0 1 11-11M12.5 2l3.5 3-3.5 3M2 12.5l3 3.5 3-3.5'
+
 const cursors: Record<string, string> = {
   'default': getCursorImage(getShape(arrowPath, 'black', 'white'), [4, 2]),
   'direct-select': getCursorImage(
     getShape(arrowPath, 'white', 'black'),
     [4, 2]
+  ),
+  'rotate': getCursorImage(
+    getLine(turnPath, 'white', 3.5) + getLine(turnPath, 'black', 1.5),
+    [10, 10]
   ),
   ...Object.fromEntries(
     Object.entries(badges).map(([name, badge]) => [

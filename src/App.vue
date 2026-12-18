@@ -55,6 +55,7 @@
           :url="projectURL"
           :storage="storage"
           :cursor="cursor"
+          :has-transform-box="!!tool && getScriptName(tool) === 'Select'"
           @load="onLoadProject"
         />
         <p v-if="isEmpty" class="empty-hint">

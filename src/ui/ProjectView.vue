@@ -7,6 +7,12 @@
     <!-- The artboard is the shell's, not an item of the project: -->
     <div class="artboard" :style="artboardStyle" />
     <canvas ref="canvas" />
+    <TransformBox
+      v-if="hasTransformBox && selectionBounds && zoomPan && !isCanvasPressed"
+      :project="project"
+      :bounds="selectionBounds"
+      :matrix="zoomPan.matrix.value"
+    />
     <nav v-if="taskBarStyle" class="task-bar card" :style="taskBarStyle">
       <button title="Duplicate (⌘D)" @click="duplicate(project)">
         <Icon name="duplicate" :size="13" /> Duplicate
@@ -63,13 +69,15 @@ import type { Command } from './CommandPalette.vue'
 import { downloadFile, isEditing } from './dom.ts'
 import { getCursor } from './cursors.ts'
 import Icon from './Icon.vue'
+import TransformBox from './TransformBox.vue'
 import { useZoomPan } from './useZoomPan.ts'
 
 const {
   file,
   url,
   storage,
-  cursor = null
+  cursor = null,
+  hasTransformBox = false
 } = defineProps<{
   // The project's file, if it has one yet:
   file?: Uint8Array
@@ -77,6 +85,8 @@ const {
   storage: Storage
   // The cursor that the picked tool asks for:
   cursor?: string | null
+  // Whether the selection shows its box, which scales and rotates it:
+  hasTransformBox?: boolean
 }>()
 
 const emit = defineEmits<{ load: [project: Project] }>()
@@ -97,14 +107,21 @@ const artboardStyle = computed(() => ({
 
 // Counts the project's changes, for the task bar to follow the selection:
 const version = shallowRef(0)
-// While the pointer is down on the canvas, the task bar is out of the way:
-const isPointerDown = shallowRef(false)
+// While the pointer is down in the view, the task bar is out of the way,
+// and while a tool works on the canvas, so is the box of the selection:
+const pressed = shallowRef<EventTarget | null>(null)
+const isCanvasPressed = computed(() => pressed.value === canvas.value)
 
-useEventListener(canvas, 'pointerdown', () => (isPointerDown.value = true))
+useEventListener(container, 'pointerdown', ({ target }: PointerEvent) => {
+  // The task bar stays for its own buttons:
+  if (!(target as Element).closest('.task-bar')) {
+    pressed.value = target
+  }
+})
 useEventListener(
   window,
   ['pointerup', 'pointercancel'],
-  () => (isPointerDown.value = false)
+  () => (pressed.value = null)
 )
 
 // The bounds of the selection, if there is one:
@@ -124,7 +141,7 @@ const selectionBounds = computed(() => {
 const taskBarStyle = computed(() => {
   const bounds = selectionBounds.value
   const matrix = zoomPan.value?.matrix.value
-  if (bounds && matrix && !isPointerDown.value) {
+  if (bounds && matrix && !pressed.value) {
     const { x, y } = new Matrix(matrix).transform(bounds.bottomCenter)
     return { left: `${x}px`, top: `${y + 12}px` }
   }
