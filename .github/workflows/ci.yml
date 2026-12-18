@@ -1,8 +1,9 @@
 name: CI
 
-# Started by hand only, under Actions: the repository is private, where runs
-# cost minutes.
-on: workflow_dispatch
+on:
+  push:
+    branches: [main]
+  pull_request:
 
 jobs:
   test:
