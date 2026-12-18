@@ -4,6 +4,8 @@ import { getSelection } from '../project/edit.ts'
 import type { Line } from '../scripts/Console.ts'
 import { getFileName } from '../scripts/useScripts.ts'
 import { scriptsDirectory } from '../storage/Storage.ts'
+import { isEnabled } from '../ui/CommandPalette.vue'
+import type { Command } from '../ui/CommandPalette.vue'
 
 export type Content =
   | { type: 'text'; text: string }
@@ -34,7 +36,7 @@ export type AgentHost = {
   readScript(url: string): string | null
   writeScript(url: string, source: string): void
   createScript(name: string): string
-  getCommands(): { label: string; run(): unknown }[]
+  getCommands(): Command[]
 }
 
 // The URL under which the code of an agent runs, which names its steps:
@@ -62,8 +64,9 @@ export function createTools(host: AgentHost): Tool[] {
       description: (
         'Runs PaperScript (JavaScript with the Paper.js 1.0 API in scope, ' +
         'e.g. Path, Point, project) in the open document. What it changes ' +
-        'is one undo step. Returns what it printed with print() or ' +
-        'console.log().'
+        'is one undo step, also if it fails halfway. New items have the ' +
+        "person's current fill and stroke unless the code sets them. " +
+        'Returns what it printed with print() or console.log().'
       ),
       inputSchema: {
         type: 'object',
@@ -80,7 +83,15 @@ export function createTools(host: AgentHost): Tool[] {
           .filter(({ kind }) => kind !== 'input')
         const output = added.map(({ text }) => text).join('\n')
         if (added.some(({ kind }) => kind === 'error')) {
-          throw new Error(output)
+          // Of the stack, only where in the scripts it failed, not the app:
+          throw new Error(
+            output
+              .split('\n')
+              .filter(
+                line => !/^\s+at /.test(line) || line.includes(scriptsDirectory)
+              )
+              .join('\n')
+          )
         } else {
           return [createText(output || 'Done.')]
         }
@@ -90,7 +101,7 @@ export function createTools(host: AgentHost): Tool[] {
       name: 'get_document',
       description: (
         'Reads the open document: an outline of its layers and items with ' +
-        'ids, bounds and the selection, or all of it as SVG or as ' +
+        'ids, bounds, colors and the selection, or all of it as SVG or as ' +
         "Paper.js's JSON. With `selected`, only what is selected."
       ),
       inputSchema: {
@@ -226,13 +237,16 @@ export function createTools(host: AgentHost): Tool[] {
     },
     {
       name: 'list_commands',
-      description:
-        "Lists the app's commands, as its command palette offers them now.",
+      description: (
+        "Lists the app's commands that apply now, as its command palette " +
+        'offers them.'
+      ),
       inputSchema: { type: 'object', properties: {} },
       run: () => [
         createText(
           host
             .getCommands()
+            .filter(isEnabled)
             .map(({ label }) => label)
             .join('\n')
         )
@@ -248,11 +262,13 @@ export function createTools(host: AgentHost): Tool[] {
       },
       async run({ label }) {
         const command = findCommand(label)
-        if (command) {
+        if (!command) {
+          throw new Error(`Unknown command: '${label}'.`)
+        } else if (isEnabled(command)) {
           await command.run()
           return [createText('Done.')]
         } else {
-          throw new Error(`Unknown command: '${label}'.`)
+          throw new Error(`Nothing for the command '${label}' to do now.`)
         }
       }
     }
@@ -271,6 +287,7 @@ function getOutline(items: Item[], selected: Set<Item>) {
   function add(item: Item, indent: string) {
     if (count++ < maxOutline) {
       const { x, y, width, height } = item.bounds
+      const { fillColor, strokeColor } = item
       const segments = 'segments' in item ? (item.segments as unknown[]) : null
       lines.push(
         [
@@ -278,6 +295,11 @@ function getOutline(items: Item[], selected: Set<Item>) {
           item.name && `"${item.name}"`,
           segments && `${segments.length} segments`,
           `at ${[x, y, width, height].map(Math.round).join(' ')}`,
+          // Of the items themselves, not of what groups hold:
+          !item.children && fillColor && `fill ${fillColor.toCSS(true)}`,
+          !item.children &&
+          strokeColor &&
+          `stroke ${strokeColor.toCSS(true)} ${item.strokeWidth}`,
           selected.has(item) && 'selected',
           item.locked && 'locked',
           !item.visible && 'hidden'

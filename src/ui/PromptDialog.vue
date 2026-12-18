@@ -1,6 +1,6 @@
 <template>
   <div class="backdrop" @keydown.escape="emit('answer', null)">
-    <form class="prompt" @submit.prevent="emit('answer', values)">
+    <form ref="form" class="prompt" @submit.prevent="emit('answer', values)">
       <header>{{ title }}</header>
       <ComponentsForm
         :components="shown"
@@ -36,9 +36,16 @@ const values = reactive(
   )
 )
 
-// `autofocus` works only once in a page, so for the keys to reach the form:
+// `autofocus` works only once in a page, so for the keys to reach the form,
+// in its first field where it has one:
+const form = useTemplateRef('form')
 const ok = useTemplateRef('ok')
-onMounted(() => ok.value!.focus())
+onMounted(() => {
+  const field = form.value!.querySelector<HTMLElement>(
+    'input, select, textarea'
+  )
+  ;(field ?? ok.value!).focus()
+})
 
 const shown = computed(() => show(components))
 

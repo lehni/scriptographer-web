@@ -1,5 +1,5 @@
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { Group, Path } from 'paper/hosted'
+import { Color, Group, Path } from 'paper/hosted'
 import { agentURL, createTools } from '../../src/agent/tools.ts'
 import type { Content, Tool } from '../../src/agent/tools.ts'
 import { Project } from '../../src/project/Project.ts'
@@ -68,7 +68,15 @@ describe('the tools of an agent', () => {
       readScript: scripts.read,
       writeScript: scripts.write,
       createScript: scripts.create,
-      getCommands: () => [{ label: 'Undo', run: () => ran.push('Undo') }]
+      getCommands: () => [
+        { label: 'Undo', icon: 'undo', run: () => ran.push('Undo') },
+        {
+          label: 'Redo',
+          icon: 'redo',
+          isEnabled: () => false,
+          run: () => ran.push('Redo')
+        }
+      ]
     })
   })
 
@@ -91,9 +99,26 @@ describe('the tools of an agent', () => {
     ).rejects.toThrow(/^before\n.*none is not defined/s)
   })
 
+  it('tells where in the code it failed, without the rest of the stack', async () => {
+    const error: Error = await call('run_script', {
+      code: 'Path.circle([0, 0], 10)\n  none()'
+    }).catch(error => error)
+    expect(error.message.split('\n')).toEqual([
+      'ReferenceError: none is not defined',
+      expect.stringMatching(/^    at .*scripts\/Agent:2:3\)?$/)
+    ])
+    // What it changed before is a step, to undo:
+    expect(project.history.undoLabel).toBe('Agent')
+    project.undo()
+    expect(project.activeLayer.children).toEqual([])
+  })
+
   it('outlines the document, or what is selected in it', async () => {
     const path = Path.rectangle({ point: [10, 20], size: [100, 50] })
     path.name = 'Box'
+    path.fillColor = new Color('red')
+    path.strokeColor = new Color('black')
+    path.strokeWidth = 2
     const group = new Group([Path.line([0, 0], [10, 0])])
     group.locked = true
     path.selected = true
@@ -101,13 +126,20 @@ describe('the tools of an agent', () => {
     expect((await call('get_document')).text).toBe(
       [
         `Layer #${project.activeLayer.id}, at 0 0 110 70`,
-        `  Path #${path.id}, "Box", 4 segments, at 10 20 100 50, selected`,
+        `  Path #${
+          path.id
+        }, "Box", 4 segments, at 10 20 100 50, fill #ff0000, stroke #000000 2, selected`,
         `  Group #${group.id}, at 0 0 10 0, locked`,
-        `    Path #${group.firstChild!.id}, 2 segments, at 0 0 10 0`
+        // With the style that new items have:
+        `    Path #${
+          group.firstChild!.id
+        }, 2 segments, at 0 0 10 0, fill #ffffff, stroke #000000 1`
       ].join('\n')
     )
     expect((await call('get_document', { selected: true })).text).toBe(
-      `Path #${path.id}, "Box", 4 segments, at 10 20 100 50, selected`
+      `Path #${
+        path.id
+      }, "Box", 4 segments, at 10 20 100 50, fill #ff0000, stroke #000000 2, selected`
     )
     const { text } = await call('get_document', {
       format: 'svg',
@@ -177,5 +209,10 @@ describe('the tools of an agent', () => {
     await expect(call('run_command', { label: 'None' })).rejects.toThrow(
       "Unknown command: 'None'."
     )
+    // Only those that apply now:
+    await expect(call('run_command', { label: 'Redo' })).rejects.toThrow(
+      "Nothing for the command 'Redo' to do now."
+    )
+    expect(ran).toEqual(['Undo'])
   })
 })
