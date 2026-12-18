@@ -2,12 +2,17 @@
 // held in line, with Alt one handle alone, with the space bar to move the
 // point. Click the first point to close the path, the last to take back its
 // handle, a curve to add a point and a point to remove it. Enter or Escape
-// end the path, Backspace takes back its last point. Click the end of an
-// open path to go on with it, and with Alt a point to turn it into a corner,
-// or drag from it for a curve.
+// end the path, Backspace takes back its last point. Page Up and Page Down
+// step through its points, and Alt with the arrows moves the handles of the
+// one that is selected, with Shift by 10. Click the end of an open path to
+// go on with it, and with Alt a point to turn it into a corner, or drag from
+// it for a curve.
 
 // How far from the pointer things are hit, in pixels of the screen:
 var reach = 3
+
+// The arrow keys, as the vectors that they stand for:
+var arrows = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] }
 
 var path, drag, moved
 
@@ -123,8 +128,36 @@ function onKeyDown(event) {
         path = null
       }
       event.preventDefault()
+    } else if (event.key === 'page-up' || event.key === 'page-down') {
+      var segments = path.segments
+      var index = getCurrent().index + (event.key === 'page-up' ? -1 : 1)
+      project.deselectAll()
+      segments[Math.min(Math.max(index, 0), segments.length - 1)].selected =
+        true
+      event.preventDefault()
+    } else if (event.modifiers.alt && arrows[event.key]) {
+      var segment = getCurrent()
+      var handleIn = segment.handleIn
+      var isSmooth = !handleIn.isZero() && !segment.handleOut.isZero() &&
+        handleIn.isCollinear(segment.handleOut)
+      segment.handleOut += (
+        new Point(arrows[event.key]) * (event.modifiers.shift ? 10 : 1)
+      )
+      // The handle before stays in line, as it was:
+      if (isSmooth) {
+        segment.handleIn = -segment.handleOut.normalize(handleIn.length)
+      }
+      event.preventDefault()
     }
   }
+}
+
+// The point of the path that the keys change: the one that is selected, or
+// its last.
+function getCurrent() {
+  return path.segments.find(function (segment) {
+    return segment.point.selected
+  }) || path.lastSegment
 }
 
 // The path that is being drawn, unless undo took it away.

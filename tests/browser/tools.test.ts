@@ -68,9 +68,12 @@ function drag(from: PointLike, to: PointLike, modifiers?: Modifiers) {
   view.dispatchMouseEvent('mouseup', to, options)
 }
 
-function press(key: string) {
-  project.view!.dispatchKeyEvent('keydown', key)
-  project.view!.dispatchKeyEvent('keyup', key)
+function press(key: string, modifiers?: Modifiers) {
+  const options = getOptions(modifiers)
+  // Returns whether the tool claimed the key, which is then not the app's:
+  const isClaimed = project.view!.dispatchKeyEvent('keydown', key, options)
+  project.view!.dispatchKeyEvent('keyup', key, options)
+  return isClaimed
 }
 
 // The points of a path, with the handles that they have:
@@ -354,6 +357,46 @@ describe('Pen.js', () => {
     expect(describePath(getPath())).toBe('0,0 | 100,0 | 200,0')
     project.undo()
     expect(describePath(getPath())).toBe('0,0 | 100,0')
+  })
+
+  it('nudges the handles of the current point with Alt and the arrows', () => {
+    click([0, 0])
+    drag([100, 0], [130, 0])
+    expect(press('right', { alt: true })).toBe(true)
+    // The handle before stays in line with it, at its length:
+    expect(describePath(getPath())).toBe('0,0 | 100,0 -30,0 31,0')
+    press('down', { alt: true, shift: true })
+    const { handleIn, handleOut } = getPath().lastSegment!
+    expect(handleOut.toString()).toBe('{ x: 31, y: 10 }')
+    expect(handleIn.isCollinear(handleOut)).toBe(true)
+    expect(handleIn.length).toBeCloseTo(30, 9)
+    expect(project.history.undoLabel).toBe('Pen')
+    // A handle on one side alone stays as it is:
+    click([200, 0])
+    getPath().lastSegment!.handleIn = [-20, 0]
+    press('down', { alt: true })
+    expect(describePath(getPath()).split(' | ')[2]).toBe('200,0 -20,0 0,1')
+    // The arrows alone are the app's, which nudges the point:
+    expect(press('right')).toBe(false)
+  })
+
+  it('steps through the points with Page Up and Page Down', () => {
+    click([0, 0])
+    click([100, 0])
+    click([200, 0])
+    expect(press('page-up')).toBe(true)
+    expect(getSelected(getPath())).toEqual([1])
+    press('page-up')
+    press('page-up')
+    expect(getSelected(getPath())).toEqual([0])
+    press('page-down')
+    expect(getSelected(getPath())).toEqual([1])
+    // Its handle is the one that Alt and the arrows pull out:
+    press('up', { alt: true })
+    expect(describePath(getPath())).toBe('0,0 | 100,0 0,-1 | 200,0')
+    // The path goes on from its end:
+    click([300, 0])
+    expect(getSelected(getPath())).toEqual([3])
   })
 
   it('goes on with an open path from its end', () => {
