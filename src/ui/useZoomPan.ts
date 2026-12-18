@@ -60,7 +60,7 @@ export function useZoomPan(view: View, element: HTMLElement) {
 
   // Zooms as a step of a gesture: until it rests, the view scales its last
   // picture instead of drawing each step anew.
-  function zoomFast(value: number, center: PointLike) {
+  function zoomFast(value: number, center?: PointLike) {
     view.fastZoom = true
     clearTimeout(timer ?? undefined)
     timer = setTimeout(() => (view.fastZoom = false), zoomRest)
@@ -87,23 +87,30 @@ export function useZoomPan(view: View, element: HTMLElement) {
     update()
   }
 
-  function getPoint(event: MouseEvent): PointLike {
-    const { left, top } = element.getBoundingClientRect()
-    return [event.clientX - left, event.clientY - top]
+  // The point of the view that a gesture zooms around: where it happens on
+  // the view, and none for one elsewhere in the window, which zooms around
+  // the middle.
+  function getPoint(event: MouseEvent): PointLike | undefined {
+    if (event.target === element) {
+      const { left, top } = element.getBoundingClientRect()
+      return [event.clientX - left, event.clientY - top]
+    }
   }
 
   view.on('resize', update)
 
   // The wheel pans, and zooms with Cmd or Ctrl, which is also how browsers
-  // report a pinch on a trackpad.
+  // report a pinch on a trackpad. It zooms from anywhere in the window, in
+  // place of the page, and pans on the view.
   useEventListener(
-    element,
+    window,
     'wheel',
     (event: WheelEvent) => {
-      event.preventDefault()
       if (event.ctrlKey || event.metaKey) {
+        event.preventDefault()
         zoomFast(getWheelZoom(view.zoom, event.deltaY), getPoint(event))
-      } else {
+      } else if (event.target === element) {
+        event.preventDefault()
         const unit =
           event.deltaMode === window.WheelEvent.DOM_DELTA_PAGE
             ? element.clientHeight
@@ -123,11 +130,11 @@ export function useZoomPan(view: View, element: HTMLElement) {
 
   // Safari reports a pinch as gesture events of its own:
   let gestureZoom = 1
-  useEventListener(element, 'gesturestart', (event: Event) => {
+  useEventListener(window, 'gesturestart', (event: Event) => {
     event.preventDefault()
     gestureZoom = view.zoom
   })
-  useEventListener(element, 'gesturechange', (event: Event) => {
+  useEventListener(window, 'gesturechange', (event: Event) => {
     event.preventDefault()
     const gesture = event as GestureEvent
     zoomFast(gestureZoom * gesture.scale ** cameraSpeed, getPoint(gesture))

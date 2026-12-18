@@ -46,12 +46,50 @@ describe('useZoomPan, in a page', () => {
     const view = new Project(canvas).view!
     useZoomPan(view, canvas)
     canvas.dispatchEvent(
-      new WheelEvent('wheel', { cancelable: true, ctrlKey: true, deltaY: 40 })
+      new WheelEvent('wheel', {
+        bubbles: true,
+        cancelable: true,
+        ctrlKey: true,
+        deltaY: 40
+      })
     )
     expect(view.fastZoom).toBe(true)
     canvas.dispatchEvent(
-      new WheelEvent('wheel', { cancelable: true, deltaY: 10 })
+      new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY: 10 })
     )
     expect(view.fastZoom).toBe(false)
+  })
+
+  it('zooms around its middle from anywhere else in the page', () => {
+    const canvas = container.appendChild(document.createElement('canvas'))
+    canvas.width = 400
+    canvas.height = 300
+    const panel = container.appendChild(document.createElement('div'))
+    new PaperScope().activate()
+    const view = new Project(canvas).view!
+    useZoomPan(view, canvas)
+    const center = view.center.clone()
+    // A pinch, or the wheel with Cmd, which would zoom the page:
+    const zoom = new WheelEvent('wheel', {
+      bubbles: true,
+      cancelable: true,
+      ctrlKey: true,
+      deltaY: -40,
+      clientX: 5,
+      clientY: 5
+    })
+    panel.dispatchEvent(zoom)
+    expect(zoom.defaultPrevented).toBe(true)
+    expect(view.zoom).toBeGreaterThan(1)
+    expect(view.center.isClose(center, 1e-9)).toBe(true)
+    // The wheel alone is the panel's, to scroll:
+    const scroll = new WheelEvent('wheel', {
+      bubbles: true,
+      cancelable: true,
+      deltaY: 40
+    })
+    panel.dispatchEvent(scroll)
+    expect(scroll.defaultPrevented).toBe(false)
+    expect(view.center.isClose(center, 1e-9)).toBe(true)
   })
 })

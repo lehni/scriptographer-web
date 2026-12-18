@@ -11,7 +11,7 @@ describe('useZoomPan', () => {
   function sendWheel(init: WheelEventInit) {
     const { WheelEvent } = element.ownerDocument.defaultView!
     element.dispatchEvent(
-      new WheelEvent('wheel', { cancelable: true, ...init })
+      new WheelEvent('wheel', { bubbles: true, cancelable: true, ...init })
     )
   }
 
@@ -19,6 +19,8 @@ describe('useZoomPan', () => {
     new PaperScope().activate()
     view = new Project([800, 600]).view!
     element = view.element!
+    // In the page, where the window hears its wheel:
+    element.ownerDocument.body.replaceChildren(element)
     zoomPan = useZoomPan(view, element)
   })
 
