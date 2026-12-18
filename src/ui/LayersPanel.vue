@@ -66,7 +66,25 @@
             draggable="true"
             @dragstart.stop="dragged = getSelectionIn(project, row.item)"
           />
-          <ItemToggles :item="row.item" @toggle="toggle" />
+          <!-- The lock and the eye, shown on hover and while they're set: -->
+          <span class="toggles">
+            <button
+              class="icon toggle"
+              :class="{ set: row.item.locked }"
+              :title="row.item.locked ? 'Unlock' : 'Lock'"
+              @click.stop="toggle(row.item, 'locked')"
+            >
+              <Icon :name="row.item.locked ? 'lock' : 'unlock'" :size="14" />
+            </button>
+            <button
+              class="icon toggle"
+              :class="{ set: !row.item.visible }"
+              :title="row.item.visible ? 'Hide' : 'Show'"
+              @click.stop="toggle(row.item, 'visible')"
+            >
+              <Icon :name="row.item.visible ? 'eye' : 'hidden'" :size="14" />
+            </button>
+          </span>
         </li>
       </template>
     </ul>
@@ -74,7 +92,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, defineComponent, h, reactive, shallowRef } from 'vue'
+import { computed, reactive, shallowRef } from 'vue'
 import { Group, Layer } from 'paper/hosted'
 import type { Item } from 'paper/hosted'
 import { getSelectionIn, moveItems, toggleLock } from '../project/edit.ts'
@@ -139,43 +157,6 @@ const rows = computed(() => {
     add(layer, 0)
   }
   return rows
-})
-
-// The eye and the lock, shown on hover and while they're set:
-const ItemToggles = defineComponent({
-  props: { item: { type: Object, required: true } },
-  emits: ['toggle'],
-  setup(props, { emit }) {
-    return () => {
-      const item = props.item as Item
-      return h('span', { class: 'toggles' }, [
-        h(
-          'button',
-          {
-            class: ['icon', 'toggle', { set: item.locked }],
-            title: item.locked ? 'Unlock' : 'Lock',
-            onClick: (event: Event) => {
-              event.stopPropagation()
-              emit('toggle', item, 'locked')
-            }
-          },
-          h(Icon, { name: item.locked ? 'lock' : 'unlock', size: 14 })
-        ),
-        h(
-          'button',
-          {
-            class: ['icon', 'toggle', { set: !item.visible }],
-            title: item.visible ? 'Hide' : 'Show',
-            onClick: (event: Event) => {
-              event.stopPropagation()
-              emit('toggle', item, 'visible')
-            }
-          },
-          h(Icon, { name: item.visible ? 'eye' : 'hidden', size: 14 })
-        )
-      ])
-    }
-  }
 })
 
 function getName(item: Item) {
@@ -381,19 +362,19 @@ li.drop-into {
   white-space: nowrap;
 }
 
-:deep(.toggles) {
+.toggles {
   display: flex;
 }
 
-:deep(.toggle) {
+.toggle {
   width: 22px;
   height: 22px;
   color: var(--muted);
   visibility: hidden;
 }
 
-li:hover :deep(.toggle),
-:deep(.toggle.set) {
+li:hover .toggle,
+.toggle.set {
   visibility: visible;
 }
 </style>
