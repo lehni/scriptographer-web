@@ -204,6 +204,17 @@ describe('Direct Select.js', () => {
     expect(path.segments[1].point.toString()).toBe('{ x: 100, y: 0 }')
   })
 
+  it('selects and moves a line by any part of a thick stroke', () => {
+    path.strokeWidth = 20
+    click([200, 50])
+    project.deselectAll()
+    // Off the middle of the line, but on its stroke:
+    click([208, 50])
+    expect(path.selected).toBe(true)
+    drag([208, 50], [228, 50])
+    expect(describePath(path)).toBe('0,0 | 100,0 -30,0 30,0 | 220,0 | 220,100')
+  })
+
   it('selects the points inside a rectangle', () => {
     drag([150, -50], [250, 150])
     expect(getSelected(path)).toEqual([2, 3])

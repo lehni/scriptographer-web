@@ -20,6 +20,8 @@ function onMouseDown(event) {
   var modifiers = event.modifiers
   var hit = hitTest(event.point)
   var segment = hit && hit.segment
+  // A curve is hit on its line, or anywhere on its stroke:
+  var isCurve = hit && (hit.type === 'curve' || hit.type === 'stroke')
   mode = moved = handle = bend = copied = null
   if (!hit) {
     mode = 'marquee'
@@ -46,7 +48,7 @@ function onMouseDown(event) {
       project.deselectAll()
       segment.selected = true
     }
-  } else if (hit.type === 'curve' && !modifiers.alt) {
+  } else if (isCurve && !modifiers.alt) {
     // The curve alone: its path shows, with none of its points selected.
     var curve = hit.location.curve
     project.deselectAll()
@@ -64,9 +66,7 @@ function onMouseDown(event) {
     select(hit.item, modifiers.shift)
     mode = 'points'
     copied =
-      hit.type === 'curve' && !modifiers.shift && !modifiers.command
-        ? hit.item
-        : null
+      isCurve && !modifiers.shift && !modifiers.command ? hit.item : null
   }
   origins = null
 }
@@ -171,6 +171,7 @@ function hitTest(point) {
     }) ||
     project.hitTest(point, {
       curves: true,
+      stroke: true,
       tolerance: curveReach / view.zoom,
       match: isEditable
     }) ||
