@@ -171,7 +171,18 @@ export function paste(project: Project, svg: string) {
 
 // The selected items whose parents aren't selected, from bottom to top:
 export function getSelection(project: Project): Item[] {
-  return project.selectedItems.filter(
+  // A group also counts as selected when only something inside it is, but
+  // it is in the project's selected items only when it is selected itself:
+  const selected = new Set(project.selectedItems)
+  const hasSelectedParent = (item: Item) => {
+    for (let parent = item.parent; parent; parent = parent.parent) {
+      if (selected.has(parent) && !(parent instanceof Layer)) {
+        return true
+      }
+    }
+    return false
+  }
+  return [...selected].filter(
     item => !(item instanceof Layer) && !hasSelectedParent(item)
   )
 }
@@ -212,13 +223,4 @@ function getSelectedSegments(item: Item): Segment[] | null {
   return segments.length && segments.length < (item as Path).segments.length
     ? segments
     : null
-}
-
-function hasSelectedParent(item: Item) {
-  for (let parent = item.parent; parent; parent = parent.parent) {
-    if (parent.selected && !(parent instanceof Layer)) {
-      return true
-    }
-  }
-  return false
 }

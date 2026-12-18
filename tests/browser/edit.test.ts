@@ -158,6 +158,23 @@ describe('edit', () => {
     expect(a.firstSegment!.selected).toBe(true)
   })
 
+  it('nudges the selected points of a path inside a group', () => {
+    const grouped = new Group([a, b])
+    const [first, second] = a.segments
+    const from = first.point.clone()
+    first.selected = true
+    project.commit('Select')
+    nudge(project, [10, 5])
+    expect(first.point.equals(from.add([10, 5]))).toBe(true)
+    expect(second.point.x).toBe(10)
+    expect(b.bounds.x).toBe(20)
+    // The group as a whole still moves once, with all that it holds:
+    project.deselectAll()
+    grouped.selected = true
+    nudge(project, [10, 0])
+    expect(b.bounds.x).toBe(30)
+  })
+
   it('deletes the selected points of a path, and the path with all', () => {
     const count = a.segments.length
     a.firstSegment!.selected = true
