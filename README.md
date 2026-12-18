@@ -17,6 +17,7 @@ The design is in `../PROPOSAL-web-host.md`, the plan in `../PLAN-web-host.md`.
 - **Style of new items:** new art takes the current style, white with a black stroke to start with. Selecting an item makes its style the current one, and with nothing selected the Design tab changes it, as in Illustrator.
 - **Editing,** for every tool: ⌫ deletes, ⌘A selects all, Escape none, ⌘D duplicates, ⌘G and ⇧⌘G group and ungroup, ⌘] and ⌘[ (with ⇧, to the end) arrange, the arrow keys nudge (with ⇧, by 10). Copy and paste go through the clipboard as SVG, so they also work to and from other apps.
 - **⌘K** finds and runs any script or command. Each script run, drag and change is one undo step, named in the undo button's tooltip.
+- **Agents:** an agent such as Claude can work in the open project, once you let it in: it runs scripts as undo steps named Agent, reads the project, looks at the artboard, writes scripts you keep, and runs the commands of ⌘K. See [Agents](#agents).
 
 ## Developing
 
@@ -41,6 +42,18 @@ The shell holds the project as records and is a Paper.js host through `paper/hos
 - **Content:** a changed item's content is its `exportJSON({ asString: false })` without `selected` and `children`, which the records hold.
 - **New items:** they have no `key` until the host sets one, once; `project.getItemByKey()` finds them by it from then on.
 - **Undo:** `project.invalidate(columns)` with the content flag (16) loads a record back into the same item, and logs no change.
+
+## Agents
+
+`bridge/` is a server of the [Model Context Protocol](https://modelcontextprotocol.io) that the agent starts on your machine, e.g. Claude Code with:
+
+```sh
+claude mcp add scriptographer -- node <this folder>/bridge/index.js
+```
+
+The agent then tells you a code. Choose Connect Agent… in the app's menu and enter it: the page connects to the bridge on `127.0.0.1:5198`, and a mark in the status bar shows while it is, which disconnects on a click. Each code works once, and nothing connects before you enter one.
+
+The tools are defined in the page (`src/agent/tools.ts`); the bridge only passes on their list and their calls. Code that an agent runs has the rights of your own scripts.
 
 ## Scripts
 

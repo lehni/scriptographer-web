@@ -118,10 +118,11 @@ export class ScriptRunner {
     }
   }
 
-  // Runs code typed into the console, which ends when its run does:
-  async evaluate(source: string) {
-    await this.run(consoleURL, source)
-    this.stop(consoleURL)
+  // Runs code that ends when its run does: what is typed into the console,
+  // or what comes from elsewhere under a URL of its own, which names its step.
+  async evaluate(source: string, url = consoleURL) {
+    await this.run(url, source)
+    this.stop(url)
   }
 
   // Makes the tool of the script at `url` the one the view uses, and tells

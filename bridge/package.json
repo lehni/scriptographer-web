@@ -1,0 +1,16 @@
+{
+  "name": "scriptographer-mcp",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "description": "Lets an agent work in an open Scriptographer document, over the Model Context Protocol",
+  "bin": "index.js",
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/server": "^2.5.0",
+    "ws": "^8.23.0"
+  }
+}

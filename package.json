@@ -9,7 +9,7 @@
     "build": "vite build",
     "test": "vitest run --project node",
     "typecheck": "vue-tsc --noEmit",
-    "prettier": "prettier 'src/**/*.{ts,vue}' 'tests/**/*.ts' 'build/*.js' '*.{js,ts}' --check",
+    "prettier": "prettier 'src/**/*.{ts,vue}' 'tests/**/*.ts' 'build/*.js' 'bridge/*.js' '*.{js,ts}' --check",
     "core": "node build/core.js",
     "test:browser": "vitest run --project browser"
   },

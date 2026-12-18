@@ -197,6 +197,14 @@
         +
       </button>
       <span class="spacer" />
+      <button
+        v-if="isAgentConnected"
+        class="agent"
+        title="An agent is connected. Click to disconnect it."
+        @click="disconnectAgent"
+      >
+        Agent
+      </button>
       <span v-if="tool">{{ getScriptName(tool) }}</span>
     </footer>
   </div>
@@ -224,6 +232,8 @@ import {
   watch
 } from 'vue'
 import { Layer } from 'paper/hosted'
+import { agentURL, createTools } from './agent/tools.ts'
+import { useAgent } from './agent/useAgent.ts'
 import {
   onKeyStroke,
   useEventListener,
@@ -638,6 +648,9 @@ const appCommands = computed<Command[][]>(() => [
       run: () => Object.assign(layout, createDefaultLayout())
     },
     { label: 'Clear console', icon: 'close', run: () => output.clear() },
+    isAgentConnected.value
+      ? { label: 'Disconnect Agent', icon: 'link', run: disconnectAgent }
+      : { label: 'Connect Agent…', icon: 'link', run: connectAgent },
     {
       label: 'Stop Running Scripts',
       icon: 'stop',
@@ -674,6 +687,44 @@ const commands = computed<Command[]>(() => [
 function evaluate(code: string) {
   output.echo(code)
   runner.value?.evaluate(code)
+}
+
+// An agent that the person lets in works with what is open at the time. Its
+// code shows in the console, like the person's own.
+const {
+  isConnected: isAgentConnected,
+  connect,
+  disconnect: disconnectAgent
+} = useAgent(
+  createTools({
+    getProject: () => project.value!,
+    getLines: () => output.lines.value,
+    async evaluate(code) {
+      output.echo(code)
+      await runner.value!.evaluate(code, agentURL)
+    },
+    getSVG: () => view.value!.getSVG(),
+    getPNG: scale => view.value!.getPNG(scale),
+    getScripts: () => scripts.urls.value,
+    readScript: scripts.read,
+    writeScript: scripts.write,
+    createScript: scripts.create,
+    getCommands: () => commands.value
+  })
+)
+
+// Asks for the code that the agent told the person:
+async function connectAgent() {
+  const values = await new Promise<Record<string, unknown> | null>(resolve => {
+    question.value = {
+      title: 'Connect Agent',
+      components: [{ name: 'code', type: 'string', label: 'Code', value: '' }],
+      resolve
+    }
+  })
+  if (values) {
+    connect(`${values.code}`).catch(report)
+  }
 }
 
 function stop(url: string) {
@@ -824,6 +875,15 @@ function onPickFile() {
 
 .status button {
   height: 20px;
+}
+
+.status .agent {
+  margin-right: 8px;
+  padding: 0 6px;
+  border-radius: 10px;
+  background: var(--accent);
+  color: var(--accent-text);
+  font-weight: 600;
 }
 
 .status .zoom {

@@ -1,0 +1,156 @@
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { Group, Path } from 'paper/hosted'
+import { agentURL, createTools } from '../../src/agent/tools.ts'
+import type { Content, Tool } from '../../src/agent/tools.ts'
+import { Project } from '../../src/project/Project.ts'
+import { scope } from '../../src/scope.ts'
+import { Console } from '../../src/scripts/Console.ts'
+import { loadCore } from '../../src/scripts/core.ts'
+import type { Core } from '../../src/scripts/core.ts'
+import { createNatives } from '../../src/scripts/natives.ts'
+import { ScriptRunner } from '../../src/scripts/ScriptRunner.ts'
+import { useScripts } from '../../src/scripts/useScripts.ts'
+import { BrowserStorage } from '../../src/storage/BrowserStorage.ts'
+
+describe('the tools of an agent', () => {
+  let core: Core
+  let project: Project
+  let tools: Tool[]
+  let ran: string[]
+  const output = new Console()
+
+  async function call(name: string, input = {}) {
+    const [content] = await tools.find(tool => tool.name === name)!.run(input)
+    return content as Extract<Content, { type: 'text' }>
+  }
+
+  beforeAll(async () => {
+    core = await loadCore(
+      createNatives({
+        print: output.print,
+        readModule: () => '',
+        // No script here prompts:
+        prompt: async () => null
+      })
+    )
+  })
+
+  beforeEach(() => {
+    output.clear()
+    ran = []
+    scope.activate()
+    project = new Project(document.createElement('canvas'))
+    const storage = new BrowserStorage(`test-${Math.random()}`)
+    const scripts = useScripts(storage)
+    const runner = new ScriptRunner({
+      core,
+      project,
+      storage,
+      onError: error => output.report(core.formatError(error))
+    })
+    tools = createTools({
+      getProject: () => project,
+      getLines: () => output.lines.value,
+      evaluate(code) {
+        output.echo(code)
+        return runner.evaluate(code, agentURL)
+      },
+      // In the app, the view makes both of its artboard:
+      getSVG: () => project.exportSVG({ asString: true }) as string,
+      getPNG: () =>
+        new Promise<Blob>(resolve =>
+          document.createElement('canvas').toBlob(blob => resolve(blob!))
+        ),
+      getScripts: () => scripts.urls.value,
+      readScript: scripts.read,
+      writeScript: scripts.write,
+      createScript: scripts.create,
+      getCommands: () => [{ label: 'Undo', run: () => ran.push('Undo') }]
+    })
+  })
+
+  it('runs code as one step, and returns what it printed', async () => {
+    const { text } = await call('run_script', {
+      code: 'Path.circle([50, 50], 20)\nprint(project.activeLayer.children.length)'
+    })
+    expect(text).toBe('1')
+    expect(project.history.undoLabel).toBe('Agent')
+    project.undo()
+    expect(project.activeLayer.children).toEqual([])
+    expect((await call('run_script', { code: 'var a = 1' })).text).toBe(
+      'Done.'
+    )
+  })
+
+  it('throws the error of code that fails, after what it printed', async () => {
+    await expect(
+      call('run_script', { code: "print('before')\nnone()" })
+    ).rejects.toThrow(/^before\n.*none is not defined/s)
+  })
+
+  it('outlines the document, or what is selected in it', async () => {
+    const path = Path.rectangle({ point: [10, 20], size: [100, 50] })
+    path.name = 'Box'
+    const group = new Group([Path.line([0, 0], [10, 0])])
+    group.locked = true
+    path.selected = true
+    project.commit('Draw')
+    expect((await call('get_document')).text).toBe(
+      [
+        `Layer #${project.activeLayer.id}, at 0 0 110 70`,
+        `  Path #${path.id}, "Box", 4 segments, at 10 20 100 50, selected`,
+        `  Group #${group.id}, at 0 0 10 0, locked`,
+        `    Path #${group.firstChild!.id}, 2 segments, at 0 0 10 0`
+      ].join('\n')
+    )
+    expect((await call('get_document', { selected: true })).text).toBe(
+      `Path #${path.id}, "Box", 4 segments, at 10 20 100 50, selected`
+    )
+    const { text } = await call('get_document', {
+      format: 'svg',
+      selected: true
+    })
+    expect(text).toBe(path.exportSVG({ asString: true }))
+    expect(text).toMatch(/^<path /)
+    expect(
+      JSON.parse((await call('get_document', { format: 'json' })).text)
+    ).toEqual(JSON.parse(project.exportJSON()))
+    await expect(call('get_document', { format: 'pdf' })).rejects.toThrow(
+      "Unknown format: 'pdf'."
+    )
+  })
+
+  it('shows a picture as PNG', async () => {
+    const [content] = await tools
+      .find(tool => tool.name === 'get_picture')!
+      .run({})
+    expect(content).toMatchObject({ type: 'image', mimeType: 'image/png' })
+    // The signature of a PNG file:
+    expect(atob((content as { data: string }).data).slice(1, 4)).toBe('PNG')
+  })
+
+  it('writes scripts that the person keeps, and reads them', async () => {
+    expect((await call('list_scripts')).text).toBe('')
+    expect(
+      (await call('write_script', { name: 'Dots.js', source: 'var a' })).text
+    ).toBe('Wrote Dots.js.')
+    await call('write_script', { name: 'Dots.js', source: 'var b' })
+    expect((await call('list_scripts')).text).toBe('Dots.js')
+    expect((await call('read_script', { name: 'Dots.js' })).text).toBe('var b')
+    await expect(call('read_script', { name: 'None.js' })).rejects.toThrow(
+      "Unknown script: 'None.js'."
+    )
+    await expect(
+      call('write_script', { name: '../Dots.js', source: '' })
+    ).rejects.toThrow("Invalid script name: '../Dots.js'.")
+  })
+
+  it("lists and runs the app's commands", async () => {
+    expect((await call('list_commands')).text).toBe('Undo')
+    await call('run_command', { label: 'Undo' })
+    expect(ran).toEqual(['Undo'])
+    await expect(call('run_command', { label: 'None' })).rejects.toThrow(
+      "Unknown command: 'None'."
+    )
+  })
+})

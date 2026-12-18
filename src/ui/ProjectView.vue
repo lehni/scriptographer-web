@@ -356,8 +356,7 @@ function exportSVG() {
   )
 }
 
-// At twice the size, for screens that have twice the pixels:
-async function exportPNG(scale = 2) {
+async function getPNG(scale: number) {
   const image = new Image()
   image.src = URL.createObjectURL(
     new Blob([getSVG()], { type: 'image/svg+xml' })
@@ -371,10 +370,14 @@ async function exportPNG(scale = 2) {
   context.fillStyle = 'white'
   context.fillRect(0, 0, canvas.width, canvas.height)
   context.drawImage(image, 0, 0, canvas.width, canvas.height)
-  const blob = await new Promise<Blob>(resolve =>
+  return new Promise<Blob>(resolve =>
     canvas.toBlob(blob => resolve(blob!), 'image/png')
   )
-  downloadFile(blob, `${getFileName(url)}.png`)
+}
+
+// At twice the size, for screens that have twice the pixels:
+async function exportPNG() {
+  downloadFile(await getPNG(2), `${getFileName(url)}.png`)
 }
 
 const zoom = computed(() => zoomPan.value?.zoom.value ?? 1)
@@ -382,7 +385,9 @@ const zoom = computed(() => zoomPan.value?.zoom.value ?? 1)
 defineExpose({
   commands,
   importSVG,
+  getSVG,
   exportSVG,
+  getPNG,
   exportPNG,
   fit,
   zoom,
