@@ -25,6 +25,17 @@
       }"
       @pointerdown.prevent="start($event, handle, 'scale')"
     />
+    <span
+      v-if="hasReference"
+      class="reference"
+      title="Reference point: drag to move, double-click to reset"
+      :style="{
+        left: `${reference.x * 100}%`,
+        top: `${reference.y * 100}%`
+      }"
+      @pointerdown.prevent="start($event, null, 'reference')"
+      @dblclick="reference = center"
+    />
   </div>
 </template>
 
@@ -69,8 +80,16 @@ const handles: Handle[] = names.flatMap((row, j) =>
 const directions = ['ew', 'nwse', 'ns', 'nesw']
 const corners = ['se', 'sw', 'nw', 'ne']
 
+// The middle of the box, where its reference point starts:
+const center = { x: 0.5, y: 0.5 }
+
 // How far a press moves before it is a drag, in pixels of the screen:
 const slop = 3
+// How close to a handle or the middle the reference point takes its place:
+const snap = 6
+// The sides from which a box shows its reference point, in pixels of the
+// screen: in a smaller one, it would be in the way of dragging the items.
+const minSide = 48
 // The smallest factor, for what is scaled to keep its shape:
 const minFactor = 1e-3
 </script>
@@ -84,7 +103,8 @@ import { getSelection, turnBox } from '../project/edit.ts'
 import type { Project } from '../project/Project.ts'
 // The box around the selection, with handles that scale it and, from outside
 // its corners, rotate it: Shift keeps the proportions and turns in steps of
-// 45°, Alt scales about the centre, Escape ends a drag with all as it was.
+// 45°, Escape ends a drag with all as it was. It turns about its reference
+// point, and with Alt scales about it: the middle, until it is dragged away.
 const { project, box, matrix } = defineProps<{
   project: Project
   // The bounds of the selection along its own axes, and their angle, see
@@ -97,8 +117,9 @@ const { project, box, matrix } = defineProps<{
 // A drag of a handle, which the box and the items follow, and what it
 // comes to so far: for the box along its axes, and for the items.
 type Drag = {
-  mode: 'scale' | 'rotate'
-  handle: Handle
+  mode: 'scale' | 'rotate' | 'reference'
+  // None for the reference point:
+  handle: Handle | null
   items: Item[]
   down: Point
   local: Matrix
@@ -109,31 +130,48 @@ type Drag = {
 
 const element = useTemplateRef('element')
 const drag = shallowRef<Drag | null>(null)
+// Where the reference point lies on the box, as parts of its sides, so that
+// it stays there when the box changes:
+const reference = shallowRef(center)
 
 // From the axes of the box to the project:
 const axes = computed(() => new Matrix().rotate(box.angle))
+
+// In the middle of a small box it doesn't show, but where it was dragged to
+// it stays:
+const hasReference = computed(() => {
+  const { width, height } = box.bounds
+  return (
+    reference.value !== center ||
+    Math.min(width, height) * matrix[0] >= minSide
+  )
+})
 
 const style = computed(() => {
   const current = drag.value
   const { bounds } = box
   // While it is scaled, the box is where the drag has taken its corners.
-  // While it is rotated, it turns as it is:
+  // While it is rotated, it turns as it is, around where the drag has taken
+  // its middle:
+  const local = current?.local ?? new Matrix()
   const shown =
     current?.mode === 'scale'
       ? new Rectangle(
-          current.local.transform(bounds.topLeft),
-          current.local.transform(bounds.bottomRight)
+          local.transform(bounds.topLeft),
+          local.transform(bounds.bottomRight)
         )
       : bounds
-  const center = new Matrix(matrix).transform(
-    axes.value.transform(shown.center)
+  const { x, y } = new Matrix(matrix).transform(
+    axes.value.transform(
+      current?.mode === 'rotate' ? local.transform(bounds.center) : shown.center
+    )
   )
   const [zoom] = matrix
   const width = shown.width * zoom
   const height = shown.height * zoom
   return {
-    left: `${center.x - width / 2}px`,
-    top: `${center.y - height / 2}px`,
+    left: `${x - width / 2}px`,
+    top: `${y - height / 2}px`,
     width: `${width}px`,
     height: `${height}px`,
     rotate: `${box.angle + (current?.angle ?? 0)}deg`
@@ -164,7 +202,11 @@ function getPoint(event: PointerEvent) {
   )!
 }
 
-function start(event: PointerEvent, handle: Handle, mode: Drag['mode']) {
+function start(
+  event: PointerEvent,
+  handle: Handle | null,
+  mode: Drag['mode']
+) {
   drag.value = {
     mode,
     handle,
@@ -187,21 +229,40 @@ useEventListener(window, 'pointermove', (event: PointerEvent) => {
       current.isMoved ||
       point.subtract(down).length * matrix[0] > slop
     )
-    if (isMoved) {
+    // The reference point along the axes of the box:
+    const pivot = bounds.topLeft.add(
+      bounds.size.multiply([reference.value.x, reference.value.y])
+    )
+    if (!handle) {
+      if (isMoved) {
+        // The parts of the sides where the pointer is, or those of a handle
+        // or the middle close to it:
+        const getPart = (offset: number, length: number) => {
+          const part = length ? offset / length : 0.5
+          const near = Math.round(part * 2) / 2
+          return Math.abs(part - near) * length * matrix[0] < snap
+            ? near
+            : part
+        }
+        const { x, y } = point.subtract(bounds.topLeft)
+        reference.value = {
+          x: getPart(x, bounds.width),
+          y: getPart(y, bounds.height)
+        }
+        drag.value = { ...current, isMoved }
+      }
+    } else if (isMoved) {
       const local = new Matrix()
       let angle = 0
       if (current.mode === 'rotate') {
-        const { center } = bounds
-        angle = point.subtract(center).angle - down.subtract(center).angle
+        angle = point.subtract(pivot).angle - down.subtract(pivot).angle
         if (event.shiftKey) {
           angle = Math.round(angle / 45) * 45
         }
-        local.rotate(angle, center)
+        local.rotate(angle, pivot)
       } else {
-        const pivot = event.altKey
-          ? bounds.center
-          : bounds[handle.opposite]
-        const from = bounds[handle.name].subtract(pivot)
+        const fixed = event.altKey ? pivot : bounds[handle.opposite]
+        const from = bounds[handle.name].subtract(fixed)
         const to = from.add(point.subtract(down))
         // A side scales its own axis, and a box without a width or a height
         // has none to scale there:
@@ -222,7 +283,7 @@ useEventListener(window, 'pointermove', (event: PointerEvent) => {
           x = x < 0 ? -factor : factor
           y = y < 0 ? -factor : factor
         }
-        local.scale(x, y, pivot)
+        local.scale(x, y, fixed)
       }
       // The whole drag is one step, whatever else ends its work meanwhile:
       project.isHeld = true
@@ -243,7 +304,7 @@ useEventListener(window, 'pointerup', () => {
   const current = drag.value
   if (current) {
     drag.value = null
-    if (current.isMoved) {
+    if (current.isMoved && current.handle) {
       project.isHeld = false
       if (current.mode === 'rotate') {
         turnBox(current.items, current.angle)
@@ -257,7 +318,7 @@ function cancel() {
   const current = drag.value
   if (current) {
     drag.value = null
-    if (current.isMoved) {
+    if (current.isMoved && current.handle) {
       // What was applied can be undone, as no factor of it is zero:
       const inverse = current.transform.inverted()!
       for (const item of current.items) {
@@ -295,7 +356,8 @@ useEventListener(
 }
 
 .handle,
-.rotate {
+.rotate,
+.reference {
   position: absolute;
   pointer-events: auto;
   touch-action: none;
@@ -319,5 +381,16 @@ useEventListener(
 .rotate {
   width: 22px;
   height: 22px;
+}
+
+/* A small ring with a dot, which leaves the rest of the box to the tool: */
+.reference {
+  width: 11px;
+  height: 11px;
+  translate: -50% -50%;
+  border: 1px solid var(--selection);
+  border-radius: 50%;
+  background: radial-gradient(var(--selection) 1.5px, white 2px);
+  cursor: move;
 }
 </style>

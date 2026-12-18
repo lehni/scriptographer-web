@@ -10,6 +10,7 @@
     <TransformBox
       v-if="hasTransformBox && selectionBox && zoomPan && !isCanvasPressed"
       :project="project"
+      :key="selectionKey"
       :box="selectionBox"
       :matrix="zoomPan.matrix.value"
     />
@@ -130,6 +131,17 @@ useEventListener(
 const selectionBox = computed(() => {
   version.value
   return project ? getBox(getSelection(project)) : null
+})
+
+// Another selection gets a box of its own, with its reference point back in
+// the middle:
+const selectionKey = computed(() => {
+  version.value
+  return project
+    ? getSelection(project)
+        .map(({ id }) => id)
+        .join()
+    : ''
 })
 
 // Where the task bar shows, below the box of the selection, however it is

@@ -66,6 +66,21 @@ describe('ProjectView', () => {
     ).toBeCloseTo(12, 0)
   })
 
+  it('gives another selection a box of its own', async () => {
+    const project = await mount()
+    const a = Path.circle([200, 150], 50)
+    const b = Path.circle([400, 150], 50)
+    a.selected = true
+    project.commit('Draw')
+    await nextTick()
+    const box = root.querySelector('.transform-box')
+    a.selected = false
+    b.selected = true
+    project.commit('Select')
+    await nextTick()
+    expect(root.querySelector('.transform-box')).not.toBe(box)
+  })
+
   it('groups with ⌘G and ungroups with ⇧⌘G', async () => {
     const project = await mount()
     const a = Path.rectangle({ point: [0, 0], size: [10, 10] })

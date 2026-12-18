@@ -32,8 +32,14 @@ describe('TransformBox', () => {
     const options = { clientX: x, clientY: y, bubbles: true, ...modifiers }
     // What lies under a press is the handle, and the window hears the rest:
     const target =
-      type === 'pointerdown' ? document.elementFromPoint(x, y)! : window
-    target.dispatchEvent(new PointerEvent(type, options))
+      type === 'pointermove' || type === 'pointerup'
+        ? window
+        : document.elementFromPoint(x, y)!
+    target.dispatchEvent(
+      type === 'dblclick'
+        ? new MouseEvent(type, options)
+        : new PointerEvent(type, options)
+    )
   }
 
   async function drag(from: number[], to: number[], modifiers?: Modifiers) {
@@ -157,6 +163,50 @@ describe('TransformBox', () => {
     expect(path.bounds.width).toBeCloseTo(side, 6)
     expect(path.bounds.height).toBeCloseTo(side, 6)
     expect(getSize()).toBe('200 100 45deg')
+  })
+
+  it('shows a reference point in the middle, to drag to another place', async () => {
+    mount()
+    const getReference = () => {
+      const { left, top, width, height } = root
+        .querySelector('.reference')!
+        .getBoundingClientRect()
+      return [left + width / 2, top + height / 2].map(Math.round).join(' ')
+    }
+    expect(getReference()).toBe('200 150')
+    await drag([200, 150], [240, 130])
+    expect(getReference()).toBe('240 130')
+    // Close to a handle, it takes its place:
+    await drag([240, 130], [103, 98])
+    expect(getReference()).toBe('100 100')
+    // It changes nothing itself:
+    expect(describeBounds(path)).toBe('100 100 200 100')
+    expect(project.history.undoLabel).toBe('Draw')
+    send('dblclick', [100, 100])
+    await nextTick()
+    expect(getReference()).toBe('200 150')
+  })
+
+  it('shows no reference point in a box too small for it', () => {
+    mount([0.2, 0, 0, 0.2, 0, 0])
+    expect(root.querySelector('.reference')).toBe(null)
+  })
+
+  it('rotates and scales with Alt about the reference point', async () => {
+    mount()
+    await drag([200, 150], [100, 100])
+    // A quarter turn around the top left corner, from outside the bottom
+    // right one:
+    await drag([310, 210], [-10, 310])
+    expect(describeBounds(path)).toBe('0 100 100 200')
+    expect(getSize()).toBe('200 100 90deg')
+    // The point stays where it was, now at the box's top right:
+    expect(getRect()).toBe('0 100 100 200')
+    project.undo()
+    await nextTick()
+    // To twice the size from the corner across, which Alt takes from there:
+    await drag([300, 200], [500, 300], { altKey: true })
+    expect(describeBounds(path)).toBe('100 100 400 200')
   })
 
   it('scales along the sides of a box that was turned', async () => {
