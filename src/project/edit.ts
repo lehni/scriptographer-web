@@ -1,5 +1,5 @@
 import { Group, Layer, Matrix, Path } from 'paper/hosted'
-import type { Item, Rectangle, Segment } from 'paper/hosted'
+import type { Curve, Item, Rectangle, Segment } from 'paper/hosted'
 import { scope } from '../scope.ts'
 import type { Project } from './Project.ts'
 
@@ -21,8 +21,11 @@ export function selectAll(project: Project) {
 
 export function deleteSelection(project: Project) {
   for (const item of getSelection(project)) {
+    const curve = getSelectedCurve(item)
     const segments = getSelectedSegments(item)
-    if (segments) {
+    if (curve) {
+      removeCurve(curve)
+    } else if (segments) {
       // From the end, as those after a removed one move up:
       segments.reverse().forEach(segment => segment.remove())
     } else {
@@ -256,6 +259,36 @@ export function moveItems(
     }
   }
   project.commit('Arrange')
+}
+
+// The curve of a path that is selected alone, as the white arrow selects it:
+// by its two handles, with no point of the path.
+function getSelectedCurve(item: Item): Curve | null {
+  return (
+    item instanceof Path &&
+    item.segments.every(({ point }) => !point.selected)
+  )
+    ? (item.curves.find(
+        ({ handle1, handle2 }) => handle1.selected && handle2.selected
+      ) ?? null)
+    : null
+}
+
+// Removes the curve and leaves its points: a closed path opens there, and
+// an open one loses its end or falls in two.
+function removeCurve(curve: Curve) {
+  const path = curve.path!
+  const isFirst = curve === path.firstCurve
+  const isLast = curve === path.lastCurve
+  if (path.closed || !isFirst && !isLast) {
+    // The part from the curve on starts with a point of its own:
+    path.splitAt(curve.getLocationAtTime(0)!)!.firstSegment!.remove()
+  } else if (path.segments.length > 2) {
+    const end = isLast ? path.lastSegment : path.firstSegment
+    end!.remove()
+  } else {
+    path.remove()
+  }
 }
 
 // The selected points of a path of which only some are, as the white arrow

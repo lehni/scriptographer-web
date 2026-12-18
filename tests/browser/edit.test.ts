@@ -236,6 +236,45 @@ describe('edit', () => {
     expect(a.isInserted()).toBe(false)
   })
 
+  it('deletes a selected curve alone, which opens its path', () => {
+    const [curve] = a.curves
+    const { point1, point2 } = curve
+    curve.handle1.selected = curve.handle2.selected = true
+    project.commit('Select')
+    deleteSelection(project)
+    expect(a.closed).toBe(false)
+    expect(a.segments.length).toBe(4)
+    expect(a.firstSegment!.point.equals(point2)).toBe(true)
+    expect(a.lastSegment!.point.equals(point1)).toBe(true)
+    expect(project.history.undoLabel).toBe('Delete')
+    project.undo()
+    expect(a.closed).toBe(true)
+  })
+
+  it('splits an open path at a selected curve that it deletes', () => {
+    const line = new Path([[0, 50], [10, 50], [20, 50], [30, 50]])
+    const select = (path: Path, index: number) => {
+      project.deselectAll()
+      const curve = path.curves[index]
+      curve.handle1.selected = curve.handle2.selected = true
+    }
+    const getX = (path: Path) => path.segments.map(({ point }) => point.x)
+    select(line, 1)
+    deleteSelection(project)
+    const other = project.activeLayer.lastChild as Path
+    expect(getX(line)).toEqual([0, 10])
+    expect(other).not.toBe(line)
+    expect(getX(other)).toEqual([20, 30])
+    // At an end, the path gets shorter, and a single curve goes with its path:
+    const short = new Path([[0, 60], [10, 60], [20, 60]])
+    select(short, 0)
+    deleteSelection(project)
+    expect(getX(short)).toEqual([10, 20])
+    select(short, 0)
+    deleteSelection(project)
+    expect(short.parent).toBe(null)
+  })
+
   it('pastes what it copied as SVG, selected', () => {
     b.selected = true
     const svg = copy(project)!
