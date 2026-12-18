@@ -59,6 +59,7 @@ function draw() {
   const target = canvas.value
   const bounds = item.strokeBounds
   const length = Math.max(bounds.width, bounds.height)
+  let hasPicture = false
   if (target && length > 0) {
     const pixels = size * devicePixelRatio
     // Not inserted, so it is no change of the project:
@@ -68,13 +69,17 @@ function draw() {
     })
     const source = raster.canvas!
     const { width, height } = source
-    target.width = target.height = pixels
-    target
-      .getContext('2d')!
-      .drawImage(source, (pixels - width) / 2, (pixels - height) / 2)
+    // What is thinner than a pixel at this size has no picture:
+    hasPicture = width > 0 && height > 0
+    if (hasPicture) {
+      target.width = target.height = pixels
+      target
+        .getContext('2d')!
+        .drawImage(source, (pixels - width) / 2, (pixels - height) / 2)
+    }
     raster.remove()
   }
-  isDrawn.value = !!target && length > 0
+  isDrawn.value = hasPicture
 }
 
 watch(

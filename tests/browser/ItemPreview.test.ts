@@ -59,6 +59,32 @@ describe('ItemPreview', () => {
     expect(project.commit('None')).toBe(false)
   })
 
+  it('shows the fallback for an item too thin for a picture', async () => {
+    scope.activate()
+    const project = new Project(document.createElement('canvas'))
+    const item = Path.line({
+      from: [0, 0],
+      to: [200, 0],
+      strokeColor: 'black',
+      strokeWidth: 1
+    })
+    project.commit('Draw')
+    const errors: unknown[] = []
+    const onError = (event: ErrorEvent) => {
+      errors.push(event.error)
+      event.preventDefault()
+    }
+    window.addEventListener('error', onError)
+    app = createApp(() =>
+      h(ItemPreview, { item, version: 0 }, () => 'fallback')
+    )
+    app.mount(root)
+    await wait(500)
+    window.removeEventListener('error', onError)
+    expect(errors).toEqual([])
+    expect(root.textContent).toBe('fallback')
+  })
+
   it('draws nothing while changes keep coming', async () => {
     scope.activate()
     new Project(document.createElement('canvas'))
