@@ -42,6 +42,9 @@ export type AgentHost = {
 // The URL under which the code of an agent runs, which names its steps:
 export const agentURL = `${scriptsDirectory}Agent`
 
+// A line of an error's stack, as Chromium and as Safari and Firefox write it:
+const isFrame = /^\s+at |^(async )?\S*@\S+:\d+:\d+$/
+
 // The room around the selection in a picture of it, in points:
 const margin = 8
 
@@ -88,7 +91,7 @@ export function createTools(host: AgentHost): Tool[] {
             output
               .split('\n')
               .filter(
-                line => !/^\s+at /.test(line) || line.includes(scriptsDirectory)
+                line => !isFrame.test(line) || line.includes(scriptsDirectory)
               )
               .join('\n')
           )
