@@ -8,7 +8,8 @@
         :style="{
           left: `${handle.x * 100}%`,
           top: `${handle.y * 100}%`,
-          translate: `${handle.x * 100 - 100}% ${handle.y * 100 - 100}%`
+          translate: `${handle.x * 100 - 100}% ${handle.y * 100 - 100}%`,
+          cursor: handle.rotateCursor
         }"
         @pointerdown.prevent="start($event, handle, 'rotate')"
       />
@@ -28,6 +29,8 @@
 </template>
 
 <script lang="ts">
+import { getCursor } from './cursors.ts'
+
 // The handles of the box by where they sit on it, named as the points of a
 // rectangle are:
 const names = [
@@ -45,6 +48,8 @@ type Handle = {
   x: number
   y: number
   cursor: string
+  // At a corner, the cursor for turning the box by it:
+  rotateCursor: string
 }
 
 const handles: Handle[] = names.flatMap((row, j) =>
@@ -63,7 +68,8 @@ const handles: Handle[] = names.flatMap((row, j) =>
                   ? 'ew-resize'
                   : i === j
                     ? 'nwse-resize'
-                    : 'nesw-resize'
+                    : 'nesw-resize',
+            rotateCursor: getCursor(`rotate-${'n s'[j]}${'w e'[i]}`)
           }
         ]
       : []
@@ -80,14 +86,12 @@ const minFactor = 1e-3
 import { computed, shallowRef, useTemplateRef } from 'vue'
 import { useEventListener } from '@vueuse/core'
 import { Matrix, Rectangle } from 'paper/hosted'
-import type { Point } from 'paper/hosted'
+import type { Item, Point } from 'paper/hosted'
 import { getSelection } from '../project/edit.ts'
 import type { Project } from '../project/Project.ts'
-import { getCursor } from './cursors.ts'
-
 // The box around the selection, with handles that scale it and, from outside
 // its corners, rotate it: Shift keeps the proportions and turns in steps of
-// 45°, Alt scales about the centre, Escape ends a drag with nothing done.
+// 45°, Alt scales about the centre, Escape ends a drag with all as it was.
 const { project, bounds, matrix } = defineProps<{
   project: Project
   // Of the selection, in the project:
@@ -96,10 +100,12 @@ const { project, bounds, matrix } = defineProps<{
   matrix: number[]
 }>()
 
-// A drag of a handle, which the box follows, and what it comes to so far:
+// A drag of a handle, which the box and the items follow, and what it
+// comes to so far:
 type Drag = {
   mode: 'scale' | 'rotate'
   handle: Handle
+  items: Item[]
   down: Point
   transform: Matrix
   angle: number
@@ -108,7 +114,6 @@ type Drag = {
 
 const element = useTemplateRef('element')
 const drag = shallowRef<Drag | null>(null)
-const rotateCursor = getCursor('rotate')
 
 const style = computed(() => {
   const current = drag.value
@@ -124,12 +129,11 @@ const style = computed(() => {
   const { x, y } = new Matrix(matrix).transform(box.topLeft)
   const [zoom] = matrix
   return {
-    'left': `${x}px`,
-    'top': `${y}px`,
-    'width': `${box.width * zoom}px`,
-    'height': `${box.height * zoom}px`,
-    'rotate': `${current?.angle ?? 0}deg`,
-    '--rotate-cursor': rotateCursor
+    left: `${x}px`,
+    top: `${y}px`,
+    width: `${box.width * zoom}px`,
+    height: `${box.height * zoom}px`,
+    rotate: `${current?.angle ?? 0}deg`
   }
 })
 
@@ -145,6 +149,7 @@ function start(event: PointerEvent, handle: Handle, mode: Drag['mode']) {
   drag.value = {
     mode,
     handle,
+    items: getSelection(project),
     down: getPoint(event),
     transform: new Matrix(),
     angle: 0,
@@ -198,27 +203,43 @@ useEventListener(window, 'pointermove', (event: PointerEvent) => {
         }
         transform.scale(x, y, pivot)
       }
+      // The whole drag is one step, whatever else ends its work meanwhile:
+      project.isHeld = true
+      // From where the last move left the items to where this one takes them:
+      const step = transform.appended(current.transform.inverted())
+      for (const item of current.items) {
+        item.transform(step)
+      }
       drag.value = { ...current, transform, angle, isMoved }
     }
   }
 })
 
-// The items change once, when the drag ends: until then the project is as
-// it was, and what scripts do meanwhile makes steps of its own.
 useEventListener(window, 'pointerup', () => {
   const current = drag.value
   if (current) {
     drag.value = null
     if (current.isMoved) {
-      for (const item of getSelection(project)) {
-        item.transform(current.transform)
-      }
+      project.isHeld = false
       project.commit(current.mode === 'scale' ? 'Scale' : 'Rotate')
     }
   }
 })
 
-const cancel = () => (drag.value = null)
+function cancel() {
+  const current = drag.value
+  if (current) {
+    drag.value = null
+    if (current.isMoved) {
+      // What was applied can be undone, as no factor of it is zero:
+      const inverse = current.transform.inverted()!
+      for (const item of current.items) {
+        item.transform(inverse)
+      }
+      project.isHeld = false
+    }
+  }
+}
 
 useEventListener(window, 'pointercancel', cancel)
 // Before the app's own keys, of which Escape deselects:
@@ -262,7 +283,7 @@ useEventListener(
 
 .handle::after {
   position: absolute;
-  inset: 3px;
+  inset: 4px;
   border: 1px solid var(--selection);
   background: white;
   content: '';
@@ -271,6 +292,5 @@ useEventListener(
 .rotate {
   width: 22px;
   height: 22px;
-  cursor: var(--rotate-cursor);
 }
 </style>

@@ -45,6 +45,22 @@ describe('Project', () => {
     expect(project.history.undoLabel).toBe('Draw')
   })
 
+  it('makes one step of all that changes while it is held', () => {
+    const path = createPath()
+    project.isHeld = true
+    path.translate([10, 0])
+    expect(project.commit('Frame')).toBe(false)
+    path.translate([10, 0])
+    expect(project.commit('Frame')).toBe(false)
+    expect(project.history.undoLabel).toBe('Draw')
+    project.isHeld = false
+    expect(project.commit('Move')).toBe(true)
+    expect(project.history.undoLabel).toBe('Move')
+    project.undo()
+    expect(path.bounds.x).toBe(0)
+    expect(project.history.undoLabel).toBe('Draw')
+  })
+
   it('undoes and redoes a change in the same item', () => {
     const path = createPath()
     path.position.x += 10

@@ -78,9 +78,13 @@ describe('TransformBox', () => {
     send('pointerdown', [300, 200])
     send('pointermove', [400, 300])
     await nextTick()
-    // The box follows the handle, and the items once it is let go:
+    // The items and the box follow while the handle is dragged:
+    expect(describeBounds(path)).toBe('100 100 300 200')
     expect(getBox()).toBe('100 100 300 200')
-    expect(describeBounds(path)).toBe('100 100 200 100')
+    // What else ends a unit of work meanwhile, as scripts do with each
+    // frame, makes no step of a part of the drag:
+    project.commit('Frame')
+    send('pointermove', [400, 300])
     expect(project.history.undoLabel).toBe('Draw')
     send('pointerup', [400, 300])
     await nextTick()
@@ -124,9 +128,9 @@ describe('TransformBox', () => {
     send('pointerdown', [310, 90])
     send('pointermove', [260, 260])
     await nextTick()
-    // The box turns as it is:
+    // The box turns as it is, with the items:
     expect(getBox()).toBe('150 50 100 200')
-    expect(describeBounds(path)).toBe('100 100 200 100')
+    expect(describeBounds(path)).toBe('150 50 100 200')
     send('pointerup', [260, 260])
     await nextTick()
     expect(describeBounds(path)).toBe('150 50 100 200')
@@ -144,7 +148,7 @@ describe('TransformBox', () => {
     expect(path.bounds.height).toBeCloseTo(side, 6)
   })
 
-  it('does nothing when Escape ends a drag', async () => {
+  it('leaves all as it was when Escape ends a drag', async () => {
     mount()
     send('pointerdown', [300, 200])
     send('pointermove', [400, 300])
@@ -153,6 +157,7 @@ describe('TransformBox', () => {
       bubbles: true,
       cancelable: true
     })
+    expect(describeBounds(path)).toBe('100 100 300 200')
     document.body.dispatchEvent(event)
     // The key is the box's, not a command of the app:
     expect(event.defaultPrevented).toBe(true)

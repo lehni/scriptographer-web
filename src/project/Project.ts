@@ -17,6 +17,10 @@ export class Project extends PaperProject {
   // What a unit of work changed before an undo or redo took the changes:
   #pending: ProjectChange[] = []
   #hasPendingContent = false
+  // While something changes the items over time, as a drag of the shell
+  // does, no unit of work ends: all becomes the step of the first commit()
+  // after it.
+  isHeld = false
 
   constructor(...args: ConstructorParameters<typeof PaperProject>) {
     super(...args)
@@ -61,6 +65,9 @@ export class Project extends PaperProject {
   // Returns whether it did, which a selection alone doesn't: that becomes
   // part of the last step.
   commit(label: string): boolean {
+    if (this.isHeld) {
+      return false
+    }
     // The changed items, with all that the inserted ones hold, which the
     // changes don't list:
     const items = new Set<Item>()
