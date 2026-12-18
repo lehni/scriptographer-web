@@ -370,11 +370,13 @@ li.drop-into {
   width: 22px;
   height: 22px;
   color: var(--muted);
-  visibility: hidden;
+  /* Unseen but there, for a tap that nothing hovered before: */
+  opacity: 0;
 }
 
 li:hover .toggle,
+.toggle:focus-visible,
 .toggle.set {
-  visibility: visible;
+  opacity: 1;
 }
 </style>
