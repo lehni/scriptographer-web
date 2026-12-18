@@ -84,8 +84,9 @@ const describePath = (path: Path) =>
     )
     .join(' | ')
 
+// The points that are selected, which those of a selected curve aren't:
 const getSelected = (path: Path) =>
-  path.segments.flatMap(({ selected }, index) => (selected ? [index] : []))
+  path.segments.flatMap(({ point }, index) => (point.selected ? [index] : []))
 
 const getPath = () => project.activeLayer.lastChild as Path
 
@@ -202,6 +203,18 @@ describe('Direct Select.js', () => {
       .toBe(true)
     expect(path.segments[0].point.toString()).toBe('{ x: 0, y: 0 }')
     expect(path.segments[1].point.toString()).toBe('{ x: 100, y: 0 }')
+  })
+
+  it('shows the handles of a curve that is clicked, to drag them', () => {
+    const [, second] = path.segments
+    click(path.curves[0].getPointAtTime(0.5)!)
+    // The points stay as they were, hollow:
+    expect(getSelected(path)).toEqual([])
+    expect(second.handleIn.selected).toBe(true)
+    expect(second.handleOut.selected).toBe(false)
+    drag([70, 0], [70, 30])
+    expect(second.handleIn.toString()).toBe('{ x: -30, y: 30 }')
+    expect(second.point.toString()).toBe('{ x: 100, y: 0 }')
   })
 
   it('selects and moves a line by any part of a thick stroke', () => {

@@ -194,6 +194,20 @@ describe('edit', () => {
     expect(a.firstSegment!.selected).toBe(true)
   })
 
+  it('nudges a selected curve alone, with both its points', () => {
+    const [curve] = a.curves
+    const [first, second, third] = a.segments
+    const from = third.point.clone()
+    // As the white arrow selects a curve: by its handles.
+    curve.handle1.selected = curve.handle2.selected = true
+    project.commit('Select')
+    nudge(project, [0, -5])
+    expect(first.point.y).toBe(curve.point1.y)
+    expect(first.point.y).toBe(second.point.y)
+    expect(third.point.equals(from)).toBe(true)
+    expect(a.bounds.height).toBe(15)
+  })
+
   it('nudges the selected points of a path inside a group', () => {
     const grouped = new Group([a, b])
     const [first, second] = a.segments

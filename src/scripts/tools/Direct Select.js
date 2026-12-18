@@ -40,19 +40,21 @@ function onMouseDown(event) {
     if (modifiers.alt) {
       select(hit.item, modifiers.shift)
     } else if (modifiers.shift) {
-      segment.selected = !segment.selected
+      segment.selected = !segment.point.selected
       if (!segment.selected) {
         mode = null
       }
-    } else if (!segment.selected) {
+    } else if (!segment.point.selected) {
       project.deselectAll()
       segment.selected = true
     }
   } else if (isCurve && !modifiers.alt) {
-    // The curve alone: its path shows, with none of its points selected.
+    // The curve alone: its path shows with the handles of the curve, and
+    // with none of its points selected, which the points themselves tell.
     var curve = hit.location.curve
     project.deselectAll()
     hit.item.selected = true
+    curve.handle1.selected = curve.handle2.selected = true
     mode = 'bend'
     bend = {
       curve: curve,
@@ -159,7 +161,7 @@ function hitTest(point) {
       match: function (hit) {
         return (
           isEditable(hit) &&
-          hit.segment.selected &&
+          hit.segment[getHandleName(hit)].selected &&
           !hit.segment[getHandleName(hit)].isZero()
         )
       }
@@ -204,7 +206,7 @@ function getSelectedSegments() {
   var segments = []
   getPaths().forEach(function (path) {
     path.segments.forEach(function (segment) {
-      if (segment.selected) {
+      if (segment.point.selected) {
         segments.push(segment)
       }
     })
