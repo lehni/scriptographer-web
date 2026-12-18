@@ -76,13 +76,16 @@ function onMouseUp(event) {
     var bounds = marquee.bounds
     marquee.remove()
     marquee = null
-    var items = project.activeLayer.children
-    for (var i = 0; i < items.length; i++) {
-      var item = items[i]
-      if (item.visible && !item.locked && bounds.intersects(item.bounds)) {
-        item.selected = true
+    // In every layer that can be changed, as clicks select there too:
+    project.layers.forEach(function (layer) {
+      if (layer.visible && !layer.locked) {
+        layer.children.forEach(function (item) {
+          if (item.visible && !item.locked && bounds.intersects(item.bounds)) {
+            item.selected = true
+          }
+        })
       }
-    }
+    })
   }
 }
 

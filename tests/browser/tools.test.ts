@@ -1,5 +1,5 @@
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { Path, Point } from 'paper/hosted'
+import { Layer, Path, Point } from 'paper/hosted'
 import { Project } from '../../src/project/Project.ts'
 import { scope } from '../../src/scope.ts'
 import { loadCore } from '../../src/scripts/core.ts'
@@ -114,6 +114,24 @@ describe('Select.js', () => {
     expect(copy.position.toString()).toBe('{ x: 10, y: 60 }')
     expect(a.position.toString()).toBe('{ x: 10, y: 10 }')
     expect(project.selectedItems).toEqual([copy])
+  })
+  it('selects with a rectangle, in every layer that is not locked', () => {
+    const first = project.activeLayer
+    const second = new Layer()
+    const c = Path.rectangle([0, 40], [20, 20])
+    new Layer({ locked: true })
+    const d = Path.rectangle([0, 80], [20, 20])
+    first.activate()
+    project.commit('Draw')
+    drag([-5, -5], [30, 110])
+    expect([a, b, c, d].map(item => item.selected)).toEqual([
+      true,
+      false,
+      true,
+      false
+    ])
+    // The rectangle itself is gone:
+    expect(first.children!.length + second.children!.length).toBe(3)
   })
 })
 
