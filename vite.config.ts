@@ -3,6 +3,9 @@ import { playwright } from '@vitest/browser-playwright'
 import vue from '@vitejs/plugin-vue'
 import { getPaperAlias } from './paper.ts'
 
+// BROWSER=webkit runs the browser tests in what Safari is made of:
+const browser = process.env.BROWSER === 'webkit' ? 'webkit' : 'chromium'
+
 export default defineConfig({
   plugins: [vue()],
   resolve: { alias: getPaperAlias() },
@@ -29,7 +32,7 @@ export default defineConfig({
             enabled: true,
             headless: true,
             provider: playwright(),
-            instances: [{ browser: 'chromium' }]
+            instances: [{ browser }]
           }
         }
       }
