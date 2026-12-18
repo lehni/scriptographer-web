@@ -177,6 +177,8 @@ onMounted(() => {
   project.on('commit', saveLater)
   project.on('commit', () => version.value++)
   zoomPan.value = useZoomPan(project.view!, canvas.value!)
+  // For what shows of the project as it opens, such as its selection:
+  version.value++
   fit()
   emit('load', project)
 })
@@ -187,80 +189,103 @@ useResizeObserver(container, ([{ contentRect }]) => {
 
 // The commands of the view, for the command palette, with the keys that run
 // them, see isPressed():
-const commands: Command[] = [
-  { label: 'Undo', icon: 'undo', keys: '⌘Z', run: () => project.undo() },
-  { label: 'Redo', icon: 'redo', keys: '⇧⌘Z', run: () => project.redo() },
-  {
-    label: 'Select All',
-    icon: 'selectAll',
-    keys: '⌘A',
-    run: () => selectAll(project)
-  },
-  {
-    label: 'Deselect',
-    icon: 'close',
-    keys: '⎋',
-    run: () => {
-      project.deselectAll()
-      project.commit('Deselect')
-    }
-  },
-  {
-    label: 'Delete',
-    icon: 'delete',
-    keys: '⌫',
-    run: () => deleteSelection(project)
-  },
-  {
-    label: 'Duplicate',
-    icon: 'duplicate',
-    keys: '⌘D',
-    run: () => duplicate(project)
-  },
-  {
-    label: 'Reset Bounding Box',
-    icon: 'shape',
-    run: () => resetBox(project)
-  },
-  { label: 'Group', icon: 'group', keys: '⌘G', run: () => group(project) },
-  {
-    label: 'Ungroup',
-    icon: 'ungroup',
-    keys: '⇧⌘G',
-    run: () => ungroup(project)
-  },
-  {
-    label: 'Bring Forward',
-    icon: 'forward',
-    keys: '⌘]',
-    run: () => arrange(project, 'forward')
-  },
-  {
-    label: 'Bring to Front',
-    icon: 'front',
-    keys: '⇧⌘]',
-    run: () => arrange(project, 'front')
-  },
-  {
-    label: 'Send Backward',
-    icon: 'backward',
-    keys: '⌘[',
-    run: () => arrange(project, 'backward')
-  },
-  {
-    label: 'Send to Back',
-    icon: 'back',
-    keys: '⇧⌘[',
-    run: () => arrange(project, 'back')
-  },
-  { label: 'Zoom to Fit', icon: 'zoom', keys: '⇧1', run: fit },
-  {
-    label: 'Actual Size',
-    icon: 'zoom',
-    keys: '⇧0',
-    run: () => zoomPan.value!.zoomTo(1)
-  }
-]
+const menus = {
+  edit: [
+    [
+      { label: 'Undo', icon: 'undo', keys: '⌘Z', run: () => project.undo() },
+      { label: 'Redo', icon: 'redo', keys: '⇧⌘Z', run: () => project.redo() }
+    ],
+    [
+      {
+        label: 'Select All',
+        icon: 'selectAll',
+        keys: '⌘A',
+        run: () => selectAll(project)
+      },
+      {
+        label: 'Deselect',
+        icon: 'close',
+        keys: '⎋',
+        run: () => {
+          project.deselectAll()
+          project.commit('Deselect')
+        }
+      }
+    ],
+    [
+      {
+        label: 'Delete',
+        icon: 'delete',
+        keys: '⌫',
+        run: () => deleteSelection(project)
+      },
+      {
+        label: 'Duplicate',
+        icon: 'duplicate',
+        keys: '⌘D',
+        run: () => duplicate(project)
+      }
+    ]
+  ],
+  object: [
+    [
+      { label: 'Group', icon: 'group', keys: '⌘G', run: () => group(project) },
+      {
+        label: 'Ungroup',
+        icon: 'ungroup',
+        keys: '⇧⌘G',
+        run: () => ungroup(project)
+      }
+    ],
+    [
+      {
+        label: 'Bring Forward',
+        icon: 'forward',
+        keys: '⌘]',
+        run: () => arrange(project, 'forward')
+      },
+      {
+        label: 'Bring to Front',
+        icon: 'front',
+        keys: '⇧⌘]',
+        run: () => arrange(project, 'front')
+      },
+      {
+        label: 'Send Backward',
+        icon: 'backward',
+        keys: '⌘[',
+        run: () => arrange(project, 'backward')
+      },
+      {
+        label: 'Send to Back',
+        icon: 'back',
+        keys: '⇧⌘[',
+        run: () => arrange(project, 'back')
+      }
+    ],
+    [
+      { label: 'Lock', icon: 'lock', keys: '⌘2', run: () => lock(project) },
+      {
+        label: 'Reset Bounding Box',
+        icon: 'shape',
+        run: () => resetBox(project)
+      }
+    ]
+  ],
+  view: [
+    [
+      { label: 'Zoom to Fit', icon: 'zoom', keys: '⇧1', run: fit },
+      {
+        label: 'Actual Size',
+        icon: 'zoom',
+        keys: '⇧0',
+        run: () => zoomPan.value!.zoomTo(1)
+      }
+    ]
+  ]
+} satisfies Record<string, Command[][]>
+
+const commands: Command[] = Object.values(menus).flat(2)
 
 // On the window, after the tool: a key that its handler claims, with
 // preventDefault(), is not the shell's.
@@ -392,6 +417,7 @@ async function exportPNG() {
 const zoom = computed(() => zoomPan.value?.zoom.value ?? 1)
 
 defineExpose({
+  menus,
   commands,
   importSVG,
   getSVG,

@@ -7,37 +7,62 @@
       </svg>
     </button>
     <template v-if="isOpen">
-      <div class="backdrop" @pointerdown="isOpen = false" />
+      <div class="backdrop" @pointerdown="close" />
       <div class="menu card">
-        <template v-for="(commands, index) in groups" :key="index">
-          <hr v-if="index" />
-          <button
-            v-for="command in commands"
-            :key="command.label"
-            @click="choose(command)"
-          >
-            <Icon :name="command.icon" :size="14" />
-            <span>{{ command.label }}</span>
-            <kbd v-if="command.keys">{{ command.keys }}</kbd>
-          </button>
-        </template>
+        <div
+          v-for="menu in menus"
+          :key="menu.title"
+          class="row"
+          :class="{ open: menu === shown }"
+          @pointerenter="shown = menu"
+          @click="shown = menu"
+        >
+          <span>{{ menu.title }}</span>
+          <Icon name="chevron" :size="13" />
+          <div v-if="menu === shown" class="commands card">
+            <template v-for="(commands, index) in menu.groups" :key="index">
+              <hr v-if="index" />
+              <button
+                v-for="command in commands"
+                :key="command.label"
+                @click.stop="choose(command)"
+              >
+                <Icon :name="command.icon" :size="14" />
+                <span>{{ command.label }}</span>
+                <kbd v-if="command.keys">{{ command.keys }}</kbd>
+              </button>
+            </template>
+          </div>
+        </div>
       </div>
     </template>
   </div>
 </template>
 
-<script setup lang="ts">
-import { ref } from 'vue'
+<script lang="ts">
 import type { Command } from './CommandPalette.vue'
+
+// A menu of the app: its commands in groups, with a line between them.
+export type Menu = { title: string; groups: Command[][] }
+</script>
+
+<script setup lang="ts">
+import { ref, shallowRef } from 'vue'
 import Icon from './Icon.vue'
 
-// The app's commands in groups, with a line between them:
-const { groups } = defineProps<{ groups: Command[][] }>()
+const { menus } = defineProps<{ menus: Menu[] }>()
 
 const isOpen = ref(false)
+// The menu whose commands show, beside it:
+const shown = shallowRef<Menu | null>(null)
+
+function close() {
+  isOpen.value = false
+  shown.value = null
+}
 
 function choose(command: Command) {
-  isOpen.value = false
+  close()
   command.run()
 }
 </script>
@@ -75,28 +100,50 @@ function choose(command: Command) {
   z-index: 40;
 }
 
-.menu {
+.menu,
+.commands {
   position: absolute;
-  top: 26px;
-  left: 0;
   z-index: 41;
   display: flex;
   flex-direction: column;
-  width: 220px;
   padding: 4px;
 }
 
-.menu button {
+.menu {
+  top: 26px;
+  left: 0;
+  width: 140px;
+}
+
+/* Beside its row, a little over the menu: */
+.commands {
+  top: -4px;
+  left: calc(100% - 2px);
+  width: 230px;
+}
+
+.row,
+.commands button {
+  display: flex;
+  align-items: center;
   justify-content: flex-start;
   gap: 8px;
   height: 29px;
 }
 
-.menu button:hover {
+.row {
+  position: relative;
+  padding: 0 6px 0 10px;
+  border-radius: var(--radius);
+}
+
+.row.open,
+.commands button:hover {
   background: var(--selected);
 }
 
-.menu span {
+.row > span,
+.commands span {
   flex: 1;
   text-align: left;
 }

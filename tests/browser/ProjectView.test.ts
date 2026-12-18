@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { createApp, h, nextTick } from 'vue'
 import type { App } from 'vue'
 import { Group, Path } from 'paper/hosted'
+import { serializeProject } from '../../src/project/file.ts'
 import type { Project } from '../../src/project/Project.ts'
 import { BrowserStorage } from '../../src/storage/BrowserStorage.ts'
 import ProjectView from '../../src/ui/ProjectView.vue'
@@ -11,12 +12,13 @@ describe('ProjectView', () => {
   const root = document.body.appendChild(document.createElement('div'))
   root.style.cssText = 'position: fixed; inset: 0'
 
-  async function mount() {
+  async function mount(file?: Uint8Array) {
     const project = await new Promise<Project>(resolve => {
       app = createApp(() =>
         h(ProjectView, {
           url: 'scriptographer://local/projects/Test.json',
           storage: new BrowserStorage(`test-${Math.random()}`),
+          file,
           onLoad: resolve,
           hasTransformBox: true,
           style: 'width: 100%; height: 100%'
@@ -79,6 +81,29 @@ describe('ProjectView', () => {
     project.commit('Select')
     await nextTick()
     expect(root.querySelector('.transform-box')).not.toBe(box)
+  })
+
+  it('shows the box of what a project has selected when it opens', async () => {
+    const saved = await mount()
+    Path.circle([200, 150], 50).selected = true
+    saved.commit('Draw')
+    const file = serializeProject(saved)
+    app.unmount()
+    await mount(file)
+    await nextTick()
+    expect(root.querySelector('.transform-box')).not.toBe(null)
+    expect(root.querySelector('.task-bar')).not.toBe(null)
+  })
+
+  it('locks the selection with ⌘2', async () => {
+    const project = await mount()
+    const path = Path.rectangle({ point: [0, 0], size: [10, 10] })
+    path.selected = true
+    project.commit('Draw')
+    // Digits go by their place on the keyboard:
+    press('2', { code: 'Digit2', metaKey: true })
+    expect(path.locked).toBe(true)
+    expect(project.history.undoLabel).toBe('Lock')
   })
 
   it('groups with ⌘G and ungroups with ⇧⌘G', async () => {

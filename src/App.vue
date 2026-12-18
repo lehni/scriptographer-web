@@ -1,7 +1,7 @@
 <template>
   <div v-if="isLoaded" class="shell">
     <header class="top">
-      <AppMenu :groups="appCommands" />
+      <AppMenu :menus="menus" />
       <ProjectMenu
         :storage="storage"
         :url="projectURL"
@@ -258,6 +258,7 @@ import { downloadFile } from './ui/dom.ts'
 import { BrowserStorage } from './storage/BrowserStorage.ts'
 import { builtInDirectory, projectsDirectory } from './storage/Storage.ts'
 import AppMenu from './ui/AppMenu.vue'
+import type { Menu } from './ui/AppMenu.vue'
 import CommandPalette from './ui/CommandPalette.vue'
 import type { Command } from './ui/CommandPalette.vue'
 import ConsolePanel from './ui/ConsolePanel.vue'
@@ -625,44 +626,81 @@ function addLayer() {
   project.value!.commit('New Layer')
 }
 
-// The app's own commands, as its menu groups them:
-const appCommands = computed<Command[][]>(() => [
-  [
-    { label: 'New script', icon: 'plus', run: create },
-    { label: 'Import SVG…', icon: 'import', run: () => input.value!.click() },
-    { label: 'Export SVG', icon: 'export', run: () => view.value!.exportSVG() },
-    { label: 'Export PNG', icon: 'export', run: () => view.value!.exportPNG() }
-  ],
-  Object.entries(shellPanels).map(([id, { title }]) => {
-    const isHidden = layout.hidden.includes(id)
-    return {
-      label: `${isHidden ? 'Show' : 'Hide'} ${title}`,
-      icon: 'panel' as const,
-      run: () => setHidden(layout, id, !isHidden)
-    }
-  }),
-  [
+// The app's menus, with the commands of the view in theirs:
+const menus = computed<Menu[]>(() => {
+  const { edit = [], object = [], view: zoom = [] } = view.value?.menus ?? {}
+  return [
     {
-      label: 'Reset Panels',
-      icon: 'panel',
-      run: () => Object.assign(layout, createDefaultLayout())
+      title: 'File',
+      groups: [
+        [{ label: 'New script', icon: 'plus', run: create }],
+        [
+          {
+            label: 'Import SVG…',
+            icon: 'import',
+            run: () => input.value!.click()
+          },
+          {
+            label: 'Export SVG',
+            icon: 'export',
+            run: () => view.value!.exportSVG()
+          },
+          {
+            label: 'Export PNG',
+            icon: 'export',
+            run: () => view.value!.exportPNG()
+          }
+        ]
+      ]
     },
-    { label: 'Clear console', icon: 'close', run: () => output.clear() },
-    isAgentConnected.value
-      ? { label: 'Disconnect Agent', icon: 'link', run: disconnectAgent }
-      : { label: 'Connect Agent…', icon: 'link', run: connectAgent },
+    { title: 'Edit', groups: edit },
+    { title: 'Object', groups: object },
     {
-      label: 'Stop Running Scripts',
-      icon: 'stop',
-      run: () => stoppable.value.forEach(stop)
+      title: 'View',
+      groups: [
+        ...zoom,
+        Object.entries(shellPanels).map(([id, { title }]) => {
+          const isHidden = layout.hidden.includes(id)
+          return {
+            label: `${isHidden ? 'Show' : 'Hide'} ${title}`,
+            icon: 'panel' as const,
+            run: () => setHidden(layout, id, !isHidden)
+          }
+        }),
+        [
+          {
+            label: 'Reset Panels',
+            icon: 'panel',
+            run: () => Object.assign(layout, createDefaultLayout())
+          }
+        ]
+      ]
     },
     {
-      label: 'Add missing example scripts',
-      icon: 'script',
-      run: () => scripts.add(exampleScripts)
+      title: 'Scripts',
+      groups: [
+        [
+          {
+            label: 'Stop Running Scripts',
+            icon: 'stop',
+            run: () => stoppable.value.forEach(stop)
+          },
+          { label: 'Clear console', icon: 'close', run: () => output.clear() },
+          {
+            label: 'Add missing example scripts',
+            icon: 'script',
+            run: () => scripts.add(exampleScripts)
+          }
+        ],
+        [
+          isAgentConnected.value
+            ? { label: 'Disconnect Agent', icon: 'link', run: disconnectAgent }
+            : { label: 'Connect Agent…', icon: 'link', run: connectAgent }
+        ]
+      ]
     }
   ]
-])
+})
 
 const commands = computed<Command[]>(() => [
   ...scripts.urls.value.map(url => ({
@@ -680,8 +718,7 @@ const commands = computed<Command[]>(() => [
     icon: 'stop' as const,
     run: () => stop(url)
   })),
-  ...appCommands.value.flat(),
-  ...(view.value?.commands ?? [])
+  ...menus.value.flatMap(({ groups }) => groups.flat())
 ])
 
 function evaluate(code: string) {
