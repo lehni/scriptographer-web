@@ -46,10 +46,14 @@ export function duplicate(project: Project) {
   project.commit('Duplicate')
 }
 
+// A group on its own is grouped already:
+export function canGroup(items: Item[]) {
+  return items.length > 1 || items.length === 1 && !(items[0] instanceof Group)
+}
+
 export function group(project: Project) {
   const items = getSelection(project)
-  // A group on its own is grouped already:
-  if (items.length > 1 || items.length && !(items[0] instanceof Group)) {
+  if (canGroup(items)) {
     scope.activate()
     const grouped = new Group({ insert: false })
     grouped.insertAbove(items.at(-1)!)

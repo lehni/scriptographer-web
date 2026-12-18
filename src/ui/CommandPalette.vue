@@ -17,7 +17,7 @@
         <li
           v-for="(command, i) in matches"
           :key="command.label"
-          :class="{ active: i === index }"
+          :class="{ active: i === index, disabled: !isEnabled(command) }"
           @pointermove="index = i"
           @click="choose(command)"
         >
@@ -31,17 +31,25 @@
   </div>
 </template>
 
-<script setup lang="ts">
-import { computed, onMounted, ref, useTemplateRef, watch } from 'vue'
-import Icon from './Icon.vue'
+<script lang="ts">
 import type { Name } from './Icon.vue'
 
 export type Command = {
   label: string
   icon: Name
   keys?: string
+  // Whether it applies to things as they are, where that can change:
+  isEnabled?(): boolean
   run(): void
 }
+
+// Commands that don't apply show greyed out, and don't run:
+export const isEnabled = (command: Command) => command.isEnabled?.() ?? true
+</script>
+
+<script setup lang="ts">
+import { computed, onMounted, ref, useTemplateRef, watch } from 'vue'
+import Icon from './Icon.vue'
 
 const { commands } = defineProps<{ commands: Command[] }>()
 
@@ -74,7 +82,7 @@ function move(step: number) {
 }
 
 function choose(command?: Command) {
-  if (command) {
+  if (command && isEnabled(command)) {
     emit('close')
     command.run()
   }
@@ -141,6 +149,10 @@ li.active {
 
 .kind {
   color: var(--muted);
+}
+
+.disabled {
+  opacity: 0.4;
 }
 
 .label {

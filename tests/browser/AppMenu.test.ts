@@ -26,7 +26,15 @@ describe('AppMenu', () => {
     {
       title: 'Object',
       groups: [
-        [{ label: 'Group', icon: 'group', run: () => ran.push('Group') }]
+        [
+          { label: 'Group', icon: 'group', run: () => ran.push('Group') },
+          {
+            label: 'Ungroup',
+            icon: 'ungroup',
+            isEnabled: () => false,
+            run: () => ran.push('Ungroup')
+          }
+        ]
       ]
     }
   ]
@@ -59,8 +67,15 @@ describe('AppMenu', () => {
     expect(getTexts('.commands kbd')).toEqual(['⌘Z'])
     expect(root.querySelectorAll('.commands hr').length).toBe(1)
     await hover('Object')
-    expect(getTexts('.commands button span')).toEqual(['Group'])
-    root.querySelector<HTMLElement>('.commands button')!.click()
+    expect(getTexts('.commands button span')).toEqual(['Group', 'Ungroup'])
+    // A command that doesn't apply is greyed out, and doesn't run:
+    const [group, ungroup] =
+      root.querySelectorAll<HTMLButtonElement>('.commands button')
+    expect([group.disabled, ungroup.disabled]).toEqual([false, true])
+    ungroup.click()
+    expect(ran).toEqual([])
+    expect(root.querySelector('.menu')).not.toBe(null)
+    group.click()
     await nextTick()
     expect(ran).toEqual(['Group'])
     expect(root.querySelector('.menu')).toBe(null)

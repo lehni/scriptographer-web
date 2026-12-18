@@ -47,9 +47,10 @@ import {
   useEventListener,
   useResizeObserver
 } from '@vueuse/core'
-import { Matrix, Rectangle } from 'paper/hosted'
+import { Group, Matrix, Rectangle } from 'paper/hosted'
 import {
   arrange,
+  canGroup,
   copy,
   deleteSelection,
   duplicate,
@@ -189,11 +190,26 @@ useResizeObserver(container, ([{ contentRect }]) => {
 
 // The commands of the view, for the command palette, with the keys that run
 // them, see isPressed():
+// Most commands need a selection to work on:
+const hasSelection = () => getSelection(project).length > 0
+
 const menus = {
   edit: [
     [
-      { label: 'Undo', icon: 'undo', keys: '⌘Z', run: () => project.undo() },
-      { label: 'Redo', icon: 'redo', keys: '⇧⌘Z', run: () => project.redo() }
+      {
+        label: 'Undo',
+        icon: 'undo',
+        keys: '⌘Z',
+        isEnabled: () => !!project.history.undoLabel,
+        run: () => project.undo()
+      },
+      {
+        label: 'Redo',
+        icon: 'redo',
+        keys: '⇧⌘Z',
+        isEnabled: () => !!project.history.redoLabel,
+        run: () => project.redo()
+      }
     ],
     [
       {
@@ -206,6 +222,7 @@ const menus = {
         label: 'Deselect',
         icon: 'close',
         keys: '⎋',
+        isEnabled: () => project.selectedItems.length > 0,
         run: () => {
           project.deselectAll()
           project.commit('Deselect')
@@ -217,23 +234,33 @@ const menus = {
         label: 'Delete',
         icon: 'delete',
         keys: '⌫',
+        isEnabled: hasSelection,
         run: () => deleteSelection(project)
       },
       {
         label: 'Duplicate',
         icon: 'duplicate',
         keys: '⌘D',
+        isEnabled: hasSelection,
         run: () => duplicate(project)
       }
     ]
   ],
   object: [
     [
-      { label: 'Group', icon: 'group', keys: '⌘G', run: () => group(project) },
+      {
+        label: 'Group',
+        icon: 'group',
+        keys: '⌘G',
+        isEnabled: () => canGroup(getSelection(project)),
+        run: () => group(project)
+      },
       {
         label: 'Ungroup',
         icon: 'ungroup',
         keys: '⇧⌘G',
+        isEnabled: () =>
+          getSelection(project).some(item => item instanceof Group),
         run: () => ungroup(project)
       }
     ],
@@ -242,32 +269,44 @@ const menus = {
         label: 'Bring Forward',
         icon: 'forward',
         keys: '⌘]',
+        isEnabled: hasSelection,
         run: () => arrange(project, 'forward')
       },
       {
         label: 'Bring to Front',
         icon: 'front',
         keys: '⇧⌘]',
+        isEnabled: hasSelection,
         run: () => arrange(project, 'front')
       },
       {
         label: 'Send Backward',
         icon: 'backward',
         keys: '⌘[',
+        isEnabled: hasSelection,
         run: () => arrange(project, 'backward')
       },
       {
         label: 'Send to Back',
         icon: 'back',
         keys: '⇧⌘[',
+        isEnabled: hasSelection,
         run: () => arrange(project, 'back')
       }
     ],
     [
-      { label: 'Lock', icon: 'lock', keys: '⌘2', run: () => lock(project) },
+      {
+        label: 'Lock',
+        icon: 'lock',
+        keys: '⌘2',
+        isEnabled: hasSelection,
+        run: () => lock(project)
+      },
       {
         label: 'Reset Bounding Box',
         icon: 'shape',
+        isEnabled: () =>
+          getSelection(project).some(({ data }) => data.boxRotation),
         run: () => resetBox(project)
       }
     ]

@@ -683,6 +683,7 @@ const menus = computed<Menu[]>(() => {
           {
             label: 'Stop Running Scripts',
             icon: 'stop',
+            isEnabled: () => stoppable.value.length > 0,
             run: () => stoppable.value.forEach(stop)
           },
           { label: 'Clear console', icon: 'close', run: () => output.clear() },

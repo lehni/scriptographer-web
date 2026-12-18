@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { createApp, h, nextTick } from 'vue'
+import { createApp, h, nextTick, shallowRef } from 'vue'
 import type { App } from 'vue'
 import { Group, Path } from 'paper/hosted'
 import { serializeProject } from '../../src/project/file.ts'
@@ -9,6 +9,7 @@ import ProjectView from '../../src/ui/ProjectView.vue'
 
 describe('ProjectView', () => {
   let app: App
+  const view = shallowRef<InstanceType<typeof ProjectView>>()
   const root = document.body.appendChild(document.createElement('div'))
   root.style.cssText = 'position: fixed; inset: 0'
 
@@ -16,6 +17,7 @@ describe('ProjectView', () => {
     const project = await new Promise<Project>(resolve => {
       app = createApp(() =>
         h(ProjectView, {
+          ref: view,
           url: 'scriptographer://local/projects/Test.json',
           storage: new BrowserStorage(`test-${Math.random()}`),
           file,
@@ -104,6 +106,43 @@ describe('ProjectView', () => {
     press('2', { code: 'Digit2', metaKey: true })
     expect(path.locked).toBe(true)
     expect(project.history.undoLabel).toBe('Lock')
+  })
+
+  it('tells which commands apply to the selection', async () => {
+    const project = await mount()
+    const getEnabled = () =>
+      view.value!.commands.flatMap(({ label, isEnabled }) =>
+        !isEnabled || isEnabled() ? [label] : []
+      )
+    expect(getEnabled()).toEqual(['Select All', 'Zoom to Fit', 'Actual Size'])
+    const path = Path.rectangle({ point: [0, 0], size: [10, 10] })
+    path.selected = true
+    project.commit('Draw')
+    const selected = [
+      'Undo',
+      'Select All',
+      'Deselect',
+      'Delete',
+      'Duplicate',
+      'Group',
+      'Bring Forward',
+      'Bring to Front',
+      'Send Backward',
+      'Send to Back',
+      'Lock',
+      'Zoom to Fit',
+      'Actual Size'
+    ]
+    expect(getEnabled()).toEqual(selected)
+    press('g', { metaKey: true })
+    // A group on its own is grouped already:
+    expect(getEnabled()).toEqual(
+      selected.map(label => (label === 'Group' ? 'Ungroup' : label))
+    )
+    project.undo()
+    expect(getEnabled()).toContain('Redo')
+    project.selectedItems[0].data.boxRotation = 30
+    expect(getEnabled()).toContain('Reset Bounding Box')
   })
 
   it('groups with ⌘G and ungroups with ⇧⌘G', async () => {

@@ -25,6 +25,7 @@
               <button
                 v-for="command in commands"
                 :key="command.label"
+                :disabled="!isEnabled(command)"
                 @click.stop="choose(command)"
               >
                 <Icon :name="command.icon" :size="14" />
@@ -40,6 +41,7 @@
 </template>
 
 <script lang="ts">
+import { isEnabled } from './CommandPalette.vue'
 import type { Command } from './CommandPalette.vue'
 
 // A menu of the app: its commands in groups, with a line between them.
@@ -138,7 +140,7 @@ function choose(command: Command) {
 }
 
 .row.open,
-.commands button:hover {
+.commands button:hover:enabled {
   background: var(--selected);
 }
 
