@@ -71,6 +71,7 @@ export class ScriptRunner {
   // Runs the script at `url`, anew when it runs already.
   async run(url: string, source: string) {
     const { core, project, storage } = this
+    this.beginWork()
     this.stop(url)
     const script: Script = {
       url,
@@ -162,10 +163,19 @@ export class ScriptRunner {
     }
   }
 
+  // Begins a unit of work, of a script that runs or of the person, which the
+  // shell tells of. What an animation changed until now becomes a step of
+  // its own first, so that the work's step holds only what the work did.
+  beginWork() {
+    if (!this.#isDragging && this.project.view!.responds('frame')) {
+      this.project.commit('Animation')
+    }
+  }
+
   // Ends the work that the scripts did on their own since the last frame, in
   // timers or after waiting, as a step. While anything animates, its frames
-  // are no steps: an animation becomes one when it stops, or part of the
-  // step that something else makes meanwhile.
+  // are no steps: an animation becomes one when it stops, or where other
+  // work begins, see beginWork().
   endFrame() {
     const isStep = !this.project.view!.responds('frame')
     for (const script of [...this.#scripts.values()]) {

@@ -121,15 +121,38 @@ describe('ScriptRunner', () => {
     expect(project.history.undoLabel).toBe('Draw')
   })
 
-  it('takes an animation so far into the step of other work', async () => {
+  it('makes a step of an animation so far where other work begins', async () => {
     const path = await animate(3)
     await runner.run(`${directory}Other.js`, circle)
     expect(project.history.undoLabel).toBe('Other')
     expect(project.activeLayer.children!.length).toBe(2)
-    frame()
+    // The other work alone, and then the animation before it:
     expect(project.undo()).toBe(true)
     expect(project.activeLayer.children).toEqual([path])
+    expect(path.position.x).toBe(130)
+    expect(project.history.undoLabel).toBe('Animation')
+    expect(project.undo()).toBe(true)
     expect(path.position.x).toBe(100)
+    expect(project.history.undoLabel).toBe('Draw')
+  })
+
+  it('makes a step of an animation where the person begins to work', async () => {
+    const path = await animate(3)
+    // As the shell tells it of a press or a key:
+    runner.beginWork()
+    expect(project.history.undoLabel).toBe('Animation')
+    path.strokeWidth = 5
+    project.commit('Stroke')
+    expect(project.undo()).toBe(true)
+    expect(path.position.x).toBe(130)
+    expect(path.strokeWidth).not.toBe(5)
+  })
+
+  it('makes no step where work begins without an animation', async () => {
+    await runner.run(`${directory}Draw.js`, circle)
+    project.activeLayer.firstChild!.position.x += 10
+    runner.beginWork()
+    expect(project.history.undoLabel).toBe('Draw')
   })
 
   it('makes a second step of what a script does later, in a timer', async () => {

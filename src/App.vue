@@ -735,6 +735,16 @@ function stop(url: string) {
   }
 }
 
+// A press or a key begins work of the person, before anything handles it:
+useEventListener(
+  window,
+  ['pointerdown', 'keydown'],
+  () => runner.value?.beginWork(),
+  {
+    capture: true
+  }
+)
+
 onKeyStroke(
   event => (event.metaKey || event.ctrlKey) && event.key === 'k',
   event => {
