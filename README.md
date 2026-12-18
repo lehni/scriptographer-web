@@ -52,7 +52,7 @@ The shell holds the project as records and is a Paper.js host through `paper/hos
 claude mcp add scriptographer -- node <this folder>/bridge/index.js
 ```
 
-The agent then tells you a code. Choose Connect Agent… in the app's menu and enter it: the page connects to the bridge on `127.0.0.1:5198`, and a mark in the status bar shows while it is, which disconnects on a click. Each code works once, and nothing connects before you enter one.
+The agent then tells you a code. Choose Connect Agent… in the app's menu and enter it: the page connects to that agent's bridge on `127.0.0.1`, at one of the ports from 5198 that the code's first letter names, as each agent that runs has a bridge of its own. A mark in the status bar shows while it is connected, which disconnects on a click. Each code works once, and nothing connects before you enter one.
 
 The tools are defined in the page (`src/agent/tools.ts`); the bridge only passes on their list and their calls. Code that an agent runs has the rights of your own scripts.
 

@@ -6,9 +6,12 @@ import { randomInt } from 'node:crypto'
 import { Server } from '@modelcontextprotocol/server'
 import { WebSocketServer } from 'ws'
 
+// The first of the ports, of which each agent on this machine takes one for
+// its bridge:
 export const defaultPort = 5198
 
-// Without the letters and digits that read alike:
+// Without the letters and digits that read alike. Each stands for a port
+// too, at the start of a code:
 const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 // How many wrong codes a code survives, against pages that guess:
 const maxTries = 10
@@ -25,7 +28,9 @@ const connection = {
 }
 
 export function createBridge({ port = defaultPort, version = '0.0.0' } = {}) {
-  let code = createCode()
+  // Which of the ports the bridge listens on, once it has one:
+  let index = 0
+  let code = null
   let tries = 0
   // The page that is connected: its socket, origin and tools.
   let page = null
@@ -47,7 +52,7 @@ export function createBridge({ port = defaultPort, version = '0.0.0' } = {}) {
     } else {
       // A code that was guessed at too often is replaced by asking again:
       if (tries >= maxTries) {
-        code = createCode()
+        code = createCode(index)
         tries = 0
       }
       return (
@@ -72,7 +77,8 @@ export function createBridge({ port = defaultPort, version = '0.0.0' } = {}) {
     tools: [connection, ...(page?.tools ?? [])]
   }))
 
-  server.setRequestHandler('tools/call', ({ params }) => {
+  server.setRequestHandler('tools/call', async ({ params }) => {
+    await listening
     if (params.name === connection.name) {
       return createResult(describe())
     } else if (page) {
@@ -91,11 +97,32 @@ export function createBridge({ port = defaultPort, version = '0.0.0' } = {}) {
     }
   })
 
-  const sockets = new WebSocketServer({ host: '127.0.0.1', port })
+  let sockets
+  // Resolves once the bridge listens, or can't:
+  const listening = new Promise(resolve => {
+    // Takes the first port that no other agent's bridge has:
+    function listen() {
+      sockets = new WebSocketServer({ host: '127.0.0.1', port: port + index })
+      sockets.on('connection', connect)
+      sockets.on('listening', () => {
+        code = createCode(index)
+        resolve()
+      })
+      sockets.on('error', error => {
+        if (error.code === 'EADDRINUSE' && index < alphabet.length - 1) {
+          index++
+          listen()
+        } else {
+          failure = error.message
+          resolve()
+        }
+      })
+    }
 
-  sockets.on('error', error => (failure = error.message))
+    listen()
+  })
 
-  sockets.on('connection', (socket, request) => {
+  function connect(socket, request) {
     socket.on('message', data => {
       const message = parse(data)
       if (socket === page?.socket) {
@@ -115,7 +142,7 @@ export function createBridge({ port = defaultPort, version = '0.0.0' } = {}) {
           origin: request.headers.origin ?? 'an unknown address',
           tools: message.tools
         }
-        code = createCode()
+        code = createCode(index)
         tries = 0
         socket.send(JSON.stringify({ type: 'ready' }))
         server.sendToolListChanged()
@@ -130,7 +157,7 @@ export function createBridge({ port = defaultPort, version = '0.0.0' } = {}) {
         disconnect()
       }
     })
-  })
+  }
 
   return {
     server,
@@ -147,11 +174,15 @@ export function createBridge({ port = defaultPort, version = '0.0.0' } = {}) {
   }
 }
 
-function createCode() {
-  return Array.from(
-    { length: 6 },
-    () => alphabet[randomInt(alphabet.length)]
-  ).join('')
+// A code for the bridge at the given port: the port's letter, which leads
+// the page there, and six that only the agent knows.
+function createCode(index) {
+  return (
+    alphabet[index] + Array.from(
+      { length: 6 },
+      () => alphabet[randomInt(alphabet.length)]
+    ).join('')
+  )
 }
 
 function createResult(text, isError = false) {

@@ -52,7 +52,7 @@ describe('bridge', () => {
 
   async function getCode() {
     const { content } = await callTool('get_connection')
-    return /code (\w{6})/.exec(content[0].text)![1]
+    return /code (\w{7})/.exec(content[0].text)![1]
   }
 
   beforeEach(async () => {
@@ -124,7 +124,7 @@ describe('bridge', () => {
 
   it('refuses a wrong code, and each code after its use', async () => {
     const code = await getCode()
-    await expect(agent.connect('AAAAAA')).rejects.toThrow('Unable to connect')
+    await expect(agent.connect('AAAAAAA')).rejects.toThrow('Unable to connect')
     expect(agent.isConnected.value).toBe(false)
     expect(await getToolNames()).toEqual(['get_connection'])
     await agent.connect(code)
@@ -132,6 +132,45 @@ describe('bridge', () => {
       'Unable to connect'
     )
     expect(agent.isConnected.value).toBe(true)
+  })
+
+  it('gives each agent a bridge of its own, which its code leads to', async () => {
+    // A second agent on this machine, as far as this test needs it:
+    const other = spawn('node', ['bridge/index.js'], {
+      env: { ...process.env, SCRIPTOGRAPHER_PORT: `${port}` }
+    })
+    let answer: (result: any) => void
+    createInterface(other.stdout).on('line', line => {
+      const { result } = JSON.parse(line)
+      // Not what it notifies of:
+      if (result) {
+        answer(result)
+      }
+    })
+    const send = (message: object) =>
+      other.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', ...message })}\n`)
+    const ask = (method: string, params: object) => {
+      send({ id: 0, method, params })
+      return new Promise<any>(resolve => (answer = resolve))
+    }
+    await ask('initialize', {
+      protocolVersion: '2025-06-18',
+      capabilities: {},
+      clientInfo: { name: 'test', version: '0' }
+    })
+    send({ method: 'notifications/initialized' })
+    const getText = async () =>
+      (await ask('tools/call', { name: 'get_connection' })).content[0].text
+    const otherCode = /code (\w{7})/.exec(await getText())![1]
+    const code = await getCode()
+    expect(otherCode[0]).not.toBe(code[0])
+    await agent.connect(otherCode)
+    expect(await getText()).toMatch(/^Connected to the Scriptographer/)
+    expect(await getToolNames()).toEqual(['get_connection'])
+    await agent.connect(code)
+    expect(await getToolNames()).toEqual(['get_connection', 'double', 'fail'])
+    other.stdin.end()
+    await new Promise(resolve => other.on('exit', resolve))
   })
 
   it('tells the agent when the app disconnects', async () => {
