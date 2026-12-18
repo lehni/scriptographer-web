@@ -1,5 +1,5 @@
-import { Group, Layer, Path } from 'paper/hosted'
-import type { Item, Segment } from 'paper/hosted'
+import { Group, Layer, Matrix, Path } from 'paper/hosted'
+import type { Item, Rectangle, Segment } from 'paper/hosted'
 import { scope } from '../scope.ts'
 import type { Project } from './Project.ts'
 
@@ -185,6 +185,50 @@ export function getSelection(project: Project): Item[] {
   return [...selected].filter(
     item => !(item instanceof Layer) && !hasSelectedParent(item)
   )
+}
+
+// The box of the items: their bounds along the axes that rotating them left
+// them with, and the angle of these axes, or null without items. Items that
+// were rotated differently have an upright box.
+export function getBox(
+  items: Item[]
+): { bounds: Rectangle; angle: number } | null {
+  if (items.length) {
+    const angles = new Set(items.map(item => item.data.boxRotation ?? 0))
+    const [angle] = angles.size === 1 ? angles : [0]
+    const axes = new Matrix().rotate(-angle)
+    const [bounds, ...others] = items.map(item =>
+      item.getBounds(axes.appended(item.matrix))
+    )
+    return {
+      bounds: others.reduce((united, other) => united.unite(other), bounds),
+      angle
+    }
+  } else {
+    return null
+  }
+}
+
+// Turns the boxes of the items with them, after they were rotated by the
+// angle. The items keep the angle in their data, with all else that is
+// saved, copied and undone with them.
+export function turnBox(items: Item[], angle: number) {
+  for (const item of items) {
+    const rotation = ((item.data.boxRotation ?? 0) + angle) % 360
+    if (rotation) {
+      item.data.boxRotation = rotation
+    } else {
+      delete item.data.boxRotation
+    }
+  }
+}
+
+// Gives the selection an upright box again:
+export function resetBox(project: Project) {
+  for (const item of getSelection(project)) {
+    delete item.data.boxRotation
+  }
+  project.commit('Reset Bounding Box')
 }
 
 // The selected items inside the given layer or group:

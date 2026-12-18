@@ -3,6 +3,7 @@ import { createApp, h, nextTick, shallowRef } from 'vue'
 import type { App } from 'vue'
 import { Group, Path } from 'paper/hosted'
 import type { Item, Rectangle } from 'paper/hosted'
+import { getBox } from '../../src/project/edit.ts'
 import { Project } from '../../src/project/Project.ts'
 import { scope } from '../../src/scope.ts'
 import TransformBox from '../../src/ui/TransformBox.vue'
@@ -21,11 +22,9 @@ describe('TransformBox', () => {
 
   // Shows the box around the given items, as the project view does:
   function mount(matrix = [1, 0, 0, 1, 0, 0]) {
-    const bounds = shallowRef(path.bounds.clone())
-    project.on('commit', () => (bounds.value = path.bounds.clone()))
-    app = createApp(() =>
-      h(TransformBox, { project, bounds: bounds.value, matrix })
-    )
+    const box = shallowRef(getBox([path])!)
+    project.on('commit', () => (box.value = getBox([path])!))
+    app = createApp(() => h(TransformBox, { project, box: box.value, matrix }))
     app.mount(root)
   }
 
@@ -50,11 +49,18 @@ describe('TransformBox', () => {
       .map(value => Math.round(value * 100) / 100)
       .join(' ')
 
-  function getBox() {
+  function getRect() {
     const { left, top, width, height } = root
       .querySelector('.transform-box')!
       .getBoundingClientRect()
     return [left, top, width, height].map(Math.round).join(' ')
+  }
+
+  // The sides of the box as it is laid out, and how far it is turned:
+  function getSize() {
+    const box = root.querySelector<HTMLElement>('.transform-box')!
+    const { offsetWidth, offsetHeight, style } = box
+    return `${offsetWidth} ${offsetHeight} ${style.rotate}`
   }
 
   beforeEach(() => {
@@ -69,7 +75,7 @@ describe('TransformBox', () => {
 
   it('shows a box with eight handles around the selection', () => {
     mount()
-    expect(getBox()).toBe('100 100 200 100')
+    expect(getRect()).toBe('100 100 200 100')
     expect(root.querySelectorAll('.handle').length).toBe(8)
   })
 
@@ -80,7 +86,7 @@ describe('TransformBox', () => {
     await nextTick()
     // The items and the box follow while the handle is dragged:
     expect(describeBounds(path)).toBe('100 100 300 200')
-    expect(getBox()).toBe('100 100 300 200')
+    expect(getRect()).toBe('100 100 300 200')
     // What else ends a unit of work meanwhile, as scripts do with each
     // frame, makes no step of a part of the drag:
     project.commit('Frame')
@@ -89,7 +95,7 @@ describe('TransformBox', () => {
     send('pointerup', [400, 300])
     await nextTick()
     expect(project.history.undoLabel).toBe('Scale')
-    expect(getBox()).toBe('100 100 300 200')
+    expect(getRect()).toBe('100 100 300 200')
     project.undo()
     expect(describeBounds(path)).toBe('100 100 200 100')
   })
@@ -119,7 +125,7 @@ describe('TransformBox', () => {
     mount()
     await drag([300, 150], [0, 150])
     expect(describeBounds(path)).toBe('0 100 100 100')
-    expect(getBox()).toBe('0 100 100 100')
+    expect(getRect()).toBe('0 100 100 100')
   })
 
   it('rotates from outside a corner about the centre', async () => {
@@ -129,14 +135,18 @@ describe('TransformBox', () => {
     send('pointermove', [260, 260])
     await nextTick()
     // The box turns as it is, with the items:
-    expect(getBox()).toBe('150 50 100 200')
+    expect(getRect()).toBe('150 50 100 200')
     expect(describeBounds(path)).toBe('150 50 100 200')
     send('pointerup', [260, 260])
     await nextTick()
     expect(describeBounds(path)).toBe('150 50 100 200')
     expect(project.history.undoLabel).toBe('Rotate')
-    // The box is upright again around what was turned:
-    expect(getBox()).toBe('150 50 100 200')
+    // The box stays turned, with the sides that it had:
+    expect(getRect()).toBe('150 50 100 200')
+    expect(getSize()).toBe('200 100 90deg')
+    project.undo()
+    await nextTick()
+    expect(getSize()).toBe('200 100 0deg')
   })
 
   it('rotates in steps of 45° with Shift', async () => {
@@ -146,6 +156,23 @@ describe('TransformBox', () => {
     const side = 300 / Math.SQRT2
     expect(path.bounds.width).toBeCloseTo(side, 6)
     expect(path.bounds.height).toBeCloseTo(side, 6)
+    expect(getSize()).toBe('200 100 45deg')
+  })
+
+  it('scales along the sides of a box that was turned', async () => {
+    mount()
+    await drag([310, 90], [330, 190], { shiftKey: true })
+    // The handle at the middle of its right side, which now points down and
+    // to the right, and 50 further out that way:
+    const reach = Math.SQRT1_2
+    await drag(
+      [200 + 100 * reach, 150 + 100 * reach],
+      [200 + 150 * reach, 150 + 150 * reach]
+    )
+    expect(getSize()).toBe('250 100 45deg')
+    const { bounds } = getBox([path])!
+    expect(bounds.width).toBeCloseTo(250, 6)
+    expect(bounds.height).toBeCloseTo(100, 6)
   })
 
   it('leaves all as it was when Escape ends a drag', async () => {
@@ -164,7 +191,7 @@ describe('TransformBox', () => {
     send('pointerup', [400, 300])
     await nextTick()
     expect(describeBounds(path)).toBe('100 100 200 100')
-    expect(getBox()).toBe('100 100 200 100')
+    expect(getRect()).toBe('100 100 200 100')
     expect(project.history.undoLabel).toBe('Draw')
   })
 
@@ -177,7 +204,7 @@ describe('TransformBox', () => {
 
   it('follows the zoom and pan of the view', async () => {
     mount([0.5, 0, 0, 0.5, 50, 20])
-    expect(getBox()).toBe('100 70 100 50')
+    expect(getRect()).toBe('100 70 100 50')
     await drag([200, 120], [250, 120])
     expect(describeBounds(path)).toBe('100 100 300 100')
   })
@@ -191,7 +218,7 @@ describe('TransformBox', () => {
     path = group
     project.commit('Group')
     mount()
-    expect(getBox()).toBe('100 300 250 50')
+    expect(getRect()).toBe('100 300 250 50')
     await drag([350, 350], [600, 400])
     expect(describeBounds(other)).toBe('100 300 100 100')
     expect(describeBounds(inner)).toBe('500 300 100 100')

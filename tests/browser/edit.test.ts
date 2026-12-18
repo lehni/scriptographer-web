@@ -6,13 +6,16 @@ import {
   copy,
   deleteSelection,
   duplicate,
+  getBox,
   getSelectionIn,
   group,
   lock,
   moveItems,
   nudge,
   paste,
+  resetBox,
   selectAll,
+  turnBox,
   toggleLock,
   ungroup
 } from '../../src/project/edit.ts'
@@ -135,6 +138,39 @@ describe('edit', () => {
     expect(project.history.undoLabel).toBe('Lock')
     project.undo()
     expect(project.activeLayer.children![0].locked).toBe(false)
+  })
+
+  it('keeps the box of items along the axes that they were rotated to', () => {
+    expect(getBox([])).toBe(null)
+    expect(getBox([a, b])!.bounds.toString()).toBe(
+      '{ x: 0, y: 0, width: 30, height: 10 }'
+    )
+    a.rotate(30)
+    turnBox([a], 30)
+    const { bounds, angle } = getBox([a])!
+    expect(angle).toBe(30)
+    expect(bounds.width).toBeCloseTo(10, 9)
+    expect(bounds.height).toBeCloseTo(10, 9)
+    // Of items that were rotated differently, the box is upright:
+    expect(getBox([a, b])!.angle).toBe(0)
+    b.rotate(30)
+    turnBox([b], 30)
+    expect(getBox([a, b])!.angle).toBe(30)
+    // A full turn leaves no angle:
+    turnBox([a], 330)
+    expect(a.data).toEqual({})
+  })
+
+  it('resets the box of the selection, as a step', () => {
+    a.rotate(30)
+    turnBox([a], 30)
+    a.selected = true
+    project.commit('Rotate')
+    resetBox(project)
+    expect(getBox([a])!.angle).toBe(0)
+    expect(project.history.undoLabel).toBe('Reset Bounding Box')
+    project.undo()
+    expect(getBox([a])!.angle).toBe(30)
   })
 
   it('nudges the selection', () => {

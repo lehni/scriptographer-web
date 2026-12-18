@@ -8,9 +8,9 @@
     <div class="artboard" :style="artboardStyle" />
     <canvas ref="canvas" />
     <TransformBox
-      v-if="hasTransformBox && selectionBounds && zoomPan && !isCanvasPressed"
+      v-if="hasTransformBox && selectionBox && zoomPan && !isCanvasPressed"
       :project="project"
-      :bounds="selectionBounds"
+      :box="selectionBox"
       :matrix="zoomPan.matrix.value"
     />
     <nav v-if="taskBarStyle" class="task-bar card" :style="taskBarStyle">
@@ -52,11 +52,13 @@ import {
   copy,
   deleteSelection,
   duplicate,
+  getBox,
   getSelection,
   group,
   lock,
   nudge,
   paste,
+  resetBox,
   selectAll,
   ungroup
 } from '../project/edit.ts'
@@ -136,6 +138,12 @@ const selectionBounds = computed(() => {
     : null
 })
 
+// The box of the selection, which keeps how it was rotated:
+const selectionBox = computed(() => {
+  version.value
+  return project ? getBox(getSelection(project)) : null
+})
+
 // Where the task bar shows, below the selection. It follows where zoom and
 // pan have taken the view, which a slow project draws a little later.
 const taskBarStyle = computed(() => {
@@ -199,6 +207,11 @@ const commands: Command[] = [
     icon: 'duplicate',
     keys: '⌘D',
     run: () => duplicate(project)
+  },
+  {
+    label: 'Reset Bounding Box',
+    icon: 'shape',
+    run: () => resetBox(project)
   },
   { label: 'Group', icon: 'group', keys: '⌘G', run: () => group(project) },
   {

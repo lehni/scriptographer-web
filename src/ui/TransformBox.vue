@@ -9,7 +9,7 @@
           left: `${handle.x * 100}%`,
           top: `${handle.y * 100}%`,
           translate: `${handle.x * 100 - 100}% ${handle.y * 100 - 100}%`,
-          cursor: handle.rotateCursor
+          cursor: getCursor(`rotate-${pick(corners, handle, 90, Math.floor)}`)
         }"
         @pointerdown.prevent="start($event, handle, 'rotate')"
       />
@@ -21,7 +21,7 @@
       :style="{
         left: `${handle.x * 100}%`,
         top: `${handle.y * 100}%`,
-        cursor: handle.cursor
+        cursor: `${pick(directions, handle, 45, Math.round)}-resize`
       }"
       @pointerdown.prevent="start($event, handle, 'scale')"
     />
@@ -47,9 +47,6 @@ type Handle = {
   opposite: Name
   x: number
   y: number
-  cursor: string
-  // At a corner, the cursor for turning the box by it:
-  rotateCursor: string
 }
 
 const handles: Handle[] = names.flatMap((row, j) =>
@@ -60,21 +57,17 @@ const handles: Handle[] = names.flatMap((row, j) =>
             name,
             opposite: names[2 - j][2 - i]!,
             x: i / 2,
-            y: j / 2,
-            cursor:
-              i === 1
-                ? 'ns-resize'
-                : j === 1
-                  ? 'ew-resize'
-                  : i === j
-                    ? 'nwse-resize'
-                    : 'nesw-resize',
-            rotateCursor: getCursor(`rotate-${'n s'[j]}${'w e'[i]}`)
+            y: j / 2
           }
         ]
       : []
   )
 )
+
+// The cursors by where a handle points, clockwise from the right, for those
+// that scale and for those at the corners that turn:
+const directions = ['ew', 'nwse', 'ns', 'nesw']
+const corners = ['se', 'sw', 'nw', 'ne']
 
 // How far a press moves before it is a drag, in pixels of the screen:
 const slop = 3
@@ -87,26 +80,28 @@ import { computed, shallowRef, useTemplateRef } from 'vue'
 import { useEventListener } from '@vueuse/core'
 import { Matrix, Rectangle } from 'paper/hosted'
 import type { Item, Point } from 'paper/hosted'
-import { getSelection } from '../project/edit.ts'
+import { getSelection, turnBox } from '../project/edit.ts'
 import type { Project } from '../project/Project.ts'
 // The box around the selection, with handles that scale it and, from outside
 // its corners, rotate it: Shift keeps the proportions and turns in steps of
 // 45°, Alt scales about the centre, Escape ends a drag with all as it was.
-const { project, bounds, matrix } = defineProps<{
+const { project, box, matrix } = defineProps<{
   project: Project
-  // Of the selection, in the project:
-  bounds: Rectangle
+  // The bounds of the selection along its own axes, and their angle, see
+  // getBox():
+  box: { bounds: Rectangle; angle: number }
   // The values of the matrix of the view:
   matrix: number[]
 }>()
 
 // A drag of a handle, which the box and the items follow, and what it
-// comes to so far:
+// comes to so far: for the box along its axes, and for the items.
 type Drag = {
   mode: 'scale' | 'rotate'
   handle: Handle
   items: Item[]
   down: Point
+  local: Matrix
   transform: Matrix
   angle: number
   isMoved: boolean
@@ -115,34 +110,58 @@ type Drag = {
 const element = useTemplateRef('element')
 const drag = shallowRef<Drag | null>(null)
 
+// From the axes of the box to the project:
+const axes = computed(() => new Matrix().rotate(box.angle))
+
 const style = computed(() => {
   const current = drag.value
+  const { bounds } = box
   // While it is scaled, the box is where the drag has taken its corners.
   // While it is rotated, it turns as it is:
-  const box =
+  const shown =
     current?.mode === 'scale'
       ? new Rectangle(
-          current.transform.transform(bounds.topLeft),
-          current.transform.transform(bounds.bottomRight)
+          current.local.transform(bounds.topLeft),
+          current.local.transform(bounds.bottomRight)
         )
       : bounds
-  const { x, y } = new Matrix(matrix).transform(box.topLeft)
+  const center = new Matrix(matrix).transform(
+    axes.value.transform(shown.center)
+  )
   const [zoom] = matrix
+  const width = shown.width * zoom
+  const height = shown.height * zoom
   return {
-    left: `${x}px`,
-    top: `${y}px`,
-    width: `${box.width * zoom}px`,
-    height: `${box.height * zoom}px`,
-    rotate: `${current?.angle ?? 0}deg`
+    left: `${center.x - width / 2}px`,
+    top: `${center.y - height / 2}px`,
+    width: `${width}px`,
+    height: `${height}px`,
+    rotate: `${box.angle + (current?.angle ?? 0)}deg`
   }
 })
 
+// The cursor from the list for where the handle points, as the box is
+// turned: each stands for a step of the angle, around it or from it on.
+function pick(
+  cursors: string[],
+  { x, y }: Handle,
+  step: number,
+  round: (value: number) => number
+) {
+  const angle = Math.atan2(y - 0.5, x - 0.5) * 180 / Math.PI + box.angle
+  const { length } = cursors
+  return cursors[(round(angle / step) % length + length) % length]
+}
+
+// The point of the event along the axes of the box:
 function getPoint(event: PointerEvent) {
   const { left, top } = element.value!.parentElement!.getBoundingClientRect()
-  return new Matrix(matrix).inverseTransform([
-    event.clientX - left,
-    event.clientY - top
-  ])!
+  return axes.value.inverseTransform(
+    new Matrix(matrix).inverseTransform([
+      event.clientX - left,
+      event.clientY - top
+    ])!
+  )!
 }
 
 function start(event: PointerEvent, handle: Handle, mode: Drag['mode']) {
@@ -151,6 +170,7 @@ function start(event: PointerEvent, handle: Handle, mode: Drag['mode']) {
     handle,
     items: getSelection(project),
     down: getPoint(event),
+    local: new Matrix(),
     transform: new Matrix(),
     angle: 0,
     isMoved: false
@@ -161,13 +181,14 @@ useEventListener(window, 'pointermove', (event: PointerEvent) => {
   const current = drag.value
   if (current) {
     const { handle, down } = current
+    const { bounds } = box
     const point = getPoint(event)
     const isMoved = (
       current.isMoved ||
       point.subtract(down).length * matrix[0] > slop
     )
     if (isMoved) {
-      const transform = new Matrix()
+      const local = new Matrix()
       let angle = 0
       if (current.mode === 'rotate') {
         const { center } = bounds
@@ -175,7 +196,7 @@ useEventListener(window, 'pointermove', (event: PointerEvent) => {
         if (event.shiftKey) {
           angle = Math.round(angle / 45) * 45
         }
-        transform.rotate(angle, center)
+        local.rotate(angle, center)
       } else {
         const pivot = event.altKey
           ? bounds.center
@@ -201,16 +222,19 @@ useEventListener(window, 'pointermove', (event: PointerEvent) => {
           x = x < 0 ? -factor : factor
           y = y < 0 ? -factor : factor
         }
-        transform.scale(x, y, pivot)
+        local.scale(x, y, pivot)
       }
       // The whole drag is one step, whatever else ends its work meanwhile:
       project.isHeld = true
+      const transform = axes.value
+        .appended(local)
+        .appended(axes.value.inverted())
       // From where the last move left the items to where this one takes them:
       const step = transform.appended(current.transform.inverted())
       for (const item of current.items) {
         item.transform(step)
       }
-      drag.value = { ...current, transform, angle, isMoved }
+      drag.value = { ...current, local, transform, angle, isMoved }
     }
   }
 })
@@ -221,6 +245,9 @@ useEventListener(window, 'pointerup', () => {
     drag.value = null
     if (current.isMoved) {
       project.isHeld = false
+      if (current.mode === 'rotate') {
+        turnBox(current.items, current.angle)
+      }
       project.commit(current.mode === 'scale' ? 'Scale' : 'Rotate')
     }
   }
