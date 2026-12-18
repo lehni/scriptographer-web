@@ -1,7 +1,10 @@
 <template>
   <div class="app-menu">
-    <button class="mark" title="Scriptographer" @click="isOpen = !isOpen">
-      S
+    <button class="app" title="Scriptographer" @click="isOpen = !isOpen">
+      <span class="mark">S</span>
+      <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
+        <path d="M2.5 4l2.5 2.5L7.5 4" fill="none" stroke="currentColor" />
+      </svg>
     </button>
     <template v-if="isOpen">
       <div class="backdrop" @pointerdown="isOpen = false" />
@@ -40,24 +43,30 @@ function choose(command: Command) {
 </script>
 
 <style scoped>
+/* A menu of its own, set apart from the project's name beside it: */
 .app-menu {
   position: relative;
+  margin-right: 8px;
+  padding-right: 6px;
+  border-right: 1px solid var(--border);
+}
+
+.app {
+  gap: 3px;
+  height: 22px;
+  padding: 0 3px 0 1px;
 }
 
 .mark {
+  display: grid;
+  place-items: center;
   width: 20px;
   height: 20px;
-  padding: 0;
   border-radius: var(--radius);
   background: var(--accent);
   color: var(--accent-text);
   font-weight: 700;
   font-size: 11px;
-}
-
-.mark:hover:not(:disabled) {
-  background: var(--accent);
-  filter: brightness(1.08);
 }
 
 .backdrop {
