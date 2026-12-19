@@ -26,7 +26,13 @@ describe('Scriptographer Core in the page', () => {
     core = await loadCore(
       createNatives({
         print: text => printed.push(text),
-        readModule: url => modules[url],
+        // Fails on what isn't there, as the app's does:
+        readModule(url) {
+          if (url in modules) {
+            return modules[url]
+          }
+          throw new Error(`Unable to read '${url}'.`)
+        },
         // Answers each prompt with the values doubled:
         async prompt(title, components) {
           asked.push(title)
@@ -83,6 +89,11 @@ describe('Scriptographer Core in the page', () => {
   it('prints through the natives, with PaperScript operators', async () => {
     await run('print(new Point(1, 2) + new Point(3, 4))')
     expect(printed).toEqual(['{ x: 4, y: 6 }'])
+  })
+
+  it('runs scripts with regular expressions, which import nothing', async () => {
+    await run("var digits = /\\d+/g\nprint('a1b22'.replace(digits, '#'))")
+    expect(printed).toEqual(['a#b#'])
   })
 
   it('calls the handlers a script exports', async () => {
