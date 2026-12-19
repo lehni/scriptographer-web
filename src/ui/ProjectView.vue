@@ -473,6 +473,7 @@ async function exportPNG() {
 const zoom = computed(() => zoomPan.value?.zoom.value ?? 1)
 
 defineExpose({
+  artboard,
   menus,
   commands,
   importSVG,

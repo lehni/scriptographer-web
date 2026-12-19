@@ -27,6 +27,8 @@ export type Tool = {
 // What the tools work on, as the app has it at the time of a call:
 export type AgentHost = {
   getProject(): Project
+  // Where the document's page lies, in points:
+  getArtboard(): Rectangle
   getLines(): readonly Line[]
   evaluate(code: string): Promise<void>
   getSVG(): string
@@ -92,8 +94,9 @@ export function createTools(host: AgentHost): Tool[] {
     {
       name: 'get_document',
       description: (
-        'Reads the open document: an outline of its layers and items with ' +
-        'ids, bounds, colors and the selection, or all of it as SVG or as ' +
+        'Reads the open document: an outline of its artboard, and of its ' +
+        'layers and items with ids, bounds (x y width height), colors and ' +
+        'the selection, or all of it as SVG or as ' +
         "Paper.js's JSON. With `selected`, only what is selected."
       ),
       inputSchema: {
@@ -107,12 +110,16 @@ export function createTools(host: AgentHost): Tool[] {
         const project = host.getProject()
         const items = getSelection(project)
         const texts = {
-          outline: () =>
-            getOutline(
+          outline: () => {
+            const outline = getOutline(
               selected ? items : project.layers,
               // Groups and layers tell so of their children's too:
               new Set(project.selectedItems)
-            ),
+            )
+            return selected
+              ? outline
+              : `Artboard at ${getBounds(host.getArtboard())}\n${outline}`
+          },
           svg: () =>
             selected
               ? items
@@ -278,7 +285,6 @@ function getOutline(items: Item[], selected: Set<Item>) {
 
   function add(item: Item, indent: string) {
     if (count++ < maxOutline) {
-      const { x, y, width, height } = item.bounds
       const { fillColor, strokeColor } = item
       const segments = 'segments' in item ? (item.segments as unknown[]) : null
       lines.push(
@@ -286,7 +292,7 @@ function getOutline(items: Item[], selected: Set<Item>) {
           `${indent}${item.className} #${item.id}`,
           item.name && `"${item.name}"`,
           segments && `${segments.length} segments`,
-          `at ${[x, y, width, height].map(Math.round).join(' ')}`,
+          `at ${getBounds(item.bounds)}`,
           // Of the items themselves, not of what groups hold:
           !item.children && fillColor && `fill ${fillColor.toCSS(true)}`,
           !item.children &&
@@ -312,4 +318,8 @@ function getOutline(items: Item[], selected: Set<Item>) {
     lines.push(`… and ${count - maxOutline} more`)
   }
   return lines.join('\n') || 'Nothing.'
+}
+
+function getBounds({ x, y, width, height }: Rectangle) {
+  return [x, y, width, height].map(Math.round).join(' ')
 }

@@ -759,6 +759,7 @@ const {
       output.echo(code)
       await runner.value!.evaluate(code, agentURL)
     },
+    getArtboard: () => view.value!.artboard,
     getSVG: () => view.value!.getSVG(),
     getPNG: (scale, bounds) => view.value!.getPNG(scale, bounds),
     getScripts: () => scripts.urls.value,

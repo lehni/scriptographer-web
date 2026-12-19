@@ -1,5 +1,5 @@
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { Color, Group, Path } from 'paper/hosted'
+import { Color, Group, Path, Rectangle } from 'paper/hosted'
 import { agentURL, createTools } from '../../src/agent/tools.ts'
 import type { Content, Tool } from '../../src/agent/tools.ts'
 import { Project } from '../../src/project/Project.ts'
@@ -51,6 +51,7 @@ describe('the tools of an agent', () => {
     })
     tools = createTools({
       getProject: () => project,
+      getArtboard: () => new Rectangle(0, 0, 800, 600),
       getLines: () => output.lines.value,
       evaluate(code) {
         output.echo(code)
@@ -126,6 +127,7 @@ describe('the tools of an agent', () => {
     project.commit('Draw')
     expect((await call('get_document')).text).toBe(
       [
+        'Artboard at 0 0 800 600',
         `Layer #${project.activeLayer.id}, at 0 0 110 70`,
         `  Path #${
           path.id
