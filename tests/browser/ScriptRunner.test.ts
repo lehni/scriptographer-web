@@ -303,7 +303,8 @@ describe('ScriptRunner', () => {
       `await new Promise(resolve => { globalThis.resume = resolve })
       Path.circle([0, 0], 5)`
     )
-    await new Promise(resolve => setTimeout(resolve, 10))
+    // Until the script waits, which takes a cold Safari longer:
+    await expect.poll(() => (globalThis as any).resume).toBeTypeOf('function')
     expect(runner.asking).toBe(`${directory}Wait.js`)
     runner.stop(`${directory}Wait.js`)
     ;(globalThis as any).resume()
