@@ -55,8 +55,8 @@ describe('Scriptographer Core in the page', () => {
     expect(printed).toEqual(['20'])
   })
 
-  it('runs a script on the project, with the Paper.js of the shell', () => {
-    run('Path.circle([100, 100], 50)')
+  it('runs a script on the project, with the Paper.js of the shell', async () => {
+    await run('Path.circle([100, 100], 50)')
     const path = project.activeLayer.firstChild!
     expect(path).toBeInstanceOf(Path)
     expect(project.commit('Run')).toBe(true)
@@ -64,11 +64,11 @@ describe('Scriptographer Core in the page', () => {
     expect(path.isInserted()).toBe(false)
   })
 
-  it('gives each script a tool of its own, on the same project', () => {
+  it('gives each script a tool of its own, on the same project', async () => {
     const first = createScriptScope(project)
     const second = createScriptScope(project)
-    run('function onMouseDown() {}; Path.circle([100, 100], 50)', first)
-    run(
+    await run('function onMouseDown() {}; Path.circle([100, 100], 50)', first)
+    await run(
       'function onMouseDown() {}; project.activeLayer.firstChild.selected = true',
       second
     )
@@ -80,34 +80,41 @@ describe('Scriptographer Core in the page', () => {
     expect(second.tools.length).toBe(1)
   })
 
-  it('prints through the natives, with PaperScript operators', () => {
-    run('print(new Point(1, 2) + new Point(3, 4))')
+  it('prints through the natives, with PaperScript operators', async () => {
+    await run('print(new Point(1, 2) + new Point(3, 4))')
     expect(printed).toEqual(['{ x: 4, y: 6 }'])
   })
 
-  it('calls the handlers a script exports', () => {
+  it('calls the handlers a script exports', async () => {
     const scriptScope = createScriptScope(project)
-    run("function onStop() { print('stopped') }", scriptScope)
+    await run("function onStop() { print('stopped') }", scriptScope)
     expect(core.callHandler(scriptScope, 'onStop')).toBe(true)
     expect(printed).toEqual(['stopped'])
   })
 
-  it('names the place of an error in the script', () => {
+  it('names the place of an error in the script', async () => {
+    const error = await run("var a = 1\nthrow new Error('Oops')").catch(
+      error => error
+    )
+    const text = core.formatError(error)
+    expect(text).toContain('Oops')
+    expect(text).toContain(`${directory}test.js:2:`)
+  })
+
+  it('names the script also for errors of handlers called later', async () => {
+    const scriptScope = createScriptScope(project)
+    await run("function onStop() {\n  throw new Error('Late')\n}", scriptScope)
     let error
     try {
-      run("var a = 1\nthrow new Error('Oops')")
+      core.callHandler(scriptScope, 'onStop')
     } catch (thrown) {
       error = thrown
     }
-    expect(error).toBeInstanceOf(Error)
-    const text = core.formatError(error)
-    expect(text).toContain('Oops')
-    // Safari knows the line of evaluated code, but not its file:
-    expect(text).toMatch(/test\.js:2|line 2:/)
+    expect(core.formatError(error)).toContain(`${directory}test.js:2:`)
   })
 
-  it('reads imported scripts through the natives', () => {
-    run("import { size } from './lib.js'\nprint(size)")
+  it('reads imported scripts through the natives', async () => {
+    await run("import { size } from './lib.js'\nprint(size)")
     expect(printed).toEqual(['50'])
   })
 })

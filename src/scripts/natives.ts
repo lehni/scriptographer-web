@@ -15,6 +15,46 @@ export type Natives = {
   readModule(url: string): string
   ask(question: Question): unknown
   canvas: { properties: string[]; release(): void }
+  evaluate(source: string, url: string): Promise<unknown>
+  getScriptURL(file: string): string | undefined
+}
+
+// Scripts load as classic scripts from blobs, not through eval(), so that
+// every browser names their files in stack traces, also in handlers called
+// later. Classic, as modules would make them strict. Each blob hands its
+// function to its slot, and the blobs' files map to the scripts' URLs:
+const slots = new Map<number, (value: unknown) => void>()
+const scriptURLs = new Map<string, string>()
+let count = 0
+Object.defineProperty(globalThis, '__scriptographerEvaluated', {
+  value: (id: number, value: unknown) => slots.get(id)!(value)
+})
+
+function evaluate(source: string, url: string) {
+  const id = count++
+  // A call, not an assignment, so that V8 doesn't name the function after it.
+  // The line break ends the source's sourceURL comment:
+  const file = URL.createObjectURL(
+    new Blob([`__scriptographerEvaluated(${id}, ${source}\n)`], {
+      type: 'text/javascript'
+    })
+  )
+  const script = document.createElement('script')
+  scriptURLs.set(file, url)
+  return new Promise((resolve, reject) => {
+    slots.set(id, resolve)
+    // The script calls its slot as it runs, before it's loaded. One that
+    // didn't parse loads all the same, without the call:
+    script.onload = () =>
+      reject(new SyntaxError(`Unable to evaluate '${url}'.`))
+    script.onerror = () => reject(new Error(`Unable to load '${url}'.`))
+    script.src = file
+    document.head.append(script)
+  }).finally(() => {
+    slots.delete(id)
+    script.remove()
+    URL.revokeObjectURL(file)
+  })
 }
 
 export function createNatives({
@@ -30,6 +70,9 @@ export function createNatives({
   return {
     print,
     readModule,
+    evaluate,
+    // Kept for the errors of handlers called after the script loaded:
+    getScriptURL: file => scriptURLs.get(file),
 
     // The bundle sets up its own canvas classes as it loads, also where the
     // browser's are used:

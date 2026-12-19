@@ -19,7 +19,7 @@ export type Core = {
     scope: PaperScope,
     source: string,
     url: string
-  ): Promise<void> | void
+  ): Promise<void>
   setScript(
     scope: PaperScope,
     file: string | null,
