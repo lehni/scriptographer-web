@@ -1,68 +1,46 @@
 /* VectorCraft's colors, light and dark, on white panels with filled fields
 and compact sizes. */
 :root {
-  --background: #e6e9ee;
-  --canvas: #dfe3e9;
-  --panel: #ffffff;
-  --sunken: #ffffff;
-  --field: #f0f2f5;
-  --control: #eceef2;
-  --selected: #eed2d0;
-  --pressed: #edcbc8;
-  --accent: #d9472f;
+  /* Each colour is a pair, for the light and the dark: */
+  color-scheme: light dark;
+  --background: light-dark(#e6e9ee, #0b0d12);
+  --canvas: light-dark(#dfe3e9, #101217);
+  --panel: light-dark(#ffffff, #181b22);
+  --sunken: light-dark(#ffffff, #0f1116);
+  --field: light-dark(#f0f2f5, #22262f);
+  --control: light-dark(#eceef2, #282d37);
+  --selected: light-dark(#eed2d0, #4c2e2e);
+  --pressed: light-dark(#edcbc8, #593330);
+  --accent: light-dark(#d9472f, #f06a52);
   --accent-text: #ffffff;
-  --text: #1b1f27;
-  --muted: #464c58;
-  --faint: #545b68;
-  --disabled: #9aa1ad;
-  --label: #7d8491;
-  --divider: #e9ebef;
-  --edge: #c3c9d3;
-  --border: #d0d5dd;
-  --bad: #e34850;
+  --text: light-dark(#1b1f27, #dfe4ec);
+  --muted: light-dark(#464c58, #b5bcc7);
+  --faint: light-dark(#545b68, #a1a8b4);
+  --disabled: light-dark(#9aa1ad, #5a6271);
+  --label: light-dark(#7d8491, #8a92a0);
+  --divider: light-dark(#e9ebef, #232832);
+  --edge: light-dark(#c3c9d3, #2c323e);
+  --border: light-dark(#d0d5dd, #06070a);
+  --bad: light-dark(#e34850, #ff7b72);
   /* The editor's colors are those of Sketch, of the Lehni Syntax Light
   theme. Those of the syntax stay the same in the dark. */
-  --code-text: #6c7680;
-  --code-background: #fff;
-  --code-gutter: #a0a0a0;
-  --code-edge: #ddd;
-  --code-active: #f5f5f5;
-  --shadow-raised: 0 4px 14px rgb(0 0 0 / 0.12);
+  --code-text: light-dark(#6c7680, #abb0b6);
+  --code-background: light-dark(#fff, var(--sunken));
+  --code-gutter: light-dark(#a0a0a0, #6c7680);
+  --code-edge: light-dark(#ddd, var(--divider));
+  --code-active: light-dark(#f5f5f5, var(--control));
+  --shadow: light-dark(rgb(0 0 0 / 0.12), rgb(0 0 0 / 0.5));
+  --shadow-raised: 0 4px 14px var(--shadow);
   --radius: 6px;
   --radius-surface: 8px;
   --mono: ui-monospace, 'SF Mono', Menlo, monospace;
-  font: 12px/17px Inter, system-ui, -apple-system, sans-serif;
+  font:
+    12px/17px Inter,
+    system-ui,
+    -apple-system,
+    sans-serif;
   color: var(--text);
   -webkit-font-smoothing: antialiased;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0b0d12;
-    --canvas: #101217;
-    --panel: #181b22;
-    --sunken: #0f1116;
-    --field: #22262f;
-    --control: #282d37;
-    --selected: #4c2e2e;
-    --pressed: #593330;
-    --accent: #f06a52;
-    --text: #dfe4ec;
-    --muted: #b5bcc7;
-    --faint: #a1a8b4;
-    --disabled: #5a6271;
-    --label: #8a92a0;
-    --divider: #232832;
-    --edge: #2c323e;
-    --border: #06070a;
-    --bad: #ff7b72;
-    --code-text: #abb0b6;
-    --code-background: var(--sunken);
-    --code-gutter: #6c7680;
-    --code-edge: var(--divider);
-    --code-active: var(--control);
-    --shadow-raised: 0 4px 14px rgb(0 0 0 / 0.5);
-  }
 }
 
 html,
@@ -173,7 +151,10 @@ kbd {
   border-radius: 4px;
   background: var(--control);
   color: var(--faint);
-  font: 10.5px Inter, system-ui, sans-serif;
+  font:
+    10.5px Inter,
+    system-ui,
+    sans-serif;
 }
 
 /* A surface that floats over the work, as menus do: */

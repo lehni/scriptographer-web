@@ -282,8 +282,11 @@ import ScriptEditor from './ui/ScriptEditor.vue'
 import ScriptsPanel from './ui/ScriptsPanel.vue'
 import StyleChips from './ui/StyleChips.vue'
 import ToolBar from './ui/ToolBar.vue'
+import { useAppearance } from './ui/useAppearance.ts'
+import type { Appearance } from './ui/useAppearance.ts'
 
 const storage = new BrowserStorage()
+const { appearance, setAppearance } = useAppearance(storage)
 const output = new Console()
 // The scripts that come with the app, by file name: the basic tools, which
 // are built in and always run, and the examples, which become the person's.
@@ -626,6 +629,12 @@ function addLayer() {
   project.value!.commit('New Layer')
 }
 
+const appearances: [Appearance, string][] = [
+  ['system', 'System'],
+  ['light', 'Light'],
+  ['dark', 'Dark']
+]
+
 // The app's menus, with the commands of the view in theirs:
 const menus = computed<Menu[]>(() => {
   const { edit = [], object = [], view: zoom = [] } = view.value?.menus ?? {}
@@ -673,7 +682,13 @@ const menus = computed<Menu[]>(() => {
             icon: 'panel',
             run: () => Object.assign(layout, createDefaultLayout())
           }
-        ]
+        ],
+        // The one that applies is checked:
+        appearances.map(([value, label]) => ({
+          label: `Appearance: ${label}`,
+          icon: value === appearance.value ? ('check' as const) : value,
+          run: () => setAppearance(value)
+        }))
       ]
     },
     {

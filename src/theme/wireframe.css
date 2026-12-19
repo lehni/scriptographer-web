@@ -1,44 +1,64 @@
 /* The interface as a grey wireframe: four greys, translucent lines by role,
 soft corners, and ink where the accent was. It overrides theme.css by `#app`.
-The type is Unica 78 where the host serves it, else Inter or the system's. */
+Each colour is a pair, for the light and the dark. */
 :root {
   /* Lines are translucent ink, and those of the structure are the strongest:
   panes over controls over rules inside a panel. */
-  --edge: rgb(0 0 0 / 0.28);
-  --border: rgb(0 0 0 / 0.28);
-  --line: rgb(0 0 0 / 0.22);
-  --divider: rgb(0 0 0 / 0.13);
-  --ink: #3b3b3b;
-  --green: #6db07a;
+  --edge: light-dark(rgb(0 0 0 / 0.28), rgb(255 255 255 / 0.2));
+  --border: light-dark(rgb(0 0 0 / 0.28), rgb(255 255 255 / 0.2));
+  --line: light-dark(rgb(0 0 0 / 0.22), rgb(255 255 255 / 0.16));
+  --divider: light-dark(rgb(0 0 0 / 0.13), rgb(255 255 255 / 0.1));
+  --ink: light-dark(#3b3b3b, #5d5d5d);
+  --green: light-dark(#6db07a, #5fa26c);
   --yellow: #dcc566;
   --red: #c75a4e;
   /* Four greys, each a step lighter: work ground, bars, panels, fields. */
-  --canvas: #a2a2a2;
-  --background: #b0b0b0;
-  --panel: #bababa;
-  --sunken: #bababa;
-  --field: #c9c9c9;
-  --field-focus: #d4d4d4;
-  --control: rgb(255 255 255 / 0.22);
-  --selected: rgb(255 255 255 / 0.34);
-  --pressed: rgb(255 255 255 / 0.45);
+  --canvas: light-dark(#a2a2a2, #1c1c1c);
+  --background: light-dark(#b0b0b0, #242424);
+  --panel: light-dark(#bababa, #2b2b2b);
+  --sunken: light-dark(#bababa, #222222);
+  --field: light-dark(#c9c9c9, #353535);
+  --field-focus: light-dark(#d4d4d4, #3f3f3f);
+  --control: light-dark(rgb(255 255 255 / 0.22), rgb(255 255 255 / 0.08));
+  --selected: light-dark(rgb(255 255 255 / 0.34), rgb(255 255 255 / 0.12));
+  --pressed: light-dark(rgb(255 255 255 / 0.45), rgb(255 255 255 / 0.18));
   --accent: var(--ink);
-  --accent-text: #f2f2f2;
-  --text: #1c1c1c;
-  --muted: #444444;
-  --faint: #595959;
-  --disabled: #858585;
-  --label: #595959;
+  --accent-text: light-dark(#f2f2f2, #f0f0f0);
+  --text: light-dark(#1c1c1c, #e6e6e6);
+  --muted: light-dark(#444444, #b8b8b8);
+  --faint: light-dark(#595959, #a8a8a8);
+  --disabled: light-dark(#858585, #6a6a6a);
+  --label: light-dark(#595959, #a8a8a8);
   --bad: var(--red);
-  --shadow-raised: 0 2px 6px rgb(0 0 0 / 0.14);
+  --shadow: light-dark(rgb(0 0 0 / 0.14), rgb(0 0 0 / 0.4));
+  --shadow-raised: 0 2px 7px var(--shadow);
   --radius: 4px;
   --radius-surface: 8px;
-  --mono: 'Unica78 Mono Web', ui-monospace, Menlo, monospace;
+  --mono: ui-monospace, 'SF Mono', Menlo, monospace;
   font:
-    12px/16px 'Unica78 Web',
-    Inter,
+    12px/16px Inter,
     system-ui,
+    -apple-system,
     sans-serif;
+  /* The editor, in the light as if drawn on white and darkened through a
+  gamma curve of 1.8 and a brightness of 0.89, for more contrast on grey: */
+  --code-text: light-dark(#303942, #bfc7d0);
+  --code-background: light-dark(#e3e3e3, #313131);
+  --code-gutter: light-dark(#626262, #7a7a7a);
+  --code-edge: light-dark(#afafaf, var(--divider));
+  --code-active: light-dark(#d3d3d3, rgb(255 255 255 / 0.05));
+  --editor-keyword: light-dark(#db4e12, #ff9a4d);
+  --editor-operator: light-dark(#c7542c, #f29668);
+  --editor-parameter: light-dark(#653c98, #c9a0f0);
+  --editor-self: light-dark(#1f79a3, #5fc0e0);
+  --editor-comment: light-dark(#6f747c, #6f7882);
+  --editor-separator: light-dark(#303942b3, #8a929cb3);
+  --editor-string: light-dark(#477800, #a8d65a);
+  --editor-regexp: light-dark(#1a875a, #5fd0a8);
+  --editor-number: light-dark(#e35a13, #ffa94d);
+  --editor-function: light-dark(#cf7218, #ffc266);
+  --editor-type: light-dark(#0f60bc, #59b8f0);
+  --editor-invalid: light-dark(#d30303, #ff6b6b);
 }
 
 /* Type: regular nearly everywhere, medium for the few things that lead. */
@@ -79,8 +99,9 @@ button {
 
 /* The one colour in the bars: what runs a script. */
 #app header.tabs button.primary {
-  border-color: rgb(0 0 0 / 0.3);
+  border-color: light-dark(rgb(0 0 0 / 0.3), rgb(255 255 255 / 0.18));
   background: var(--green);
+  color: light-dark(var(--text), #10190f);
 }
 
 #app button.primary:hover:not(:disabled) {
@@ -261,14 +282,7 @@ is alone in its stack is plain text; only tabs to choose from are framed. */
   border: 1px solid var(--line);
 }
 
-/* The editor is drawn as on white, and all of it is then darkened by one
-factor: white becomes the lightest grey, and each colour of the code loses
-the same share of light, so they stay to each other as they were. Before
-that, a gamma curve darkens the colours of the code and leaves white as it
-is, for more contrast without losing the pale ones. */
 #app .script-editor .code {
-  filter: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='g' color-interpolation-filters='sRGB'%3E%3CfeComponentTransfer%3E%3CfeFuncR type='gamma' exponent='1.8'/%3E%3CfeFuncG type='gamma' exponent='1.8'/%3E%3CfeFuncB type='gamma' exponent='1.8'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3C/svg%3E#g")
-    brightness(0.89);
   margin: 0;
   border-radius: 0;
   font-size: 11.5px;
@@ -343,7 +357,11 @@ split in two tones in place of a question mark. */
 #app .swatch.mixed span {
   inset: 3px;
   border-radius: 2px;
-  background: linear-gradient(135deg, #e2e2e2 50%, #6f6f6f 50%);
+  background: linear-gradient(
+    135deg,
+    light-dark(#e2e2e2, #8a8a8a) 50%,
+    light-dark(#6f6f6f, #1c1c1c) 50%
+  );
   color: transparent;
 }
 
@@ -358,7 +376,7 @@ is on the other side: */
 select {
   appearance: none;
   padding: 0 28px 0 7px;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' fill='none' stroke='%23444' stroke-width='1.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 1l4 4 4-4'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' fill='none' stroke='%23777' stroke-width='1.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 1l4 4 4-4'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 10px center;
 }
@@ -371,75 +389,8 @@ select {
   font-variant-ligatures: none;
 }
 
-/* In the dark, the same ladder upside down: lines are translucent white, and
-what was ink is light. The editor has the theme's own dark colours. */
-@media (prefers-color-scheme: dark) {
-  :root {
-    /* What is selected is a step above the fields, not the lightest light: */
-    --ink: #5d5d5d;
-    --edge: rgb(255 255 255 / 0.2);
-    --border: rgb(255 255 255 / 0.2);
-    --line: rgb(255 255 255 / 0.16);
-    --divider: rgb(255 255 255 / 0.1);
-    --canvas: #1c1c1c;
-    --background: #242424;
-    --panel: #2b2b2b;
-    --sunken: #222222;
-    --field: #353535;
-    --field-focus: #3f3f3f;
-    --control: rgb(255 255 255 / 0.08);
-    --selected: rgb(255 255 255 / 0.12);
-    --pressed: rgb(255 255 255 / 0.18);
-    --accent-text: #f0f0f0;
-    --text: #e6e6e6;
-    --muted: #b8b8b8;
-    --faint: #a8a8a8;
-    --disabled: #6a6a6a;
-    --label: #a8a8a8;
-    --green: #5fa26c;
-    --shadow-raised: 0 2px 8px rgb(0 0 0 / 0.4);
-  }
-
-  :root {
-    --code-text: #dcdcdc;
-    --code-background: #313131;
-    --code-gutter: #7a7a7a;
-    --code-edge: var(--divider);
-    --code-active: rgb(255 255 255 / 0.05);
-  }
-
-  /* A preview shows the item on the artboard's white, as the canvas does: */
-  #app .item-preview {
-    background-color: #e6e6e6;
-  }
-
-  #app .script-editor .code {
-    filter: none;
-    --editor-text: #bfc7d0;
-    --editor-keyword: #ff9a4d;
-    --editor-operator: #f29668;
-    --editor-parameter: #c9a0f0;
-    --editor-self: #5fc0e0;
-    --editor-comment: #6f7882;
-    --editor-separator: #8a929cb3;
-    --editor-string: #a8d65a;
-    --editor-regexp: #5fd0a8;
-    --editor-number: #ffa94d;
-    --editor-function: #ffc266;
-    --editor-type: #59b8f0;
-    --editor-invalid: #ff6b6b;
-  }
-
-  #app header.tabs button.primary {
-    border-color: rgb(255 255 255 / 0.18);
-    color: #10190f;
-  }
-
-  select {
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' fill='none' stroke='%23b8b8b8' stroke-width='1.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 1l4 4 4-4'/%3E%3C/svg%3E");
-  }
-
-  #app .swatch.mixed span {
-    background: linear-gradient(135deg, #8a8a8a 50%, #1c1c1c 50%);
-  }
+/* A preview shows the item on the artboard's white in the dark, as the canvas
+does: */
+#app .item-preview {
+  background-color: light-dark(var(--sunken), #e6e6e6);
 }
