@@ -43,4 +43,41 @@ describe('DockShell', () => {
     expect(side.clientWidth).toBeLessThan(400)
     expect(header.scrollWidth).toBe(header.clientWidth)
   })
+
+  it('folds a stack to its header, showing what it holds while it does', async () => {
+    const layout = reactive(
+      createLayout(
+        { left: [['scripts'], ['editor']], right: [], bottom: [] },
+        { left: 300, right: 200, bottom: 200 }
+      )
+    )
+    app = createApp(() =>
+      h(
+        DockShell,
+        {
+          layout,
+          panels: [
+            { id: 'scripts', title: 'Scripts' },
+            { id: 'editor', title: 'Editor' }
+          ],
+          style: { width: '800px', height: '400px' }
+        },
+        { panel: () => h('div', { style: { height: '600px' } }) }
+      )
+    )
+    app.mount(root)
+    const [scripts, editor] = root.querySelectorAll<HTMLElement>(
+      '.side.left > .dock-stack'
+    )
+    const header = scripts.querySelector<HTMLElement>('.tabs')!
+    layout.sides.left.stacks[0].isCollapsed = true
+    await nextTick()
+    expect(scripts.querySelector('.body')).not.toBeNull()
+    await new Promise(resolve => setTimeout(resolve, 300))
+    expect(scripts.querySelector('.body')).toBeNull()
+    expect(scripts.offsetHeight).toBe(header.offsetHeight)
+    // The other stack takes the room, with the line above it, also with more
+    // to hold than it has:
+    expect(editor.offsetHeight).toBe(400 - scripts.offsetHeight)
+  })
 })

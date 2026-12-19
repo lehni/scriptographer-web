@@ -31,9 +31,12 @@
         <Icon name="close" :size="14" />
       </button>
     </header>
-    <div v-if="!isCollapsed" class="body">
-      <slot name="panel" :id="active" />
-    </div>
+    <!-- Kept while the stack folds: -->
+    <Transition :duration="150">
+      <div v-if="!isCollapsed" class="body">
+        <slot name="panel" :id="active" />
+      </div>
+    </Transition>
   </section>
 </template>
 
@@ -72,10 +75,6 @@ const emit = defineEmits<{
   padding: 0 4px 0 2px;
   white-space: nowrap;
   touch-action: none;
-}
-
-.dock-stack.collapsed {
-  flex: none !important;
 }
 
 svg.open {

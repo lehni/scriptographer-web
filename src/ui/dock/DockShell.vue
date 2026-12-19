@@ -1,5 +1,10 @@
 <template>
-  <div ref="shell" class="dock-shell" :style="{ gridTemplate }">
+  <div
+    ref="shell"
+    class="dock-shell"
+    :class="{ resizing: isResizing }"
+    :style="{ gridTemplate }"
+  >
     <div class="center">
       <slot />
     </div>
@@ -11,28 +16,32 @@
         :style="{ gridArea: side }"
       >
         <div class="resizer" @pointerdown="resizeSide(side, $event)" />
-        <template v-for="(entry, index) in shown[side]" :key="entry.key">
-          <div
-            v-if="index && !isFixed(shown[side], index)"
-            class="splitter"
-            @pointerdown="resizeStacks(shown[side], index, $event)"
-          />
-          <DockStack
-            v-bind="getStackProps(entry)"
-            :style="{ flexGrow: getShare(shown[side], entry) }"
-            @select="showInFront(entry.stack, $event)"
-            @collapse="entry.stack.isCollapsed = $event"
-            @close="emit('close', $event)"
-            @grab="grab"
-          >
-            <template #actions="{ id }">
-              <slot name="actions" :id="id" />
-            </template>
-            <template #panel="{ id }">
-              <slot name="panel" :id="id" />
-            </template>
-          </DockStack>
-        </template>
+        <!-- Panels that show or hide grow from and shrink to their header. The
+             splitters stay, so that the stacks keep their keys: -->
+        <TransitionGroup name="stack">
+          <template v-for="(entry, index) in shown[side]" :key="entry.key">
+            <div
+              v-show="index && !isFixed(shown[side], index)"
+              class="splitter"
+              @pointerdown="resizeStacks(shown[side], index, $event)"
+            />
+            <DockStack
+              v-bind="getStackProps(entry)"
+              :style="{ '--share': getShare(shown[side], entry) }"
+              @select="showInFront(entry.stack, $event)"
+              @collapse="entry.stack.isCollapsed = $event"
+              @close="emit('close', $event)"
+              @grab="grab"
+            >
+              <template #actions="{ id }">
+                <slot name="actions" :id="id" />
+              </template>
+              <template #panel="{ id }">
+                <slot name="panel" :id="id" />
+              </template>
+            </DockStack>
+          </template>
+        </TransitionGroup>
       </div>
       <!-- A side without panels takes them at its edge: -->
       <div
@@ -108,6 +117,8 @@ const dragged = shallowRef<{ panel: string; x: number; y: number } | null>(
   null
 )
 const drop = shallowRef<Drop | null>(null)
+// Stacks follow the pointer that resizes them, without their transition:
+const isResizing = shallowRef(false)
 
 const byId = computed(() =>
   Object.fromEntries(panels.map(panel => [panel.id, panel]))
@@ -246,15 +257,22 @@ function resizeStacks(entries: Entry[], index: number, down: PointerEvent) {
   const length = getLength(splitter.previousElementSibling)
   const total = length + getLength(splitter.nextElementSibling)
   const size = before.size + after.size
-  track(down, event => {
-    const delta = isRow
-      ? event.clientX - down.clientX
-      : event.clientY - down.clientY
-    const min = Math.min(60, total / 2)
-    const share = Math.max(min, Math.min(length + delta, total - min)) / total
-    before.size = size * share
-    after.size = size * (1 - share)
-  })
+  isResizing.value = true
+  track(
+    down,
+    event => {
+      const delta = isRow
+        ? event.clientX - down.clientX
+        : event.clientY - down.clientY
+      const min = Math.min(60, total / 2)
+      const share = Math.max(min, Math.min(length + delta, total - min)) / total
+      before.size = size * share
+      after.size = size * (1 - share)
+    },
+    () => {
+      isResizing.value = false
+    }
+  )
 }
 
 // A panel's tab starts to move it once the pointer has left its place.
@@ -348,20 +366,61 @@ function getDrop(
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 1px;
   min-width: 0;
   min-height: 0;
+  /* What folded stacks leave of it: */
+  background: var(--background);
 }
 
 .side.bottom {
   flex-direction: row;
 }
 
+/* Stacks share their side by their sizes, and folded ones keep only their
+   header, as what they hold doesn't count: */
 .side > .dock-stack {
-  flex-basis: 0;
+  flex: var(--share) 1 0;
+  min-width: auto;
+  min-height: auto;
+  background-clip: padding-box;
+  transition: flex-grow 0.15s ease;
 }
 
-/* The lines that resize lie over the gaps, wider than those: */
+.side > .dock-stack :deep(.body) {
+  contain: size;
+}
+
+.side > .dock-stack.collapsed,
+.side > .stack-enter-from,
+.side > .stack-leave-to {
+  flex-grow: 0;
+}
+
+.resizing .dock-stack {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .side > .dock-stack {
+    transition: none;
+  }
+}
+
+/* The lines between them: */
+.side > .dock-stack ~ .dock-stack {
+  border-top: 1px solid var(--border);
+}
+
+.side.bottom > .dock-stack ~ .dock-stack {
+  border-top: none;
+  border-left: 1px solid var(--border);
+}
+
+.side:not(.bottom) > .dock-stack.collapsed:last-child {
+  border-bottom: 1px solid var(--border);
+}
+
+/* The lines that resize lie over the lines, wider than those: */
 .resizer,
 .splitter {
   position: absolute;
@@ -398,14 +457,14 @@ function getDrop(
   position: relative;
   flex: none;
   height: 7px;
-  margin: -4px 0;
+  margin: -3px 0 -4px;
   cursor: row-resize;
 }
 
 .bottom > .splitter {
   width: 7px;
   height: auto;
-  margin: 0 -4px;
+  margin: 0 -4px 0 -3px;
   cursor: col-resize;
 }
 
