@@ -42,9 +42,6 @@ export type AgentHost = {
 // The URL under which the code of an agent runs, which names its steps:
 export const agentURL = `${scriptsDirectory}Agent`
 
-// A line of an error's stack, as Chromium and as Safari and Firefox write it:
-const isFrame = /^\s+at |^(async )?\S*@\S+:\d+:\d+$/
-
 // The room around the selection in a picture of it, in points:
 const margin = 8
 
@@ -86,15 +83,7 @@ export function createTools(host: AgentHost): Tool[] {
           .filter(({ kind }) => kind !== 'input')
         const output = added.map(({ text }) => text).join('\n')
         if (added.some(({ kind }) => kind === 'error')) {
-          // Of the stack, only where in the scripts it failed, not the app:
-          throw new Error(
-            output
-              .split('\n')
-              .filter(
-                line => !isFrame.test(line) || line.includes(scriptsDirectory)
-              )
-              .join('\n')
-          )
+          throw new Error(output)
         } else {
           return [createText(output || 'Done.')]
         }

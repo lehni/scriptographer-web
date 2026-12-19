@@ -22,7 +22,8 @@ export type Natives = {
 // Scripts load as classic scripts from blobs, not through eval(), so that
 // every browser names their files in stack traces, also in handlers called
 // later. Classic, as modules would make them strict. Each blob hands its
-// function to its slot, and the blobs' files map to the scripts' URLs:
+// function to its slot. Safari names a script by its blob, the others by
+// its sourceURL, and both map to the script's URL:
 const slots = new Map<number, (value: unknown) => void>()
 const scriptURLs = new Map<string, string>()
 let count = 0
@@ -40,7 +41,7 @@ function evaluate(source: string, url: string) {
     })
   )
   const script = document.createElement('script')
-  scriptURLs.set(file, url)
+  scriptURLs.set(file, url).set(url, url)
   return new Promise((resolve, reject) => {
     slots.set(id, resolve)
     // The script calls its slot as it runs, before it's loaded. One that
