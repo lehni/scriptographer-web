@@ -159,10 +159,11 @@ const gridTemplate = computed(() => {
         .filter(Boolean)
         .join(' ')
     }"`
-  // A side is never narrower than the headers of its panels:
+  // A side is never narrower than the headers of its panels, and has whole
+  // pixels, as the pointer that resizes it may not, for sharp lines beside it:
   const size = (side: Side) =>
     shown.value[side].length
-      ? `minmax(min-content, ${layout.sides[side].size}px)`
+      ? `minmax(min-content, ${Math.round(layout.sides[side].size)}px)`
       : ''
   const fill = 'minmax(0, 1fr)'
   return [
@@ -349,6 +350,8 @@ function getDrop(
   min-width: 0;
   min-height: 0;
   background: var(--border);
+  /* How panels fold, show and hide: */
+  --fold: 0.25s cubic-bezier(0.2, 0, 0, 1);
 }
 
 .center {
@@ -383,7 +386,7 @@ function getDrop(
   min-width: auto;
   min-height: auto;
   background-clip: padding-box;
-  transition: flex-grow 0.15s ease;
+  transition: flex-grow var(--fold);
 }
 
 .side > .dock-stack :deep(.body) {
@@ -401,8 +404,8 @@ function getDrop(
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .side > .dock-stack {
-    transition: none;
+  .dock-shell {
+    --fold: 0s;
   }
 }
 

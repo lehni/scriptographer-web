@@ -31,8 +31,8 @@
         <Icon name="close" :size="14" />
       </button>
     </header>
-    <!-- Kept while the stack folds: -->
-    <Transition :duration="150">
+    <!-- Kept while the stack folds, fading: -->
+    <Transition>
       <div v-if="!isCollapsed" class="body">
         <slot name="panel" :id="active" />
       </div>
@@ -98,6 +98,16 @@ svg.open {
   overflow: auto;
   /* Only the header decides how narrow a stack can get: */
   contain: inline-size;
+}
+
+.body.v-enter-active,
+.body.v-leave-active {
+  transition: opacity var(--fold);
+}
+
+.body.v-enter-from,
+.body.v-leave-to {
+  opacity: 0;
 }
 
 .body > :deep(*) {

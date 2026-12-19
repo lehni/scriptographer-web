@@ -37,6 +37,10 @@ describe('DockShell', () => {
     const side = root.querySelector('.side.left')!
     const header = side.querySelector('.tabs')!
     expect(side.clientWidth).toBe(400)
+    // In whole pixels, also after a pointer that isn't:
+    layout.sides.left.size = 300.4
+    await nextTick()
+    expect(side.getBoundingClientRect().width).toBe(300)
     layout.sides.left.size = 60
     await nextTick()
     expect(side.clientWidth).toBeGreaterThan(160)
@@ -73,7 +77,7 @@ describe('DockShell', () => {
     layout.sides.left.stacks[0].isCollapsed = true
     await nextTick()
     expect(scripts.querySelector('.body')).not.toBeNull()
-    await new Promise(resolve => setTimeout(resolve, 300))
+    await new Promise(resolve => setTimeout(resolve, 400))
     expect(scripts.querySelector('.body')).toBeNull()
     expect(scripts.offsetHeight).toBe(header.offsetHeight)
     // The other stack takes the room, with the line above it, also with more

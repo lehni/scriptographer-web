@@ -195,6 +195,11 @@ is alone in its stack is plain text; only tabs to choose from are framed. */
   border-bottom: 1px solid var(--divider);
 }
 
+/* A folded head has the line to the next panel below it instead: */
+#app .collapsed > header.tabs {
+  border-bottom: none;
+}
+
 #app header.tabs > button.icon:first-child {
   margin-right: -2px;
 }
