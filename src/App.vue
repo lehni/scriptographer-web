@@ -595,8 +595,10 @@ function download(url: string) {
   )
 }
 
-// Nothing that waits to be saved is lost when the page goes:
-useEventListener(window, 'pagehide', () => {
+// Nothing that waits to be saved is lost when the page goes. Not on
+// pagehide, where Safari never finishes the write and its lock keeps the
+// next page from loading:
+useEventListener(window, 'beforeunload', () => {
   scripts.flush()
   view.value?.save()
 })

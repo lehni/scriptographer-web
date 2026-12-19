@@ -2,6 +2,7 @@ import { afterEach, expect, it } from 'vitest'
 import { createApp, nextTick } from 'vue'
 import type { App as VueApp } from 'vue'
 import App from '../../src/App.vue'
+import { BrowserStorage } from '../../src/storage/BrowserStorage.ts'
 import '../../src/theme/theme.css'
 import '../../src/theme/wireframe.css'
 
@@ -48,7 +49,7 @@ const pressKey = (key: string) =>
 const getOutput = () =>
   document.querySelector('.console-panel pre')!.textContent!
 
-it('undoes the last step while a script animates', async () => {
+async function mount() {
   const element = document.createElement('div')
   element.id = 'app'
   document.body.append(element)
@@ -56,6 +57,10 @@ it('undoes the last step while a script animates', async () => {
   app.mount(element)
   // The tools are scripts, which run once the core is loaded:
   await waitFor(() => !!document.querySelector('button[title="Select (V)"]'))
+}
+
+it('undoes the last step while a script animates', async () => {
+  await mount()
   // Run an animating script, through the command palette:
   pressKey('k')
   await waitFor(() => !!document.querySelector('.command-palette input'))
@@ -74,4 +79,15 @@ it('undoes the last step while a script animates', async () => {
   pressKey('z')
   await evaluate('print(project.activeLayer.children.length)')
   expect(getOutput()).toMatch(/\n1\n$/)
+})
+
+it('saves the project as the page goes', async () => {
+  await mount()
+  await evaluate("new Path.Rectangle({ size: [20, 20], name: 'leaving' })")
+  // Before the save that waits after each step:
+  window.dispatchEvent(new Event('beforeunload'))
+  const storage = new BrowserStorage()
+  const url = (await storage.getSetting('project')) as string
+  const bytes = await storage.read(url)
+  expect(new TextDecoder().decode(bytes!)).toContain('leaving')
 })
