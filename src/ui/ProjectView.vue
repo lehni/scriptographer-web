@@ -350,9 +350,9 @@ useEventListener(window, 'keydown', (event: KeyboardEvent) => {
       event.preventDefault()
       nudge(project, arrows[event.key])
     } else if (!isCommand && (event.key === '+' || event.key === '=')) {
-      zoomBy(2)
+      zoomStep(1)
     } else if (!isCommand && event.key === '-') {
-      zoomBy(0.5)
+      zoomStep(-1)
     }
   }
 })
@@ -407,8 +407,8 @@ function fit() {
   zoomPan.value!.fit(artboard)
 }
 
-function zoomBy(factor: number) {
-  zoomPan.value!.zoomTo(zoomPan.value!.zoom.value * factor)
+function zoomStep(direction: 1 | -1) {
+  zoomPan.value!.step(direction)
 }
 
 async function importSVG(file: File) {
@@ -465,7 +465,7 @@ defineExpose({
   exportPNG,
   fit,
   zoom,
-  zoomBy,
+  zoomStep,
   save
 })
 

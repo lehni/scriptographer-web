@@ -42,6 +42,16 @@ export function useZoomPan(view: View, element: HTMLElement) {
     update()
   }
 
+  // Zooms to the next of the levels, in or out, around the middle:
+  function step(direction: 1 | -1) {
+    const current = zoom.value
+    let index = Math.round(2 * Math.log2(current)) - direction
+    while (direction * (getLevel(index) - current) <= current * 1e-6) {
+      index += direction
+    }
+    zoomTo(getLevel(index))
+  }
+
   function fit(bounds: Rectangle) {
     const { width, height } = view.viewSize
     view.zoom = Math.min(
@@ -204,7 +214,13 @@ export function useZoomPan(view: View, element: HTMLElement) {
     showCursor()
   })
 
-  return { zoom, matrix, zoomTo, fit }
+  return { zoom, matrix, zoomTo, step, fit }
+}
+
+// The levels that the zoom steps through: the powers of two, and between
+// them half as much again, as 50%, 75%, 100%, 150%, 200%:
+function getLevel(index: number) {
+  return 2 ** Math.floor(index / 2) * (index % 2 ? 1.5 : 1)
 }
 
 // Where one wheel event takes the zoom. The small deltas of a trackpad's

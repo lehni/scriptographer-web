@@ -39,6 +39,21 @@ describe('useZoomPan', () => {
     expect(view.center.isClose(new Point(400, 300), 1e-9)).toBe(true)
   })
 
+  it('steps through the levels between the powers of two', () => {
+    const steps = (direction: 1 | -1, count: number) =>
+      Array.from({ length: count }, () => {
+        zoomPan.step(direction)
+        return zoomPan.zoom.value
+      })
+    expect(steps(1, 3)).toEqual([1.5, 2, 3])
+    expect(steps(-1, 5)).toEqual([2, 1.5, 1, 0.75, 0.5])
+    // From a zoom between the levels, to the next one either way:
+    zoomPan.zoomTo(0.83)
+    expect(steps(1, 1)).toEqual([1])
+    zoomPan.zoomTo(0.83)
+    expect(steps(-1, 1)).toEqual([0.75])
+  })
+
   it('keeps the zoom within 1% and 64000%', () => {
     zoomPan.zoomTo(10000)
     expect(zoomPan.zoom.value).toBe(640)

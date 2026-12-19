@@ -187,13 +187,13 @@
       </template>
     </DockShell>
     <footer class="status">
-      <button class="icon" title="Zoom out (−)" @click="view?.zoomBy(0.5)">
+      <button class="icon" title="Zoom out (−)" @click="view?.zoomStep(-1)">
         −
       </button>
       <button class="zoom" title="Zoom to fit (⇧1)" @click="view?.fit()">
         {{ Math.round((view?.zoom ?? 1) * 100) }}%
       </button>
-      <button class="icon" title="Zoom in (+)" @click="view?.zoomBy(2)">
+      <button class="icon" title="Zoom in (+)" @click="view?.zoomStep(1)">
         +
       </button>
       <span class="spacer" />
