@@ -123,9 +123,45 @@ textarea:focus {
   box-shadow: none;
 }
 
-input[type='range'],
 input[type='checkbox'] {
   accent-color: var(--ink);
+}
+
+/* Sliders draw their own track, as browsers lighten theirs next to a dark
+   accent, also in the dark: */
+input[type='range'] {
+  appearance: none;
+  height: 16px;
+  background: none;
+}
+
+input[type='range']::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--field);
+}
+
+input[type='range']::-moz-range-track {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--field);
+}
+
+input[type='range']::-webkit-slider-thumb {
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  margin-top: -5px;
+  border-radius: 50%;
+  background: var(--ink);
+}
+
+input[type='range']::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border: none;
+  border-radius: 50%;
+  background: var(--ink);
 }
 
 kbd {
