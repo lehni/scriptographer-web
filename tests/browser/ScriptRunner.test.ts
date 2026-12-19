@@ -29,6 +29,17 @@ describe('ScriptRunner', () => {
     )
   })
 
+  // As the shell tells the runner of a press, before and after the tool:
+  function press(point: [number, number]) {
+    runner.beginWork(true)
+    project.view!.dispatchMouseEvent('mousedown', point)
+  }
+
+  function release(point: [number, number]) {
+    project.view!.dispatchMouseEvent('mouseup', point)
+    runner.endWork()
+  }
+
   beforeEach(() => {
     printed.length = 0
     errors.length = 0
@@ -218,14 +229,30 @@ describe('ScriptRunner', () => {
         Path.circle(event.point, 10)
       }`
     )
-    const view = project.view!
-    view.dispatchMouseEvent('mousedown', [50, 50])
-    view.dispatchMouseEvent('mouseup', [50, 50])
+    press([50, 50])
+    release([50, 50])
     frame()
     expect(project.activeLayer.firstChild!.position.equals([50, 50])).toBe(
       true
     )
     expect(project.history.undoLabel).toBe('Click')
+  })
+
+  it('names the step of a tool that keeps its other handlers from an event', async () => {
+    await runner.run(`${directory}Other.js`, 'function onFrame() {}')
+    await runner.run(
+      `${directory}Claim.js`,
+      `function onMouseDown(event) {
+        Path.circle(event.point, 10)
+        return false
+      }
+      function onMouseUp() {
+        return false
+      }`
+    )
+    press([50, 50])
+    release([50, 50])
+    expect(project.history.undoLabel).toBe('Claim')
   })
 
   it('makes one step of a drag', async () => {
@@ -240,13 +267,13 @@ describe('ScriptRunner', () => {
       }`
     )
     const view = project.view!
-    view.dispatchMouseEvent('mousedown', [10, 10])
+    press([10, 10])
     for (let x = 20; x <= 60; x += 10) {
       view.dispatchMouseEvent('mousemove', [x, 10])
       frame()
     }
     expect(project.history.canUndo).toBe(false)
-    view.dispatchMouseEvent('mouseup', [60, 10])
+    release([60, 10])
     frame()
     expect((project.activeLayer.firstChild as Path).segments.length).toBe(6)
     expect(project.undo()).toBe(true)
@@ -293,7 +320,7 @@ describe('ScriptRunner', () => {
       'function onMouseDown(event) { Path.circle(event.point, 10) }'
     )
     runner.stop(`${directory}Click.js`)
-    project.view!.dispatchMouseEvent('mousedown', [50, 50])
+    press([50, 50])
     expect(project.activeLayer.children).toEqual([])
   })
 
@@ -388,10 +415,9 @@ describe('ScriptRunner', () => {
       `function onMouseDown(event) { Path.circle(event.point, ${radius}) }`
     await runner.run(`${directory}Small.js`, tool(5))
     await runner.run(`${directory}Large.js`, tool(50))
-    const view = project.view!
     const click = () => {
-      view.dispatchMouseEvent('mousedown', [100, 100])
-      view.dispatchMouseEvent('mouseup', [100, 100])
+      press([100, 100])
+      release([100, 100])
       return project.activeLayer.lastChild!.bounds.width
     }
     expect(runner.tool.value).toBe(`${directory}Large.js`)
@@ -450,17 +476,16 @@ describe('ScriptRunner', () => {
     await runner.run(`${directory}Arrow.js`, tool('arrow'))
     await runner.run(`${directory}Pen.js`, tool('pen'))
     printed.length = 0
-    const view = project.view!
     runner.lend(`${directory}Arrow.js`)
     expect(runner.tool.value).toBe(`${directory}Pen.js`)
     expect(runner.cursor.value).toBe('arrow')
-    view.dispatchMouseEvent('mousedown', [10, 10])
+    press([10, 10])
     // The tool that a drag began with also ends it:
     runner.lend(null)
-    view.dispatchMouseEvent('mouseup', [10, 10])
+    release([10, 10])
     expect(runner.cursor.value).toBe('pen')
-    view.dispatchMouseEvent('mousedown', [10, 10])
-    view.dispatchMouseEvent('mouseup', [10, 10])
+    press([10, 10])
+    release([10, 10])
     expect(printed).toEqual(['arrow down', 'arrow up', 'pen down', 'pen up'])
   })
 

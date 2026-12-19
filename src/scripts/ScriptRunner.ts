@@ -102,17 +102,8 @@ export class ScriptRunner {
       script.commit()
       const { tool } = script.scope
       if (tool) {
-        tool.on({
-          mousedown: () => (this.#isDragging = true),
-          mouseup: () => {
-            this.#isDragging = false
-            script.commit()
-            this.#useTool()
-          },
-          keydown: script.commit,
-          // Tools change their cursor with what is below it:
-          mousemove: () => this.#updateCursor()
-        })
+        // Tools change their cursor with what is below it:
+        tool.on('mousemove', () => this.#updateCursor())
         this.pick(url)
       }
       this.#update()
@@ -166,10 +157,27 @@ export class ScriptRunner {
   // Begins a unit of work, of a script that runs or of the person, which the
   // shell tells of. What an animation changed until now becomes a step of
   // its own first, so that the work's step holds only what the work did.
-  beginWork() {
+  // The changes of a press wait for endWork().
+  beginWork(isPress = false) {
     if (!this.#isDragging && this.project.view!.responds('frame')) {
       this.project.commit('Animation')
     }
+    this.#isDragging ||= isPress
+  }
+
+  // Ends the work of a press or a key as a step of the script whose tool the
+  // view uses, named after it. The shell tells of it once all else handled
+  // the event, as tools may keep their other handlers from hearing it.
+  endWork() {
+    const { tool } = this.project.view!.scope
+    this.#isDragging = false
+    for (const script of this.#scripts.values()) {
+      if (tool && script.scope.tool === tool) {
+        script.commit()
+      }
+    }
+    // The tool that a drag began with also ended it, see lend():
+    this.#useTool()
   }
 
   // Ends the work that the scripts did on their own since the last frame, in

@@ -63,15 +63,20 @@ function click(point: PointLike, modifiers?: Modifiers) {
 function drag(from: PointLike, to: PointLike, modifiers?: Modifiers) {
   const view = project.view!
   const options = getOptions(modifiers)
+  // As the shell tells the runner of the press, before and after the tool:
+  runner.beginWork(true)
   view.dispatchMouseEvent('mousedown', from, options)
   view.dispatchMouseEvent('mousemove', to, options)
   view.dispatchMouseEvent('mouseup', to, options)
+  runner.endWork()
 }
 
 function press(key: string, modifiers?: Modifiers) {
   const options = getOptions(modifiers)
   // Returns whether the tool claimed the key, which is then not the app's:
+  runner.beginWork()
   const isClaimed = project.view!.dispatchKeyEvent('keydown', key, options)
+  runner.endWork()
   project.view!.dispatchKeyEvent('keyup', key, options)
   return isClaimed
 }
@@ -179,6 +184,7 @@ describe('Direct Select.js', () => {
     // Shift on a selected point would take it out of the selection, so it
     // is only held once the drag is under way:
     const view = project.view!
+    runner.beginWork(true)
     view.dispatchMouseEvent('mousedown', [200, 100], getOptions())
     view.dispatchMouseEvent(
       'mousemove',
@@ -186,6 +192,7 @@ describe('Direct Select.js', () => {
       getOptions({ shift: true })
     )
     view.dispatchMouseEvent('mouseup', [260, 110], getOptions({ shift: true }))
+    runner.endWork()
     expect(describePath(path)).toBe('0,0 | 100,0 -30,0 30,0 | 260,0 | 260,100')
   })
 

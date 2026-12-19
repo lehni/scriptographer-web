@@ -827,10 +827,15 @@ useEventListener(
         command.run()
       }
     } else if (!(event.target as Element).closest?.('[data-history]')) {
-      runner.value?.beginWork()
+      runner.value?.beginWork(event.type === 'pointerdown')
     }
   },
   { capture: true }
+)
+
+// The work ends once all else handled its event, on the way back up:
+useEventListener(window, ['pointerup', 'pointercancel', 'keydown'], () =>
+  runner.value?.endWork()
 )
 
 onKeyStroke(
