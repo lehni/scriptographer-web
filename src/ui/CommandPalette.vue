@@ -42,6 +42,9 @@ export type Command = {
   keys?: string
   // Whether it goes back or forth in the history, which is no new work:
   isHistory?: boolean
+  // Whether it is for the person alone, as it asks them or hands them a
+  // file, and not for agents:
+  isPersonal?: boolean
   // Whether it applies to things as they are, where that can change:
   isEnabled?(): boolean
   run(): void

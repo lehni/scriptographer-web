@@ -72,6 +72,12 @@ describe('the tools of an agent', () => {
       getCommands: () => [
         { label: 'Undo', icon: 'undo', run: () => ran.push('Undo') },
         {
+          label: 'Export SVG',
+          icon: 'export',
+          isPersonal: true,
+          run: () => ran.push('Export SVG')
+        },
+        {
           label: 'Redo',
           icon: 'redo',
           isEnabled: () => false,
@@ -212,6 +218,10 @@ describe('the tools of an agent', () => {
     await expect(call('run_command', { label: 'None' })).rejects.toThrow(
       "Unknown command: 'None'."
     )
+    // Not those for the person alone:
+    await expect(
+      call('run_command', { label: 'Export SVG' })
+    ).rejects.toThrow("Unknown command: 'Export SVG'.")
     // Only those that apply now:
     await expect(call('run_command', { label: 'Redo' })).rejects.toThrow(
       "Nothing for the command 'Redo' to do now."

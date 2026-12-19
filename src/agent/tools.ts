@@ -56,8 +56,13 @@ export function createTools(host: AgentHost): Tool[] {
     return host.getScripts().find(url => getFileName(url) === name)
   }
 
+  // The commands that agents can run:
+  function getCommands() {
+    return host.getCommands().filter(({ isPersonal }) => !isPersonal)
+  }
+
   function findCommand(label: string) {
-    return host.getCommands().find(command => command.label === label)
+    return getCommands().find(command => command.label === label)
   }
 
   return [
@@ -243,8 +248,7 @@ export function createTools(host: AgentHost): Tool[] {
       inputSchema: { type: 'object', properties: {} },
       run: () => [
         createText(
-          host
-            .getCommands()
+          getCommands()
             .filter(isEnabled)
             .map(({ label }) => label)
             .join('\n')

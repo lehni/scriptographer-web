@@ -650,16 +650,19 @@ const menus = computed<Menu[]>(() => {
           {
             label: 'Import SVG…',
             icon: 'import',
+            isPersonal: true,
             run: () => input.value!.click()
           },
           {
             label: 'Export SVG',
             icon: 'export',
+            isPersonal: true,
             run: () => view.value!.exportSVG()
           },
           {
             label: 'Export PNG',
             icon: 'export',
+            isPersonal: true,
             run: () => view.value!.exportPNG()
           }
         ]
@@ -713,8 +716,18 @@ const menus = computed<Menu[]>(() => {
         ],
         [
           isAgentConnected.value
-            ? { label: 'Disconnect Agent', icon: 'link', run: disconnectAgent }
-            : { label: 'Connect Agent…', icon: 'link', run: connectAgent }
+            ? {
+                label: 'Disconnect Agent',
+                icon: 'link',
+                isPersonal: true,
+                run: disconnectAgent
+              }
+            : {
+                label: 'Connect Agent…',
+                icon: 'link',
+                isPersonal: true,
+                run: connectAgent
+              }
         ]
       ]
     }
