@@ -70,6 +70,20 @@ describe('ProjectView', () => {
     ).toBeCloseTo(12, 0)
   })
 
+  it('keeps the task bar within the view', async () => {
+    const project = await mount()
+    const { width } = root.getBoundingClientRect()
+    // A small item at the view's right edge:
+    const path = Path.circle(project.view!.viewToProject([width - 5, 100]), 2)
+    path.selected = true
+    project.commit('Draw')
+    // The bar knows its width once it shows:
+    await new Promise(requestAnimationFrame)
+    await nextTick()
+    const bar = root.querySelector('.task-bar')!.getBoundingClientRect()
+    expect(bar.right).toBeLessThanOrEqual(width - 8)
+  })
+
   it('gives another selection a box of its own', async () => {
     const project = await mount()
     const a = Path.circle([200, 150], 50)

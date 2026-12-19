@@ -14,7 +14,12 @@
       :box="selectionBox"
       :matrix="zoomPan.matrix.value"
     />
-    <nav v-if="taskBarStyle" class="task-bar card" :style="taskBarStyle">
+    <nav
+      v-if="taskBarStyle"
+      ref="taskBar"
+      class="task-bar card"
+      :style="taskBarStyle"
+    >
       <button title="Duplicate (⌘D)" @click="duplicate(project)">
         <Icon name="duplicate" :size="13" /> Duplicate
       </button>
@@ -44,6 +49,7 @@ import {
   useTemplateRef
 } from 'vue'
 import {
+  useElementSize,
   useEventListener,
   useResizeObserver
 } from '@vueuse/core'
@@ -147,8 +153,14 @@ const selectionKey = computed(() => {
 })
 
 // Where the task bar shows, below the box of the selection, however it is
-// turned. It follows where zoom and pan have taken the view, which a slow
-// project draws a little later.
+// turned, but within the view. It follows where zoom and pan have taken the
+// view, which a slow project draws a little later.
+const { width: viewWidth } = useElementSize(container)
+const { width: taskBarWidth } = useElementSize(
+  useTemplateRef('taskBar'),
+  undefined,
+  { box: 'border-box' }
+)
 const taskBarStyle = computed(() => {
   const box = selectionBox.value
   const matrix = zoomPan.value?.matrix.value
@@ -162,7 +174,9 @@ const taskBarStyle = computed(() => {
       bottomRight
     ].map(point => new Matrix(matrix).rotate(box.angle).transform(point))
     const bottom = Math.max(...corners.map(({ y }) => y))
-    return { left: `${x}px`, top: `${bottom + 12}px` }
+    const half = taskBarWidth.value / 2 + 8
+    const left = Math.min(Math.max(x, half), viewWidth.value - half)
+    return { left: `${left}px`, top: `${bottom + 12}px` }
   }
   return null
 })
