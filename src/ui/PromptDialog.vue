@@ -1,7 +1,13 @@
 <template>
   <div class="backdrop" @keydown.escape="emit('answer', null)">
-    <form ref="form" class="prompt" @submit.prevent="emit('answer', values)">
-      <header>{{ title }}</header>
+    <form
+      ref="form"
+      class="prompt"
+      :style="{ translate: `${offset.x}px ${offset.y}px` }"
+      @submit.prevent="emit('answer', values)"
+    >
+      <!-- Moves the dialog, to see what lies below it: -->
+      <header @pointerdown="drag">{{ title }}</header>
       <ComponentsForm
         :components="shown"
         @event="
@@ -49,6 +55,22 @@ onMounted(() => {
 
 const shown = computed(() => show(components))
 
+const offset = reactive({ x: 0, y: 0 })
+
+function drag(down: PointerEvent) {
+  const { x, y } = offset
+  const move = (event: PointerEvent) => {
+    offset.x = x + event.clientX - down.clientX
+    offset.y = y + event.clientY - down.clientY
+  }
+  window.addEventListener('pointermove', move)
+  window.addEventListener(
+    'pointerup',
+    () => window.removeEventListener('pointermove', move),
+    { once: true }
+  )
+}
+
 function show(components: Component[]): Component[] {
   return components.map(component =>
     component.content
@@ -84,6 +106,8 @@ function flatten(components: Component[]): Component[] {
 
 header {
   padding: 8px;
+  touch-action: none;
+  user-select: none;
   border-bottom: 1px solid var(--divider);
   font-weight: 600;
 }
