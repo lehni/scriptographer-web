@@ -380,8 +380,10 @@ function getChecked(event: Event) {
   font-variant-numeric: tabular-nums;
 }
 
-button {
-  background: var(--sunken);
+/* A script's buttons, framed as the fields beside them: */
+.components > button {
+  border-color: var(--line);
+  background: var(--field);
 }
 
 .text {
