@@ -45,6 +45,7 @@
 </template>
 
 <script setup lang="ts">
+import { useEventListener } from '@vueuse/core'
 import { computed, nextTick, ref, useTemplateRef } from 'vue'
 import {
   getFreeURL,
@@ -66,6 +67,19 @@ const isRenaming = ref(false)
 const projects = ref<string[]>([])
 const nameInput = useTemplateRef('nameInput')
 const name = computed(() => getName(url))
+
+// Before the app's own keys, of which Escape deselects:
+useEventListener(
+  window,
+  'keydown',
+  (event: KeyboardEvent) => {
+    if (isOpen.value && event.key === 'Escape') {
+      event.preventDefault()
+      isOpen.value = false
+    }
+  },
+  { capture: true }
+)
 
 async function toggle() {
   if (!isOpen.value) {

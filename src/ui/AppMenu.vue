@@ -50,6 +50,7 @@ export type Menu = { title: string; groups: Command[][] }
 </script>
 
 <script setup lang="ts">
+import { useEventListener } from '@vueuse/core'
 import { ref, shallowRef } from 'vue'
 import Icon from './Icon.vue'
 
@@ -68,6 +69,19 @@ function choose(command: Command) {
   close()
   command.run()
 }
+
+// Before the app's own keys, of which Escape deselects:
+useEventListener(
+  window,
+  'keydown',
+  (event: KeyboardEvent) => {
+    if (isOpen.value && event.key === 'Escape') {
+      event.preventDefault()
+      close()
+    }
+  },
+  { capture: true }
+)
 </script>
 
 <style scoped>

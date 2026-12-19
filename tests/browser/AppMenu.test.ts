@@ -80,4 +80,21 @@ describe('AppMenu', () => {
     expect(ran).toEqual(['Group'])
     expect(root.querySelector('.menu')).toBe(null)
   })
+
+  it('closes on Escape, which goes no further', async () => {
+    app = createApp(() => h(AppMenu, { menus }))
+    app.mount(root)
+    root.querySelector<HTMLElement>('.app')!.click()
+    await nextTick()
+    const event = new KeyboardEvent('keydown', {
+      key: 'Escape',
+      bubbles: true,
+      cancelable: true
+    })
+    document.body.dispatchEvent(event)
+    await nextTick()
+    expect(root.querySelector('.menu')).toBe(null)
+    // The app's Escape deselects, unless it is taken:
+    expect(event.defaultPrevented).toBe(true)
+  })
 })
