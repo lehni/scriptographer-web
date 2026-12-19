@@ -15,8 +15,8 @@ importers:
         specifier: ^1.0.0
         version: 1.0.0(vue@3.5.47(typescript@6.0.3))
       paper:
-        specifier: 1.0.0-rc.3
-        version: 1.0.0-rc.3(@napi-rs/canvas@1.2.1)(happy-dom@21.0.4)
+        specifier: 1.0.0-rc.4
+        version: 1.0.0-rc.4(@napi-rs/canvas@1.2.1)(happy-dom@21.0.4)
       paperscript-editor:
         specifier: ^0.1.0
         version: 0.1.0
@@ -662,8 +662,8 @@ packages:
     resolution: {integrity: sha512-5vvB5+W7ePv+p3uqxi+RcW1XAzLW0/hxt3/4X4Lc4qHudzOhmBiBwOY6DRob4WnanAEGvNcLjF+KNOufrUoEQw==}
     engines: {node: '>=12.20.0'}
 
-  paper@1.0.0-rc.3:
-    resolution: {integrity: sha512-EVJ2G9DoRR6v5z4wHmh4VEjbf82yJNCrdfqxXI3QYbeZmIjfON3sst3nb7MoijQY3Xkx0Y4KfGwTczoGNXwlVQ==}
+  paper@1.0.0-rc.4:
+    resolution: {integrity: sha512-07N8yFQqIqNFeMz4TNmTyH+eDj9fULfVYNbbgTua15JB5sAiA+Lb/WrJO7Hfzh3hgWIH6w6aH4VRUixm+1qn6g==}
     engines: {node: '>=22.22.0'}
     peerDependencies:
       '@napi-rs/canvas': ^1.2.1
@@ -1445,7 +1445,7 @@ snapshots:
 
   obug@3.0.0: {}
 
-  paper@1.0.0-rc.3(@napi-rs/canvas@1.2.1)(happy-dom@21.0.4):
+  paper@1.0.0-rc.4(@napi-rs/canvas@1.2.1)(happy-dom@21.0.4):
     dependencies:
       acorn: 8.15.0
     optionalDependencies:
