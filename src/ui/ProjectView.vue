@@ -69,6 +69,7 @@ import { Project } from '../project/Project.ts'
 import type { Storage } from '../storage/Storage.ts'
 import { scope } from '../scope.ts'
 import { getFileName } from '../scripts/useScripts.ts'
+import { isPressed } from './CommandPalette.vue'
 import type { Command } from './CommandPalette.vue'
 import { downloadFile, isEditing } from './dom.ts'
 import { getCursor } from './cursors.ts'
@@ -200,6 +201,7 @@ const menus = {
         label: 'Undo',
         icon: 'undo',
         keys: '⌘Z',
+        isHistory: true,
         isEnabled: () => !!project.history.undoLabel,
         run: () => project.undo()
       },
@@ -207,6 +209,7 @@ const menus = {
         label: 'Redo',
         icon: 'redo',
         keys: '⇧⌘Z',
+        isHistory: true,
         isEnabled: () => !!project.history.redoLabel,
         run: () => project.redo()
       }
@@ -468,27 +471,6 @@ defineExpose({
   zoomStep,
   save
 })
-
-// Whether the keys of a command, as the palette shows them, are pressed.
-// Digits go by their place, since shift changes what they type:
-function isPressed(keys: string, event: KeyboardEvent) {
-  const key = keys.replace(/[⇧⌘]/g, '')
-  return (
-    keys.includes('⇧') === event.shiftKey &&
-    keys.includes('⌘') === (event.metaKey || event.ctrlKey) && (
-      /\d/.test(key)
-        ? event.code === `Digit${key}`
-        : (keyNames[key] ?? [key.toLowerCase()]).includes(
-            event.key.toLowerCase()
-          )
-    )
-  )
-}
-
-const keyNames: Record<string, string[]> = {
-  '⌫': ['backspace', 'delete'],
-  '⎋': ['escape']
-}
 </script>
 
 <style scoped>

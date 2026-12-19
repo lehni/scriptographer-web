@@ -7,6 +7,7 @@
           ref="input"
           v-model="query"
           placeholder="Run a script, or a command…"
+          :data-history="matches[index]?.isHistory || undefined"
           @keydown.down.prevent="move(1)"
           @keydown.up.prevent="move(-1)"
           @keydown.enter.prevent="choose(matches[index])"
@@ -18,6 +19,7 @@
           v-for="(command, i) in matches"
           :key="command.label"
           :class="{ active: i === index, disabled: !isEnabled(command) }"
+          :data-history="command.isHistory || undefined"
           @pointermove="index = i"
           @click="choose(command)"
         >
@@ -38,6 +40,8 @@ export type Command = {
   label: string
   icon: Name
   keys?: string
+  // Whether it goes back or forth in the history, which is no new work:
+  isHistory?: boolean
   // Whether it applies to things as they are, where that can change:
   isEnabled?(): boolean
   run(): void
@@ -45,6 +49,27 @@ export type Command = {
 
 // Commands that don't apply show greyed out, and don't run:
 export const isEnabled = (command: Command) => command.isEnabled?.() ?? true
+
+// Whether the keys of a command, as the palette shows them, are pressed.
+// Digits go by their place, since shift changes what they type:
+export function isPressed(keys: string, event: KeyboardEvent) {
+  const key = keys.replace(/[⇧⌘]/g, '')
+  return (
+    keys.includes('⇧') === event.shiftKey &&
+    keys.includes('⌘') === (event.metaKey || event.ctrlKey) && (
+      /\d/.test(key)
+        ? event.code === `Digit${key}`
+        : (keyNames[key] ?? [key.toLowerCase()]).includes(
+            event.key.toLowerCase()
+          )
+    )
+  )
+}
+
+const keyNames: Record<string, string[]> = {
+  '⌫': ['backspace', 'delete'],
+  '⎋': ['escape']
+}
 </script>
 
 <script setup lang="ts">

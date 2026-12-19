@@ -1,0 +1,77 @@
+import { afterEach, expect, it } from 'vitest'
+import { createApp, nextTick } from 'vue'
+import type { App as VueApp } from 'vue'
+import App from '../../src/App.vue'
+import '../../src/theme/theme.css'
+import '../../src/theme/wireframe.css'
+
+let app: VueApp | null = null
+
+afterEach(() => {
+  app?.unmount()
+  app = null
+  document.body.replaceChildren()
+})
+
+const waitFor = async (check: () => boolean) => {
+  for (let i = 0; i < 200 && !check(); i++) {
+    await new Promise(resolve => setTimeout(resolve, 25))
+  }
+  expect(check()).toBe(true)
+}
+
+const getInput = () =>
+  document.querySelector<HTMLTextAreaElement>('.console-panel textarea')
+
+// What the person types in the console runs as console code, as a step:
+async function evaluate(code: string) {
+  const input = getInput()!
+  input.value = code
+  input.dispatchEvent(new Event('input'))
+  input.dispatchEvent(
+    new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })
+  )
+  await new Promise(resolve => setTimeout(resolve, 100))
+}
+
+const pressKey = (key: string) =>
+  document.body.dispatchEvent(
+    new KeyboardEvent('keydown', {
+      key,
+      code: `Key${key.toUpperCase()}`,
+      metaKey: true,
+      bubbles: true,
+      cancelable: true
+    })
+  )
+
+const getOutput = () =>
+  document.querySelector('.console-panel pre')!.textContent!
+
+it('undoes the last step while a script animates', async () => {
+  const element = document.createElement('div')
+  element.id = 'app'
+  document.body.append(element)
+  app = createApp(App)
+  app.mount(element)
+  // The tools are scripts, which run once the core is loaded:
+  await waitFor(() => !!document.querySelector('button[title="Select (V)"]'))
+  // Run an animating script, through the command palette:
+  pressKey('k')
+  await waitFor(() => !!document.querySelector('.command-palette input'))
+  const search = document.querySelector<HTMLInputElement>(
+    '.command-palette input'
+  )!
+  search.value = 'Run Wave.js'
+  search.dispatchEvent(new Event('input'))
+  await nextTick()
+  search.dispatchEvent(
+    new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })
+  )
+  await new Promise(resolve => setTimeout(resolve, 500))
+  await evaluate('new Path.Rectangle([0, 0], [20, 20])')
+  // Undo needs no step of what the animation did since:
+  pressKey('z')
+  await evaluate('print(project.activeLayer.children.length)')
+  expect(getOutput()).toMatch(/\n1\n$/)
+})

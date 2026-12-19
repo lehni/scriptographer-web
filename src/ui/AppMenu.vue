@@ -26,6 +26,7 @@
                 v-for="command in commands"
                 :key="command.label"
                 :disabled="!isEnabled(command)"
+                :data-history="command.isHistory || undefined"
                 @click.stop="choose(command)"
               >
                 <Icon :name="command.icon" :size="14" />

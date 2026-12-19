@@ -19,6 +19,7 @@
         class="icon"
         :title="undoLabel ? `Undo ${undoLabel} (⌘Z)` : 'Undo (⌘Z)'"
         :disabled="!undoLabel"
+        data-history
         @click="project?.undo()"
       >
         <Icon name="undo" />
@@ -27,6 +28,7 @@
         class="icon"
         :title="redoLabel ? `Redo ${redoLabel} (⇧⌘Z)` : 'Redo (⇧⌘Z)'"
         :disabled="!redoLabel"
+        data-history
         @click="project?.redo()"
       >
         <Icon name="redo" />
@@ -254,12 +256,13 @@ import {
   useScripts
 } from './scripts/useScripts.ts'
 import { scope } from './scope.ts'
-import { downloadFile } from './ui/dom.ts'
+import { downloadFile, isEditing } from './ui/dom.ts'
 import { BrowserStorage } from './storage/BrowserStorage.ts'
 import { builtInDirectory, projectsDirectory } from './storage/Storage.ts'
 import AppMenu from './ui/AppMenu.vue'
 import type { Menu } from './ui/AppMenu.vue'
 import CommandPalette from './ui/CommandPalette.vue'
+import { isEnabled, isPressed } from './ui/CommandPalette.vue'
 import type { Command } from './ui/CommandPalette.vue'
 import ConsolePanel from './ui/ConsolePanel.vue'
 import DockShell from './ui/dock/DockShell.vue'
@@ -788,14 +791,32 @@ function stop(url: string) {
   }
 }
 
-// A press or a key begins work of the person, before anything handles it:
+// A press or a key begins work of the person, before anything handles it,
+// except where it goes back or forth in the history: an undo while a script
+// animates would otherwise take back only what the animation did since.
+// The keys for that are the shell's, before the tools', which would make a
+// step of the animation with them:
 useEventListener(
   window,
   ['pointerdown', 'keydown'],
-  () => runner.value?.beginWork(),
-  {
-    capture: true
-  }
+  (event: PointerEvent | KeyboardEvent) => {
+    const command =
+      event instanceof KeyboardEvent && !isEditing(event.target)
+        ? commands.value.find(
+            ({ isHistory, keys }) => isHistory && keys && isPressed(keys, event)
+          )
+        : null
+    if (command) {
+      event.preventDefault()
+      event.stopImmediatePropagation()
+      if (isEnabled(command)) {
+        command.run()
+      }
+    } else if (!(event.target as Element).closest?.('[data-history]')) {
+      runner.value?.beginWork()
+    }
+  },
+  { capture: true }
 )
 
 onKeyStroke(
