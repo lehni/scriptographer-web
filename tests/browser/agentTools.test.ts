@@ -103,13 +103,13 @@ describe('the tools of an agent', () => {
     const error: Error = await call('run_script', {
       code: 'Path.circle([0, 0], 10)\n  none()'
     }).catch(error => error)
-    // The browsers word the message differently, and Safari's stack has
-    // nothing of the code itself:
+    // The browsers word the message differently, and Safari knows the line
+    // of the code, but not its file:
     const [message, ...frames] = error.message.split('\n')
     expect(message).toMatch(/^ReferenceError: .*none/)
     expect(frames.length).toBeLessThan(2)
     for (const frame of frames) {
-      expect(frame).toMatch(/scripts\/Agent:2:3\)?$/)
+      expect(frame).toMatch(/scripts\/Agent:2:3\)?$|^@line 2:\d+$/)
     }
     // What it changed before is a step, to undo:
     expect(project.history.undoLabel).toBe('Agent')
