@@ -8,11 +8,12 @@
     </button>
     <template v-if="isOpen">
       <div class="backdrop" @pointerdown="close" />
-      <div class="menu card">
+      <div ref="list" class="menu card">
         <div
           v-for="menu in menus"
           :key="menu.title"
           class="row"
+          tabindex="-1"
           :class="{ open: menu === shown }"
           @pointerenter="shown = menu"
           @click="shown = menu"
@@ -51,7 +52,7 @@ export type Menu = { title: string; groups: Command[][] }
 
 <script setup lang="ts">
 import { useEventListener } from '@vueuse/core'
-import { ref, shallowRef } from 'vue'
+import { nextTick, ref, shallowRef, useTemplateRef } from 'vue'
 import Icon from './Icon.vue'
 
 const { menus } = defineProps<{ menus: Menu[] }>()
@@ -59,6 +60,7 @@ const { menus } = defineProps<{ menus: Menu[] }>()
 const isOpen = ref(false)
 // The menu whose commands show, beside it:
 const shown = shallowRef<Menu | null>(null)
+const list = useTemplateRef('list')
 
 function close() {
   isOpen.value = false
@@ -70,18 +72,58 @@ function choose(command: Command) {
   command.run()
 }
 
-// Before the app's own keys, of which Escape deselects:
+// The keys go through the menus up and down, into one's commands on the
+// right and back on the left, as the focus. Enter runs the focused command,
+// as buttons do. Before the app's own keys, of which Escape deselects and
+// the arrows nudge:
 useEventListener(
   window,
   'keydown',
   (event: KeyboardEvent) => {
-    if (isOpen.value && event.key === 'Escape') {
+    if (isOpen.value && handleKey(event.key)) {
       event.preventDefault()
-      close()
+      event.stopPropagation()
     }
   },
   { capture: true }
 )
+
+// Returns whether the menu took the key.
+function handleKey(key: string) {
+  const rows = [...list.value!.querySelectorAll<HTMLElement>('.row')]
+  const commands = [
+    ...list.value!.querySelectorAll<HTMLElement>('.commands button:enabled')
+  ]
+  const focused = document.activeElement as HTMLElement
+  const isInCommands = commands.includes(focused)
+  const step = key === 'ArrowDown' ? 1 : key === 'ArrowUp' ? -1 : 0
+  if (key === 'Escape') {
+    close()
+  } else if (step) {
+    const items = isInCommands ? commands : rows
+    const index = items.indexOf(focused)
+    // From nowhere, down goes to the first and up to the last:
+    const item = items.at(
+      index < 0 ? Math.min(step, 0) : (index + step) % items.length
+    )!
+    item.focus()
+    if (!isInCommands) {
+      shown.value = menus[rows.indexOf(item)]
+    }
+  } else if (!isInCommands && shown.value && /^(ArrowRight|Enter)$/.test(key)) {
+    // Once its commands show:
+    nextTick(() =>
+      list
+        .value!.querySelector<HTMLElement>('.commands button:enabled')
+        ?.focus()
+    )
+  } else if (isInCommands && key === 'ArrowLeft') {
+    rows[menus.indexOf(shown.value!)].focus()
+  } else {
+    return false
+  }
+  return true
+}
 </script>
 
 <style scoped>
@@ -155,8 +197,15 @@ useEventListener(
 }
 
 .row.open,
-.commands button:hover:enabled {
+.commands button:hover:enabled,
+.commands button:focus-visible {
   background: var(--selected);
+}
+
+/* What is focused shows as open or as hovered: */
+.row:focus,
+.commands button:focus-visible {
+  outline: none;
 }
 
 .row > span,

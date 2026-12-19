@@ -81,6 +81,48 @@ describe('AppMenu', () => {
     expect(root.querySelector('.menu')).toBe(null)
   })
 
+  it('goes through its menus and commands with the keys', async () => {
+    app = createApp(() => h(AppMenu, { menus }))
+    app.mount(root)
+    root.querySelector<HTMLElement>('.app')!.click()
+    await nextTick()
+    const press = async (key: string) => {
+      const event = new KeyboardEvent('keydown', {
+        key,
+        bubbles: true,
+        cancelable: true
+      })
+      document.activeElement!.dispatchEvent(event)
+      await nextTick()
+      await nextTick()
+      return event.defaultPrevented
+    }
+    // The label of a menu or command, without the commands of a menu:
+    const getFocused = () =>
+      document.activeElement!.querySelector('span')!.textContent
+    // Down from nowhere goes to the first menu, and on around:
+    expect(await press('ArrowDown')).toBe(true)
+    expect(getFocused()).toBe('Edit')
+    await press('ArrowDown')
+    await press('ArrowDown')
+    expect(getFocused()).toBe('Edit')
+    await press('ArrowUp')
+    expect(getFocused()).toBe('Object')
+    expect(getTexts('.commands button span')).toEqual(['Group', 'Ungroup'])
+    // Into the commands, past those that don't apply:
+    await press('ArrowRight')
+    expect(getFocused()).toBe('Group')
+    await press('ArrowDown')
+    expect(getFocused()).toBe('Group')
+    await press('ArrowLeft')
+    expect(getFocused()).toBe('Object')
+    await press('ArrowUp')
+    await press('Enter')
+    expect(getFocused()).toBe('Undo')
+    // The menu leaves Enter to the focused command's button, which runs it:
+    expect(await press('Enter')).toBe(false)
+  })
+
   it('closes on Escape, which goes no further', async () => {
     app = createApp(() => h(AppMenu, { menus }))
     app.mount(root)
