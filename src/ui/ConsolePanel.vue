@@ -22,7 +22,7 @@
 </template>
 
 <script setup lang="ts">
-import { nextTick, ref, useTemplateRef, watch } from 'vue'
+import { ref, useTemplateRef, watch } from 'vue'
 import type { Console } from '../scripts/Console.ts'
 
 // Not `console`, which templates read as the global:
@@ -62,17 +62,21 @@ const text = useTemplateRef('text')
 // Follow new lines, unless the person scrolled up to read older ones:
 let isFollowing = true
 
-function onScroll() {
-  const { scrollTop, scrollHeight, clientHeight } = text.value!
+// The event can come when the panel is gone already, with its element:
+function onScroll({ currentTarget }: Event) {
+  const { scrollTop, scrollHeight, clientHeight } = currentTarget as Element
   isFollowing = scrollHeight - scrollTop - clientHeight < 4
 }
 
-watch(output.lines, async () => {
-  if (isFollowing) {
-    await nextTick()
-    text.value!.scrollTop = text.value!.scrollHeight
-  }
-})
+watch(
+  output.lines,
+  () => {
+    if (isFollowing) {
+      text.value!.scrollTop = text.value!.scrollHeight
+    }
+  },
+  { flush: 'post' }
+)
 </script>
 
 <style scoped>
