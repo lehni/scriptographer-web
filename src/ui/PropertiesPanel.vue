@@ -227,7 +227,7 @@ function round(value: number) {
 
 // Vue's templates widen `mixed` to any symbol:
 function toHex(color: Color | null | symbol) {
-  return color && typeof color !== 'symbol' ? color.toCSS(true) : '#000000'
+  return color && typeof color !== 'symbol' ? color.toCss(true) : '#000000'
 }
 
 function move(key: 'x' | 'y', value: number) {

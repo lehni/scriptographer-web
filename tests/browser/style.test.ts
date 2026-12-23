@@ -24,7 +24,7 @@ describe('style', () => {
 
   it('gives what the selected items share, or that they differ', () => {
     a.selected = b.selected = true
-    expect((getStyle(project, 'fillColor') as any).toCSS(true)).toBe('#ff0000')
+    expect((getStyle(project, 'fillColor') as any).toCss(true)).toBe('#ff0000')
     expect(getStyle(project, 'strokeWidth')).toBe(mixed)
     b.fillColor = null
     expect(getStyle(project, 'fillColor')).toBe(mixed)

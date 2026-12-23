@@ -111,11 +111,12 @@ export function arrange(
   project.commit('Arrange')
 }
 
-// Locked items can't be selected, so they leave the selection:
+// Locked items can't be selected, so they leave the selection, with all that
+// they hold:
 export function lock(project: Project) {
   for (const item of getSelection(project)) {
     item.locked = true
-    item.selected = false
+    item.fullySelected = false
   }
   project.commit('Lock')
 }
@@ -123,7 +124,7 @@ export function lock(project: Project) {
 export function toggleLock(project: Project, item: Item) {
   item.locked = !item.locked
   if (item.locked) {
-    item.selected = false
+    item.fullySelected = false
   }
   project.commit(item.locked ? 'Lock' : 'Unlock')
 }
@@ -151,7 +152,7 @@ export function copy(project: Project) {
     ? `<svg xmlns="http://www.w3.org/2000/svg">${
         items
           .map((item, index) => {
-            const node = item.exportSVG({
+            const node = item.exportSvg({
               idPrefix: `item-${index}-`
             }) as SVGElement
             return node.localName === 'svg' ? node.innerHTML : node.outerHTML
@@ -165,7 +166,7 @@ export function copy(project: Project) {
 export function paste(project: Project, svg: string) {
   scope.activate()
   // An <svg> comes as a group, whose children we take:
-  const imported = project.importSVG(svg, { insert: false }) as Item
+  const imported = project.importSvg(svg, { insert: false }) as Item
   const items =
     imported instanceof Group ? imported.removeChildren()! : [imported]
   project.deselectAll()

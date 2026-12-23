@@ -42,7 +42,7 @@ The shell holds the project as records and is a Paper.js host through `paper/hos
 - **Loading:** `project.host = host` creates the items from the host's records (`getChildren()`), as shells that load their content (`getContent()`) on first access.
 - **Bounds:** the host has to give each item's bounds, as `boxes` in the records or through `getBounds()`: a shell doesn't measure itself. So the records keep them.
 - **Changes:** with `project.trackChanges` on, `project.takeChanges()` lists each changed item once with its `ChangeFlag`s combined, and clears the list.
-- **Content:** a changed item's content is its `exportJSON({ asString: false })` without `selected` and `children`, which the records hold.
+- **Content:** a changed item's content is its `exportJson({ asString: false })` without `selected` and `children`, which the records hold.
 - **New items:** they have no `key` until the host sets one, once; `project.getItemByKey()` finds them by it from then on.
 - **Undo:** `project.invalidate(columns)` with the content flag (16) loads a record back into the same item, and logs no change.
 

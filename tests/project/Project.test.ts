@@ -20,7 +20,7 @@ describe('Project', () => {
   }
 
   function getFill(path: Path) {
-    return path.fillColor!.toCSS(true)
+    return path.fillColor!.toCss(true)
   }
 
   beforeEach(() => {
@@ -242,7 +242,7 @@ describe('Project', () => {
       destination: [100, 0]
     } as unknown as Color
     project.commit('Fill')
-    const getStop = () => path.fillColor!.gradient!.stops[1].color.toCSS(true)
+    const getStop = () => path.fillColor!.gradient!.stops[1].color.toCss(true)
     path.fillColor!.gradient!.stops[1].color = 'blue' as unknown as Color
     expect(project.commit('Stop')).toBe(true)
     project.undo()
@@ -407,7 +407,7 @@ describe('Project', () => {
   it('gives new items a visible style to start with', () => {
     const path = new Path([[0, 0], [10, 10]])
     expect(getFill(path)).toBe('#ffffff')
-    expect(path.strokeColor!.toCSS(true)).toBe('#000000')
+    expect(path.strokeColor!.toCss(true)).toBe('#000000')
     expect(path.strokeWidth).toBe(1)
   })
 
@@ -419,7 +419,7 @@ describe('Project', () => {
     project.commit('Select')
     const added = new Path([[0, 0], [10, 10]])
     expect(getFill(added)).toBe('#000000')
-    expect(added.strokeColor!.toCSS(true)).toBe('#ff0000')
+    expect(added.strokeColor!.toCss(true)).toBe('#ff0000')
     expect(added.strokeWidth).toBe(4)
   })
 

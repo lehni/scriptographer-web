@@ -140,6 +140,20 @@ describe('edit', () => {
     expect(project.activeLayer.children![0].locked).toBe(false)
   })
 
+  it('deselects what is in a group that it locks', () => {
+    const child = Path.circle([10, 10], 5)
+    const group = new Group([child])
+    child.selected = true
+    toggleLock(project, group)
+    expect(project.selectedItems).toEqual([])
+
+    toggleLock(project, group)
+    group.selected = child.selected = true
+    lock(project)
+    expect(group.locked).toBe(true)
+    expect(project.selectedItems).toEqual([])
+  })
+
   it('keeps the box of items along the axes that they were rotated to', () => {
     expect(getBox([])).toBe(null)
     expect(getBox([a, b])!.bounds.toString()).toBe(
@@ -301,7 +315,7 @@ describe('edit', () => {
     a.selected = b.selected = true
     paste(project, copy(project)!)
     const colors = project.selectedItems.map(
-      item => item.fillColor!.gradient!.stops[0].color.toCSS(true)
+      item => item.fillColor!.gradient!.stops[0].color.toCss(true)
     )
     expect(colors).toEqual(['#ff0000', '#00ff00'])
   })

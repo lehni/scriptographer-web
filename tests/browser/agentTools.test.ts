@@ -58,7 +58,7 @@ describe('the tools of an agent', () => {
         return runner.evaluate(code, agentURL)
       },
       // In the app, the view makes both of its artboard:
-      getSVG: () => project.exportSVG({ asString: true }) as string,
+      getSVG: () => project.exportSvg({ asString: true }) as string,
       getPNG: (scale, bounds) => {
         pictures.push(`${scale} ${bounds ?? 'artboard'}`)
         return new Promise<Blob>(resolve =>
@@ -154,11 +154,11 @@ describe('the tools of an agent', () => {
       format: 'svg',
       selected: true
     })
-    expect(text).toBe(path.exportSVG({ asString: true }))
+    expect(text).toBe(path.exportSvg({ asString: true }))
     expect(text).toMatch(/^<path /)
     expect(
       JSON.parse((await call('get_document', { format: 'json' })).text)
-    ).toEqual(JSON.parse(project.exportJSON()))
+    ).toEqual(JSON.parse(project.exportJson()))
     await expect(call('get_document', { format: 'pdf' })).rejects.toThrow(
       "Unknown format: 'pdf'."
     )

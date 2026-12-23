@@ -1,6 +1,9 @@
-import { PaperScope } from 'paper/hosted'
+import { PaperScope, use } from 'paper/hosted'
 import type { Project } from 'paper/hosted'
 import 'paper/paperscript'
+import { webGpuRenderer } from 'paper/renderers/webgpu'
+
+use(webGpuRenderer)
 
 // The shell's own scope, which holds its projects and their views. Each
 // script runs in a scope of its own, see createScriptScope().

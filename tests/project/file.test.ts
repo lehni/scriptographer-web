@@ -63,8 +63,8 @@ describe('file', () => {
     expect(loaded.layers[0].children!.map(item => item.className)).toEqual([
       'Group', 'CompoundPath', 'Path'
     ])
-    expect(withoutIds(loaded.exportJSON())).toBe(
-      withoutIds(project.exportJSON())
+    expect(withoutIds(loaded.exportJson())).toBe(
+      withoutIds(project.exportJson())
     )
   })
 
@@ -87,7 +87,7 @@ describe('file', () => {
     Path.line([20, 0], [30, 10])
     const [layer] = reload().layers
     expect(layer.children!.length).toBe(1)
-    expect(layer.firstChild!.strokeColor!.toCSS(true)).toBe('#000000')
+    expect(layer.firstChild!.strokeColor!.toCss(true)).toBe('#000000')
   })
 
   it('loads with nothing to undo, and no step of a selection', () => {

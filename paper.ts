@@ -12,9 +12,15 @@ export function getPaperAlias() {
           find: new RegExp(`^paper/${name}$`),
           replacement: path.resolve(directory, `src/${name}/index.ts`)
         }))
-        .concat({
-          find: /^paper$/,
-          replacement: path.resolve(directory, 'src/index.ts')
-        })
+        .concat(
+          {
+            find: /^paper\/renderers\/(.*)$/,
+            replacement: path.resolve(directory, 'src/renderers/$1.ts')
+          },
+          {
+            find: /^paper$/,
+            replacement: path.resolve(directory, 'src/index.ts')
+          }
+        )
     : []
 }

@@ -128,13 +128,13 @@ export function createTools(host: AgentHost): Tool[] {
           svg: () =>
             selected
               ? items
-                  .map(item => item.exportSVG({ asString: true }) as string)
+                  .map(item => item.exportSvg({ asString: true }) as string)
                   .join('\n')
               : host.getSVG(),
           json: () =>
             selected
-              ? `[${items.map(item => item.exportJSON()).join(',')}]`
-              : project.exportJSON()
+              ? `[${items.map(item => item.exportJson()).join(',')}]`
+              : project.exportJson()
         }
         if (format in texts) {
           return [createText(texts[format as keyof typeof texts]())]
@@ -298,10 +298,10 @@ function getOutline(items: Item[], selected: Set<Item>) {
           segments && `${segments.length} segments`,
           `at ${getBounds(item.bounds)}`,
           // Of the items themselves, not of what groups hold:
-          !item.children && fillColor && `fill ${fillColor.toCSS(true)}`,
+          !item.children && fillColor && `fill ${fillColor.toCss(true)}`,
           !item.children &&
           strokeColor &&
-          `stroke ${strokeColor.toCSS(true)} ${item.strokeWidth}`,
+          `stroke ${strokeColor.toCss(true)} ${item.strokeWidth}`,
           selected.has(item) && 'selected',
           item.locked && 'locked',
           !item.visible && 'hidden'

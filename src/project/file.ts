@@ -27,11 +27,11 @@ export function loadProject(project: Project, bytes: Uint8Array) {
   const layers: Node[] = isRecords ? getRecordNodes(file) : file.layers
   const contents = new Map<Item, string>()
   const load = ([content, children]: Node, parent?: Item) => {
-    // Layers import into themselves, as Project#importJSON() would import
+    // Layers import into themselves, as Project#importJson() would import
     // them into the active layer while that is empty:
     const item = parent
-      ? parent.addChild(project.importJSON(content) as Item)!
-      : project.addLayer(new Layer({ insert: false }))!.importJSON(content)!
+      ? parent.addChild(project.importJson(content) as Item)!
+      : project.addLayer(new Layer({ insert: false }))!.importJson(content)!
     // Definitions, in a dictionary before the item, import as new ones,
     // which export with other ids:
     if (!isRecords && !Array.isArray(content[0])) {

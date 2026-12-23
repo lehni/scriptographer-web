@@ -186,7 +186,8 @@ onMounted(() => {
   canvas.value!.width = clientWidth
   canvas.value!.height = clientHeight
   scope.activate()
-  project = new Project(canvas.value!)
+  // Canvas where the browser has no WebGPU:
+  project = new Project(canvas.value!, { renderer: 'webgpu, canvas' })
   if (file) {
     loadProject(project, file)
   }
@@ -430,13 +431,13 @@ function zoomStep(direction: 1 | -1) {
 
 async function importSVG(file: File) {
   scope.activate()
-  project.importSVG(await file.text())
+  project.importSvg(await file.text())
   project.commit('Import SVG')
 }
 
 // Both show the artboard, unless another part of the project is asked for:
 function getSVG(bounds: Rectangle = artboard) {
-  return project.exportSVG({ asString: true, bounds }) as string
+  return project.exportSvg({ asString: true, bounds }) as string
 }
 
 function exportSVG() {

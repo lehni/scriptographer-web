@@ -32,7 +32,7 @@ const colors = computed(() => {
 function show(color: Color | null | typeof mixed) {
   return color === mixed
     ? { css: 'transparent', text: '?' }
-    : { css: color ? color.toCSS(true) : 'transparent', text: '' }
+    : { css: color ? color.toCss(true) : 'transparent', text: '' }
 }
 </script>
 

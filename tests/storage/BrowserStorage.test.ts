@@ -89,7 +89,7 @@ describe('BrowserStorage', () => {
     loadProject(loaded, (await storage.read(url))!)
     const copy = loaded.activeLayer.firstChild as Path
     expect(copy.name).toBe('triangle')
-    expect(copy.fillColor!.toCSS(true)).toBe('#ff0000')
+    expect(copy.fillColor!.toCss(true)).toBe('#ff0000')
     expect(copy.segments.length).toBe(3)
   })
 })

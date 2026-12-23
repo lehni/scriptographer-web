@@ -84,7 +84,7 @@ export class Project extends PaperProject {
         const changed = getDocumentItem(item)
         const isInserted = changed.isInserted()
         if (isInserted || this.#contents.has(changed)) {
-          add(changed, isInserted && !!(flags & ChangeFlag.INSERTION))
+          add(changed, isInserted && !!(flags & ChangeFlag.STRUCTURE))
         }
       }
     }
