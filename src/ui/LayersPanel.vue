@@ -106,7 +106,12 @@
 import { computed, reactive, shallowRef } from 'vue'
 import { Group, Layer } from 'paper/hosted'
 import type { Item } from 'paper/hosted'
-import { getSelectionIn, moveItems, toggleLock } from '../project/edit.ts'
+import {
+  getSelectionColor,
+  getSelectionIn,
+  moveItems,
+  toggleLock
+} from '../project/edit.ts'
 import type { Project } from '../project/Project.ts'
 import Icon from './Icon.vue'
 import ItemPreview from './ItemPreview.vue'
@@ -251,11 +256,6 @@ function hasSelection({ item, canOpen }: Row) {
     !(item instanceof Layer) && item.selected ||
     !!canOpen && getSelectionIn(project, item).length > 0
   )
-}
-
-// Without a color of its own, the layer selects in that of the theme:
-function getSelectionColor(item: Item) {
-  return item.layer?.selectedColor?.toCss(true)
 }
 
 // A picked row drags all the picked ones, from bottom to top and without

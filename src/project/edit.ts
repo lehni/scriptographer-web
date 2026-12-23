@@ -196,11 +196,12 @@ export function getSelection(project: Project): Item[] {
 }
 
 // The box of the items: their bounds along the axes that rotating them left
-// them with, and the angle of these axes, or null without items. Items that
-// were rotated differently have an upright box.
+// them with, the angle of these axes, and the color of the first item's
+// selection, or null without items. Items that were rotated differently have
+// an upright box.
 export function getBox(
   items: Item[]
-): { bounds: Rectangle; angle: number } | null {
+): { bounds: Rectangle; angle: number; color?: string } | null {
   if (items.length) {
     const angles = new Set(items.map(item => item.data.boxRotation ?? 0))
     const [angle] = angles.size === 1 ? angles : [0]
@@ -210,7 +211,8 @@ export function getBox(
     )
     return {
       bounds: others.reduce((united, other) => united.unite(other), bounds),
-      angle
+      angle,
+      color: getSelectionColor(items[0])
     }
   } else {
     return null
@@ -242,6 +244,13 @@ export function resetBox(project: Project) {
 // The selected items inside the given layer or group:
 export function getSelectionIn(project: Project, container: Item): Item[] {
   return getSelection(project).filter(item => item.isDescendant(container))
+}
+
+// Returns the color in which the item's layer shows its selection, if it has
+// one of its own.
+export function getSelectionColor(item: Item) {
+  const layer = item instanceof Layer ? item : item.layer
+  return layer?.selectedColor?.toCss(true)
 }
 
 // Moves the items into the given layer or group, at its top, or above or

@@ -100,10 +100,12 @@ describe('LayersPanel', () => {
     project.activeLayer.selectedColor = 'red'
     project.commit('Color')
     await nextTick()
-    const mark = getRows()[1].querySelector('.selection')!
-    expect(getComputedStyle(mark, '::before').backgroundColor).toBe(
-      'rgb(255, 0, 0)'
-    )
+    const getColors = () =>
+      [...root.querySelectorAll('.selection.set')].map(
+        mark => getComputedStyle(mark, '::before').backgroundColor
+      )
+    expect(new Set(getColors())).toEqual(new Set(['rgb(255, 0, 0)']))
+    expect(root.querySelector('li.layer .selection.set')).not.toBeNull()
   })
 
   it('drags all picked rows, in their order', async () => {

@@ -1,5 +1,9 @@
 <template>
-  <div ref="element" class="transform-box" :style="style">
+  <div
+    ref="element"
+    class="transform-box"
+    :style="[style, { '--selection': box.color }]"
+  >
     <!-- Outside the corners, under the handles: -->
     <template v-for="handle in handles" :key="handle.name">
       <span
@@ -107,9 +111,9 @@ import type { Project } from '../project/Project.ts'
 // point, and with Alt scales about it: the middle, until it is dragged away.
 const { project, box, matrix } = defineProps<{
   project: Project
-  // The bounds of the selection along its own axes, and their angle, see
-  // getBox():
-  box: { bounds: Rectangle; angle: number }
+  // The bounds of the selection along its own axes, their angle, and the
+  // color of the selection, see getBox():
+  box: { bounds: Rectangle; angle: number; color?: string }
   // The values of the matrix of the view:
   matrix: number[]
 }>()

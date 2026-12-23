@@ -85,6 +85,13 @@ describe('TransformBox', () => {
     expect(root.querySelectorAll('.handle').length).toBe(8)
   })
 
+  it('has the color in which the layer shows its selection', () => {
+    project.activeLayer.selectedColor = 'red'
+    mount()
+    const box = root.querySelector('.transform-box')!
+    expect(getComputedStyle(box).outlineColor).toBe('rgb(255, 0, 0)')
+  })
+
   it('scales from a corner about the opposite one, as one step', async () => {
     mount()
     send('pointerdown', [300, 200])

@@ -129,6 +129,29 @@ describe('Project', () => {
     expect(project.layers).toEqual([layer, added])
   })
 
+  it('gives each new layer a color of its own', () => {
+    const getColor = (layer: Layer) => layer.selectedColor?.toCss(true)
+    const own = new Layer()
+    own.selectedColor = 'black'
+    const added = [new Layer(), new Layer()]
+    project.commit('New Layers')
+    expect(getColor(own)).toBe('#000000')
+    const colors = added.map(getColor)
+    expect(new Set([undefined, '#009dec', ...colors]).size).toBe(4)
+    // One that is free again goes to the next layer:
+    added[0].remove()
+    project.commit('Remove')
+    const next = new Layer()
+    project.commit('New Layer')
+    expect(getColor(next)).toBe(colors[0])
+    // The color is part of the step that adds the layer:
+    project.undo()
+    expect(next.isInserted()).toBe(false)
+    project.redo()
+    expect(getColor(next)).toBe(colors[0])
+    expect(project.commit('Nothing')).toBe(false)
+  })
+
   it('undoes and redoes grouping', () => {
     const a = createPath()
     const b = createPath(200)

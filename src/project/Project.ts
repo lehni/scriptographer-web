@@ -5,6 +5,19 @@ type ProjectChange = NonNullable<ReturnType<PaperProject['takeChanges']>>[0]
 import { History, Step, isSameList } from './history.ts'
 import type { Owner } from './history.ts'
 
+// The colors in which layers show their selection, starting with Paper.js's
+// own, which a layer without one uses:
+const layerColors = [
+  '#009dec',
+  '#e5484d',
+  '#2fa84f',
+  '#8e5bea',
+  '#f08c00',
+  '#d6409f',
+  '#00a3a3',
+  '#8d6e4f'
+]
+
 // A project of the shell: a Paper.js project whose items are the document.
 // Next to them, it keeps what each item was when its unit of work ended, as
 // its own content and the list of its children, and makes a step of its
@@ -68,6 +81,7 @@ export class Project extends PaperProject {
     if (this.isHeld) {
       return false
     }
+    this.#colorLayers()
     // The changed items, with all that the inserted ones hold, which the
     // changes don't list:
     const items = new Set<Item>()
@@ -181,6 +195,23 @@ export class Project extends PaperProject {
       this.emit('commit')
     }
     return !!step
+  }
+
+  // Gives each new layer the color that the fewest others have, unless it
+  // comes with its own.
+  #colorLayers() {
+    const getColor = (layer: Layer) => (
+      layer.selectedColor?.toCss(true) ?? layerColors[0]
+    )
+    for (const layer of this.layers) {
+      if (!this.#contents.has(layer) && !layer.selectedColor) {
+        const used = this.layers.filter(it => it !== layer).map(getColor)
+        const counts = layerColors.map(
+          color => used.filter(it => it === color).length
+        )
+        layer.selectedColor = layerColors[counts.indexOf(Math.min(...counts))]
+      }
+    }
   }
 
   // Drops what was logged for changes that aren't a unit of work.
