@@ -24,15 +24,16 @@ const waitFor = async (check: () => boolean) => {
 const getInput = () =>
   document.querySelector<HTMLTextAreaElement>('.console-panel textarea')
 
-// What the person types in the console runs as console code, as a step:
-async function evaluate(code: string) {
+// What the person types in the console runs as console code, as a step. How
+// long it takes to load depends on the browser, so wait for what it does:
+async function evaluate(code: string, isDone: () => boolean) {
   const input = getInput()!
   input.value = code
   input.dispatchEvent(new Event('input'))
   input.dispatchEvent(
     new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })
   )
-  await new Promise(resolve => setTimeout(resolve, 100))
+  await waitFor(isDone)
 }
 
 const pressKey = (key: string) =>
@@ -44,6 +45,11 @@ const pressKey = (key: string) =>
       bubbles: true,
       cancelable: true
     })
+  )
+
+const getNames = () =>
+  [...document.querySelectorAll('.layers-panel li.item .name')].map(name =>
+    name.textContent!.trim()
   )
 
 const getOutput = () =>
@@ -74,16 +80,23 @@ it('undoes the last step while a script animates', async () => {
     new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })
   )
   await new Promise(resolve => setTimeout(resolve, 500))
-  await evaluate('new Path.Rectangle([0, 0], [20, 20])')
+  await evaluate("new Path.Rectangle({ size: [20, 20], name: 'added' })", () =>
+    getNames().includes('added')
+  )
   // Undo needs no step of what the animation did since:
   pressKey('z')
-  await evaluate('print(project.activeLayer.children.length)')
+  await evaluate('print(project.activeLayer.children.length)', () =>
+    /\n\d+\n$/.test(getOutput())
+  )
   expect(getOutput()).toMatch(/\n1\n$/)
 })
 
 it('saves the project as the page goes', async () => {
   await mount()
-  await evaluate("new Path.Rectangle({ size: [20, 20], name: 'leaving' })")
+  await evaluate(
+    "new Path.Rectangle({ size: [20, 20], name: 'leaving' })",
+    () => getNames().includes('leaving')
+  )
   // Before the save that waits after each step:
   window.dispatchEvent(new Event('beforeunload'))
   const storage = new BrowserStorage()
