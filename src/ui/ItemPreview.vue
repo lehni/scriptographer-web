@@ -17,8 +17,9 @@ function drawNext() {
   const [draw] = waiting
   if (draw) {
     waiting.delete(draw)
-    draw()
+    // Before drawing, so that one that fails doesn't keep back the others:
     timer = setTimeout(drawNext)
+    draw()
   }
 }
 

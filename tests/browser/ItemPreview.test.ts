@@ -85,6 +85,38 @@ describe('ItemPreview', () => {
     expect(root.textContent).toBe('fallback')
   })
 
+  it('draws the other previews when one fails', async () => {
+    scope.activate()
+    new Project(document.createElement('canvas'))
+    const [failing, item] = [0, 1].map(() =>
+      Path.rectangle({ point: [0, 0], size: [100, 50], fillColor: 'red' })
+    )
+    // Stubbed, as no item should fail to draw:
+    failing.rasterize = () => {
+      throw new Error('No picture')
+    }
+    const errors: string[] = []
+    const onError = (event: ErrorEvent) => {
+      errors.push(event.error.message)
+      event.preventDefault()
+    }
+    window.addEventListener('error', onError)
+    app = createApp(() =>
+      [failing, item].map(item =>
+        h(ItemPreview, { item, version: 0 }, () => 'fallback')
+      )
+    )
+    app.mount(root)
+    await wait(500)
+    window.removeEventListener('error', onError)
+    expect(errors).toEqual(['No picture'])
+    expect(
+      [...root.querySelectorAll('.item-preview')].map(preview =>
+        preview.classList.contains('drawn')
+      )
+    ).toEqual([false, true])
+  })
+
   it('draws nothing while changes keep coming', async () => {
     scope.activate()
     new Project(document.createElement('canvas'))
