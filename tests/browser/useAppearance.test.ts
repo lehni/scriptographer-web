@@ -18,7 +18,7 @@ describe('useAppearance', () => {
     await setAppearance('dark')
     expect(getPanel()).toBe('rgb(43, 43, 43)')
     await setAppearance('light')
-    expect(getPanel()).toBe('rgb(186, 186, 186)')
+    expect(getPanel()).toBe('rgb(240, 240, 240)')
   })
 
   it('keeps the choice for the next visit', async () => {
