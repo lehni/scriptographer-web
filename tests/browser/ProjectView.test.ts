@@ -85,6 +85,40 @@ describe('ProjectView', () => {
     expect(bar.right).toBeLessThanOrEqual(width - 8)
   })
 
+  it('pans and zooms with the wheel over the handles of the box', async () => {
+    const project = await mount()
+    const path = Path.circle([200, 150], 50)
+    path.selected = true
+    project.commit('Draw')
+    await nextTick()
+    const view = project.view!
+    const { left, top } = root.getBoundingClientRect()
+    const handle = root.querySelector('.transform-box .handle')!
+    const sendWheel = (init: WheelEventInit) => {
+      const { x, y, width, height } = handle.getBoundingClientRect()
+      const clientX = x + width / 2
+      const clientY = y + height / 2
+      handle.dispatchEvent(
+        new WheelEvent('wheel', {
+          bubbles: true,
+          cancelable: true,
+          clientX,
+          clientY,
+          ...init
+        })
+      )
+      return [clientX - left, clientY - top] as [number, number]
+    }
+    const { tx } = view.matrix
+    sendWheel({ deltaX: 20 })
+    expect(view.matrix.tx).toBeLessThan(tx)
+    await nextTick()
+    // Around the pointer, where the corner of the box is:
+    const corner = path.bounds.topLeft
+    const point = sendWheel({ deltaY: -40, ctrlKey: true })
+    expect(view.projectToView(corner).isClose(point, 1)).toBe(true)
+  })
+
   it('gives another selection a box of its own', async () => {
     const project = await mount()
     const a = Path.circle([200, 150], 50)

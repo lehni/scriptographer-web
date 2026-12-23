@@ -22,6 +22,8 @@ const zoomRest = 300
 export function useZoomPan(view: View, element: HTMLElement) {
   const document = element.ownerDocument
   const window = document.defaultView!
+  // Also holds what lies over the view, such as the handles of the selection:
+  const container = element.parentElement!
   // The parts of device pixels that pans have left over, see panBy():
   let rest = { x: 0, y: 0 }
   let timer: ReturnType<typeof setTimeout> | null = null
@@ -97,11 +99,15 @@ export function useZoomPan(view: View, element: HTMLElement) {
     update()
   }
 
+  function isOnView({ target }: Event) {
+    return container.contains(target as Node)
+  }
+
   // The point of the view that a gesture zooms around: where it happens on
   // the view, and none for one elsewhere in the window, which zooms around
   // the middle.
   function getPoint(event: MouseEvent): PointLike | undefined {
-    if (event.target === element) {
+    if (isOnView(event)) {
       const { left, top } = element.getBoundingClientRect()
       return [event.clientX - left, event.clientY - top]
     }
@@ -119,7 +125,7 @@ export function useZoomPan(view: View, element: HTMLElement) {
       if (event.ctrlKey || event.metaKey) {
         event.preventDefault()
         zoomFast(getWheelZoom(view.zoom, event.deltaY), getPoint(event))
-      } else if (event.target === element) {
+      } else if (isOnView(event)) {
         event.preventDefault()
         const unit =
           event.deltaMode === window.WheelEvent.DOM_DELTA_PAGE

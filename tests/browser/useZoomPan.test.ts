@@ -64,7 +64,7 @@ describe('useZoomPan, in a page', () => {
     const canvas = container.appendChild(document.createElement('canvas'))
     canvas.width = 400
     canvas.height = 300
-    const panel = container.appendChild(document.createElement('div'))
+    const panel = document.body.appendChild(document.createElement('div'))
     new PaperScope().activate()
     const view = new Project(canvas).view!
     useZoomPan(view, canvas)
@@ -91,5 +91,6 @@ describe('useZoomPan, in a page', () => {
     panel.dispatchEvent(scroll)
     expect(scroll.defaultPrevented).toBe(false)
     expect(view.center.isClose(center, 1e-9)).toBe(true)
+    panel.remove()
   })
 })
