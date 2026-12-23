@@ -246,7 +246,11 @@ function select(item: Item, event: MouseEvent) {
     if (!event.shiftKey) {
       project.deselectAll()
     }
-    item.selected = !item.selected || !event.shiftKey
+    if (item.selected && event.shiftKey) {
+      item.fullySelected = false
+    } else {
+      item.selected = true
+    }
     project.commit('Select')
   }
 }

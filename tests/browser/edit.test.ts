@@ -77,6 +77,25 @@ describe('edit', () => {
     expect(names(project.selectedItems)).toEqual([0])
   })
 
+  it('selects all points, also in groups, which stay whole', () => {
+    b.selected = c.selected = true
+    group(project)
+    c.locked = true
+    selectAll(project)
+    expect(a.segments.some(({ point }) => point.selected)).toBe(false)
+    selectAll(project, { points: true })
+    expect([a, b, c].map(path => path.fullySelected)).toEqual([
+      true,
+      true,
+      false
+    ])
+    // The originals leave the selection with all their points:
+    duplicate(project)
+    expect([a, b].some(path => path.selected)).toBe(false)
+    deleteSelection(project)
+    expect(names(project.activeLayer.children!)).toEqual([0, -1])
+  })
+
   it('duplicates the selection, offset and selected', () => {
     a.selected = true
     duplicate(project)

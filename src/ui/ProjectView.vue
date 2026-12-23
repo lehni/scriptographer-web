@@ -88,7 +88,8 @@ const {
   url,
   storage,
   cursor = null,
-  hasTransformBox = false
+  hasTransformBox = false,
+  selectsPoints = false
 } = defineProps<{
   // The project's file, if it has one yet:
   file?: Uint8Array
@@ -98,6 +99,8 @@ const {
   cursor?: string | null
   // Whether the selection shows its box, which scales and rotates it:
   hasTransformBox?: boolean
+  // Whether the picked tool works on points, for Select All to select them:
+  selectsPoints?: boolean
 }>()
 
 const emit = defineEmits<{ load: [project: Project] }>()
@@ -234,7 +237,7 @@ const menus = {
         label: 'Select All',
         icon: 'selectAll',
         keys: '⌘A',
-        run: () => selectAll(project)
+        run: () => selectAll(project, { points: selectsPoints })
       },
       {
         label: 'Deselect',

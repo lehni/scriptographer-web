@@ -13,7 +13,7 @@ describe('ProjectView', () => {
   const root = document.body.appendChild(document.createElement('div'))
   root.style.cssText = 'position: fixed; inset: 0'
 
-  async function mount(file?: Uint8Array) {
+  async function mount(file?: Uint8Array, selectsPoints = false) {
     const project = await new Promise<Project>(resolve => {
       app = createApp(() =>
         h(ProjectView, {
@@ -22,7 +22,8 @@ describe('ProjectView', () => {
           storage: new BrowserStorage(`test-${Math.random()}`),
           file,
           onLoad: resolve,
-          hasTransformBox: true,
+          hasTransformBox: !selectsPoints,
+          selectsPoints,
           style: 'width: 100%; height: 100%'
         })
       )
@@ -128,6 +129,14 @@ describe('ProjectView', () => {
     const bounds = new Rectangle(10, 20, 30, 40)
     expect(await getSize(await getPNG(2, bounds))).toBe('60 80')
     expect(getSVG(bounds)).toContain('viewBox="10,20,30,40"')
+  })
+
+  it('selects all points with ⌘A for a tool that works on them', async () => {
+    const project = await mount(undefined, true)
+    const path = Path.rectangle({ point: [0, 0], size: [10, 10] })
+    project.commit('Draw')
+    press('a', { metaKey: true })
+    expect(path.fullySelected).toBe(true)
   })
 
   it('locks the selection with ⌘2', async () => {

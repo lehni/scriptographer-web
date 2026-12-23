@@ -140,6 +140,7 @@
 import { computed } from 'vue'
 import { Rectangle } from 'paper/hosted'
 import type { Color, Item } from 'paper/hosted'
+import { getSelection } from '../project/edit.ts'
 import type { Project } from '../project/Project.ts'
 import {
   getShared,
@@ -180,7 +181,7 @@ const version = useProjectState(project)
 
 const items = computed(() => {
   version.value
-  return project.selectedItems.filter(item => item.className !== 'Layer')
+  return getSelection(project)
 })
 
 const first = computed(() => items.value[0])

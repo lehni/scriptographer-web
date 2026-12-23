@@ -13,7 +13,11 @@ function onMouseDown(event) {
   }
   if (item) {
     if (event.modifiers.shift) {
-      item.selected = !item.selected
+      if (item.selected) {
+        item.fullySelected = false
+      } else {
+        item.selected = true
+      }
     } else if (!item.selected) {
       project.deselectAll()
       item.selected = true
@@ -38,7 +42,8 @@ function onMouseDrag(event) {
       }).map(function (item) {
         if (isCopy) {
           var copy = item.clone()
-          item.selected = false
+          // With all that is selected inside:
+          item.fullySelected = false
           copy.selected = true
           item = copy
         }

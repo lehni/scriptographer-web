@@ -6,16 +6,24 @@ import type { Project } from './Project.ts'
 // The editing commands of the shell, as a drawing app's host gives them to
 // all tools: each works on the selection and is a step of its own.
 
-export function selectAll(project: Project) {
-  for (const layer of project.layers) {
-    if (layer.visible && !layer.locked) {
-      for (const item of layer.children!) {
-        if (item.visible && !item.locked) {
-          item.selected = true
-        }
+// Selects all items, with `points` also the points and handles of all paths,
+// inside groups too, as the white arrow works on them.
+export function selectAll(project: Project, { points = false } = {}) {
+  const select = (item: Item) => {
+    if (item.visible && !item.locked) {
+      const isLayer = item instanceof Layer
+      if (points && item instanceof Path) {
+        item.fullySelected = true
+      } else if (!isLayer) {
+        // Groups stay selected as a whole, for the commands to keep them:
+        item.selected = true
+      }
+      if (isLayer || points) {
+        item.children?.forEach(select)
       }
     }
   }
+  project.layers.forEach(select)
   project.commit('Select All')
 }
 
@@ -40,7 +48,7 @@ export function duplicate(project: Project) {
     const copied = item.clone({ insert: false })
     copied.insertAbove(item)
     copied.translate([10, 10])
-    item.selected = false
+    item.fullySelected = false
     copied.selected = true
   }
   project.commit('Duplicate')

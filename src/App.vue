@@ -58,6 +58,7 @@
           :storage="storage"
           :cursor="cursor"
           :has-transform-box="!!tool && getScriptName(tool) === 'Select'"
+          :selects-points="!!tool && getScriptName(tool) === 'Direct Select'"
           @load="onLoadProject"
         />
         <p v-if="isEmpty" class="empty-hint">
