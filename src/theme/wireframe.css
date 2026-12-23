@@ -430,8 +430,7 @@ select {
   font-variant-ligatures: none;
 }
 
-/* A preview shows the item on the artboard's white in the dark, as the canvas
-does: */
+/* A preview shows the item on white, as the artboard does: */
 #app .item-preview.drawn {
-  background-color: light-dark(var(--sunken), #e6e6e6);
+  background-color: white;
 }

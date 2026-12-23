@@ -8,7 +8,10 @@
         <li
           v-if="row.more"
           class="item more"
-          :style="{ paddingLeft: `${68 + row.depth * 16}px` }"
+          :style="{
+            '--selection': getSelectionColor(row.item),
+            'paddingLeft': `${68 + row.depth * 16}px`
+          }"
         >
           {{ row.more }} more
         </li>
@@ -22,6 +25,7 @@
               [`drop-${dropAt}`]: row.item === dropTarget
             }
           ]"
+          :style="{ '--selection': getSelectionColor(row.item) }"
           :draggable="!(row.item instanceof Layer) && renaming !== row.item"
           @click="onClick(row.item, $event)"
           @dragstart="dragged = getDragged(row.item)"
@@ -80,12 +84,11 @@
             {{ getName(row.item) }}
           </span>
           <!-- What is selected on the artboard, in its layer's color. A click
-          selects there, and dragged from a layer or group, it moves the
-          selected items inside: -->
+          selects there, and dragged to another layer, it moves the item
+          there, or what is selected in the layer or group: -->
           <button
             class="icon selection"
             :class="{ set: hasSelection(row) }"
-            :style="{ '--selection': getSelectionColor(row.item) }"
             :disabled="
               row.item instanceof Layer
                 ? !hasSelection(row)
@@ -94,7 +97,7 @@
             title="Select"
             draggable="true"
             @click.stop="select(row.item, $event)"
-            @dragstart.stop="dragged = getDraggedSelection(row.item)"
+            @dragstart.stop="onDragSelection(row.item)"
           />
         </li>
       </template>
@@ -148,6 +151,9 @@ const picked = shallowRef(new Set<Item>())
 let anchor: Item | null = null
 const renaming = shallowRef<Item | null>(null)
 const dragged = shallowRef<Item[]>([])
+// Whether they are dragged by the mark of their selection, which only takes
+// them to other layers, and not to another place in the tree:
+let isSelectionDragged = false
 const dropTarget = shallowRef<Item | null>(null)
 const dropAt = shallowRef<'above' | 'below' | 'into'>('above')
 
@@ -274,9 +280,10 @@ function getDragged(item: Item) {
     : [item]
 }
 
-function getDraggedSelection(item: Item) {
+function onDragSelection(item: Item) {
   const items = getSelectionIn(project, item)
-  return items.length ? items : getDragged(item)
+  dragged.value = items.length ? items : [item]
+  isSelectionDragged = true
 }
 
 // Items are locked by their layers and groups as well:
@@ -299,7 +306,12 @@ function rename(item: Item, event: Event) {
 // top:
 function onDragOver(target: Item, event: DragEvent) {
   const items = dragged.value
-  if (
+  if (isSelectionDragged) {
+    const layer = target instanceof Layer ? target : target.layer!
+    const isOther = items.some(item => item.layer !== layer)
+    dropAt.value = 'into'
+    dropTarget.value = isOther && !layer.locked ? layer : null
+  } else if (
     items.length &&
     items.every(item => target !== item && !target.isDescendant(item))
   ) {
@@ -337,6 +349,7 @@ function onDrop() {
 
 function stopDrag() {
   dragged.value = []
+  isSelectionDragged = false
   dropTarget.value = null
 }
 </script>
@@ -357,6 +370,7 @@ ul {
 }
 
 li {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -365,6 +379,15 @@ li {
   border-radius: var(--radius);
   cursor: default;
   user-select: none;
+}
+
+/* The color of the layer, along all its rows: */
+li::before {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 3px;
+  background: var(--selection);
+  content: '';
 }
 
 li:hover {

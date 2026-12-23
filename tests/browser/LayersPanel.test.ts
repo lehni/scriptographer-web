@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest'
+import { userEvent } from 'vitest/browser'
 import { createApp, h, nextTick } from 'vue'
 import type { App } from 'vue'
-import { Path } from 'paper/hosted'
+import { Layer, Path } from 'paper/hosted'
 import { Project } from '../../src/project/Project.ts'
 import { scope } from '../../src/scope.ts'
 import LayersPanel from '../../src/ui/LayersPanel.vue'
@@ -135,6 +136,44 @@ describe('LayersPanel', () => {
       'd'
     ])
   })
+  it('moves what is selected to another layer by its mark', async () => {
+    scope.activate()
+    const project = new Project(document.createElement('canvas'))
+    const createPath = (name: string) =>
+      Path.rectangle({ point: [0, 0], size: [10, 10], name })
+    const a = createPath('a')
+    const b = createPath('b')
+    createPath('c')
+    new Layer()
+    createPath('d')
+    a.selected = b.selected = true
+    project.commit('Draw')
+    app = createApp(() => h(LayersPanel, { project }))
+    app.mount(root)
+    const getRow = (name: string) =>
+      [...root.querySelectorAll('li.item')].find(
+        row => row.querySelector('.name')!.textContent!.trim() === name
+      )!
+    const getMark = (row: Element) => row.querySelector('.selection')!
+    const getNames = () =>
+      project.layers.map(layer => layer.children!.map(item => item.name))
+    // It takes no other place in its own layer:
+    await userEvent.dragAndDrop(getMark(getRow('a')), getRow('c'))
+    expect(getNames()).toEqual([['a', 'b', 'c'], ['d']])
+    // A row of another layer stands for the layer:
+    await userEvent.dragAndDrop(getMark(getRow('a')), getRow('d'))
+    expect(getNames()).toEqual([['b', 'c'], ['d', 'a']])
+    project.undo()
+    await nextTick()
+    // The mark of the layer takes all that is selected in it:
+    const [top, bottom] = root.querySelectorAll('li.layer')
+    await userEvent.dragAndDrop(getMark(bottom), top)
+    expect(getNames()).toEqual([['c'], ['d', 'a', 'b']])
+    // While a row goes where it is dropped:
+    await userEvent.dragAndDrop(getRow('b'), getRow('c'))
+    expect(getNames()[1]).toEqual(['d', 'a'])
+  })
+
   it('tells given names from those of the kinds of items', () => {
     scope.activate()
     const project = new Project(document.createElement('canvas'))
