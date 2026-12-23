@@ -279,13 +279,13 @@ is alone in its stack is plain text; only tabs to choose from are framed. */
 
 /* What is selected is ink, with light text: */
 #app .scripts-panel li.selected,
-#app .layers-panel li.item.selected {
+#app .layers-panel li.picked {
   background: var(--ink);
   color: var(--accent-text);
 }
 
 #app .scripts-panel li.selected :is(.kind, .action, .startup),
-#app .layers-panel li.item.selected :is(.kind, .toggle) {
+#app .layers-panel li.picked :is(.kind, .toggle, .name:not(.given)) {
   color: rgb(255 255 255 / 0.72);
 }
 
@@ -432,6 +432,6 @@ select {
 
 /* A preview shows the item on the artboard's white in the dark, as the canvas
 does: */
-#app .item-preview {
+#app .item-preview.drawn {
   background-color: light-dark(var(--sunken), #e6e6e6);
 }

@@ -10,6 +10,8 @@ and compact sizes. */
   --field: light-dark(#f0f2f5, #22262f);
   --control: light-dark(#eceef2, #282d37);
   --selected: light-dark(#eed2d0, #4c2e2e);
+  /* The colour in which Paper.js draws what is selected: */
+  --selection: #009dec;
   --pressed: light-dark(#edcbc8, #593330);
   --accent: light-dark(#d9472f, #f06a52);
   --accent-text: #ffffff;

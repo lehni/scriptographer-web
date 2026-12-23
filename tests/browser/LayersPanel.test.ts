@@ -12,7 +12,7 @@ describe('LayersPanel', () => {
 
   // The lock and the eye of the item's row, which follows its layer's:
   function getToggles() {
-    const [lock, eye] =
+    const [eye, lock] =
       root.querySelectorAll<HTMLButtonElement>(
         'li.item .toggle'
       )
@@ -56,5 +56,99 @@ describe('LayersPanel', () => {
     const { left, top, width, height } = lock.getBoundingClientRect()
     const hit = document.elementFromPoint(left + width / 2, top + height / 2)
     expect(hit?.closest('button')).toBe(lock)
+  })
+  it('picks rows apart from what is selected on the artboard', async () => {
+    scope.activate()
+    const project = new Project(document.createElement('canvas'))
+    const items = [0, 1, 2, 3].map(x =>
+      Path.rectangle({ point: [x * 20, 0], size: [10, 10] })
+    )
+    project.commit('Draw')
+    app = createApp(() => h(LayersPanel, { project }))
+    app.mount(root)
+    const getRows = () => [...root.querySelectorAll<HTMLElement>('li.item')]
+    const getPicked = () =>
+      getRows().map(row => row.classList.contains('picked'))
+    const getSelected = () =>
+      getRows().map(row => !!row.querySelector('.selection.set'))
+    const click = async (target: Element, options: MouseEventInit = {}) => {
+      target.dispatchEvent(
+        new MouseEvent('click', { bubbles: true, ...options })
+      )
+      await nextTick()
+    }
+    // Selecting on the artboard marks the item, which is the last row, and
+    // picks no row:
+    items[0].selected = true
+    project.commit('Select')
+    await nextTick()
+    expect(getSelected()).toEqual([false, false, false, true])
+    expect(getPicked()).toEqual([false, false, false, false])
+    // Picking rows leaves the selection as it is:
+    await click(getRows()[0])
+    await click(getRows()[2], { shiftKey: true })
+    expect(getPicked()).toEqual([true, true, true, false])
+    await click(getRows()[1], { metaKey: true })
+    expect(getPicked()).toEqual([true, false, true, false])
+    expect(project.selectedItems).toEqual([items[0]])
+    // A click on the mark selects, and keeps the picked rows:
+    await click(getRows()[1].querySelector('.selection')!)
+    expect(project.selectedItems).toEqual([items[2]])
+    expect(getSelected()).toEqual([false, true, false, false])
+    expect(getPicked()).toEqual([true, false, true, false])
+    // The marks have the color in which the layer shows its selection:
+    project.activeLayer.selectedColor = 'red'
+    project.commit('Color')
+    await nextTick()
+    const mark = getRows()[1].querySelector('.selection')!
+    expect(getComputedStyle(mark, '::before').backgroundColor).toBe(
+      'rgb(255, 0, 0)'
+    )
+  })
+
+  it('drags all picked rows, in their order', async () => {
+    scope.activate()
+    const project = new Project(document.createElement('canvas'))
+    for (const name of ['a', 'b', 'c', 'd']) {
+      Path.rectangle({ point: [0, 0], size: [10, 10], name })
+    }
+    project.commit('Draw')
+    app = createApp(() => h(LayersPanel, { project }))
+    app.mount(root)
+    const [, rowC, rowB, rowA] = root.querySelectorAll('li.item')
+    rowB.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    rowA.dispatchEvent(
+      new MouseEvent('click', { bubbles: true, shiftKey: true })
+    )
+    rowB.dispatchEvent(new DragEvent('dragstart', { bubbles: true }))
+    const { top } = rowC.getBoundingClientRect()
+    rowC.dispatchEvent(
+      new DragEvent('dragover', { bubbles: true, clientY: top + 1 })
+    )
+    rowC.dispatchEvent(new DragEvent('drop', { bubbles: true }))
+    expect(project.activeLayer.children!.map(item => item.name)).toEqual([
+      'c',
+      'a',
+      'b',
+      'd'
+    ])
+  })
+  it('tells given names from those of the kinds of items', () => {
+    scope.activate()
+    const project = new Project(document.createElement('canvas'))
+    Path.rectangle({ point: [0, 0], size: [10, 10] })
+    Path.rectangle({ point: [0, 0], size: [10, 10], name: 'Window' })
+    project.commit('Draw')
+    app = createApp(() => h(LayersPanel, { project }))
+    app.mount(root)
+    const names = [...root.querySelectorAll('li.item .name')]
+    expect(names.map(name => name.textContent!.trim())).toEqual([
+      'Window',
+      'Path'
+    ])
+    expect(names.map(name => name.classList.contains('given'))).toEqual([
+      true,
+      false
+    ])
   })
 })

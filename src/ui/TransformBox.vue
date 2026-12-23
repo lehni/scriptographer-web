@@ -346,9 +346,6 @@ useEventListener(
 
 <style scoped>
 .transform-box {
-  /* The colour in which Paper.js draws what is selected: */
-  --selection: #009dec;
-
   position: absolute;
   outline: 1px solid var(--selection);
   /* Presses inside the box are the tool's: */

@@ -8,7 +8,7 @@
         <li
           v-if="row.more"
           class="item more"
-          :style="{ paddingLeft: `${8 + row.depth * 16}px` }"
+          :style="{ paddingLeft: `${68 + row.depth * 16}px` }"
         >
           {{ row.more }} more
         </li>
@@ -18,19 +18,36 @@
             row.item instanceof Layer ? 'layer' : 'item',
             {
               active: row.item === project.activeLayer,
-              selected: !(row.item instanceof Layer) && row.item.selected,
+              picked: picked.has(row.item),
               [`drop-${dropAt}`]: row.item === dropTarget
             }
           ]"
-          :style="{ paddingLeft: `${8 + row.depth * 16}px` }"
           :draggable="!(row.item instanceof Layer) && renaming !== row.item"
           @click="onClick(row.item, $event)"
-          @dragstart="dragged = [row.item]"
+          @dragstart="dragged = getDragged(row.item)"
           @dragover.prevent="onDragOver(row.item, $event)"
           @dragleave="dropTarget = null"
           @drop.prevent="onDrop"
           @dragend="stopDrag"
         >
+          <!-- The eye, and the lock, shown on hover and while it's set: -->
+          <span class="toggles" :style="{ marginRight: `${row.depth * 16}px` }">
+            <button
+              class="icon toggle"
+              :title="row.item.visible ? 'Hide' : 'Show'"
+              @click.stop="toggle(row.item, 'visible')"
+            >
+              <Icon :name="row.item.visible ? 'eye' : 'hidden'" :size="14" />
+            </button>
+            <button
+              class="icon toggle lock"
+              :class="{ set: row.item.locked }"
+              :title="row.item.locked ? 'Unlock' : 'Lock'"
+              @click.stop="toggle(row.item, 'locked')"
+            >
+              <Icon :name="row.item.locked ? 'lock' : 'unlock'" :size="14" />
+            </button>
+          </span>
           <button
             v-if="row.canOpen"
             class="disclosure"
@@ -54,37 +71,31 @@
             @keydown.escape="renaming = null"
             @blur="rename(row.item, $event)"
           />
-          <span v-else class="name" @dblclick.stop="renaming = row.item">
+          <span
+            v-else
+            class="name"
+            :class="{ given: row.item.name }"
+            @dblclick.stop="renaming = row.item"
+          >
             {{ getName(row.item) }}
           </span>
-          <!-- Marks layers and groups with selected items, which it moves
-          when dragged to another: -->
-          <span
-            v-if="row.canOpen && getSelectionIn(project, row.item).length"
-            class="selection"
-            title="Drag to move the selected items"
+          <!-- What is selected on the artboard, in its layer's color. A click
+          selects there, and dragged from a layer or group, it moves the
+          selected items inside: -->
+          <button
+            class="icon selection"
+            :class="{ set: hasSelection(row) }"
+            :style="{ '--selection': getSelectionColor(row.item) }"
+            :disabled="
+              row.item instanceof Layer
+                ? !hasSelection(row)
+                : isLocked(row.item)
+            "
+            title="Select"
             draggable="true"
-            @dragstart.stop="dragged = getSelectionIn(project, row.item)"
+            @click.stop="select(row.item, $event)"
+            @dragstart.stop="dragged = getDraggedSelection(row.item)"
           />
-          <!-- The lock and the eye, shown on hover and while they're set: -->
-          <span class="toggles">
-            <button
-              class="icon toggle"
-              :class="{ set: row.item.locked }"
-              :title="row.item.locked ? 'Unlock' : 'Lock'"
-              @click.stop="toggle(row.item, 'locked')"
-            >
-              <Icon :name="row.item.locked ? 'lock' : 'unlock'" :size="14" />
-            </button>
-            <button
-              class="icon toggle"
-              :class="{ set: !row.item.visible }"
-              :title="row.item.visible ? 'Hide' : 'Show'"
-              @click.stop="toggle(row.item, 'visible')"
-            >
-              <Icon :name="row.item.visible ? 'eye' : 'hidden'" :size="14" />
-            </button>
-          </span>
         </li>
       </template>
     </ul>
@@ -126,6 +137,10 @@ const maxItems = 200
 const version = useProjectState(project)
 // Which layers and groups show their items, by id: layers do by default.
 const open = reactive(new Map<number, boolean>())
+// The rows picked here, which is apart from what is selected on the artboard:
+const picked = shallowRef(new Set<Item>())
+// Where a range of rows picked with Shift starts:
+let anchor: Item | null = null
 const renaming = shallowRef<Item | null>(null)
 const dragged = shallowRef<Item[]>([])
 const dropTarget = shallowRef<Item | null>(null)
@@ -188,18 +203,76 @@ function toggle(item: Item, key: 'visible' | 'locked') {
   }
 }
 
+// Picks the row, with Shift all up to it, and with Cmd or Ctrl one more or
+// less. Layers become the active one instead.
 function onClick(item: Item, event: MouseEvent) {
   if (item instanceof Layer) {
     item.activate()
+    picked.value = new Set()
     version.value++
-  } else if (!isLocked(item)) {
+  } else {
+    const items = rows.value
+      .filter(row => !row.more && !(row.item instanceof Layer))
+      .map(row => row.item)
+    const start = anchor ? items.indexOf(anchor) : -1
+    if (event.shiftKey && start >= 0) {
+      const end = items.indexOf(item)
+      picked.value = new Set(
+        items.slice(Math.min(start, end), Math.max(start, end) + 1)
+      )
+    } else {
+      const isAdding = event.metaKey || event.ctrlKey
+      const isRemoving = isAdding && picked.value.has(item)
+      const next = new Set(isAdding ? picked.value : [])
+      if (isRemoving) {
+        next.delete(item)
+      } else {
+        next.add(item)
+      }
+      picked.value = next
+      anchor = item
+    }
+  }
+}
+
+// Selects the item on the artboard, with Shift one more or less:
+function select(item: Item, event: MouseEvent) {
+  if (!(item instanceof Layer)) {
     if (!event.shiftKey) {
       project.deselectAll()
     }
     item.selected = !item.selected || !event.shiftKey
     project.commit('Select')
-    version.value++
   }
+}
+
+function hasSelection({ item, canOpen }: Row) {
+  return (
+    !(item instanceof Layer) && item.selected ||
+    !!canOpen && getSelectionIn(project, item).length > 0
+  )
+}
+
+// Without a color of its own, the layer selects in that of the theme:
+function getSelectionColor(item: Item) {
+  return item.layer?.selectedColor?.toCss(true)
+}
+
+// A picked row drags all the picked ones, from bottom to top and without
+// those that move along with their group:
+function getDragged(item: Item) {
+  return picked.value.has(item)
+    ? rows.value
+        .filter(row => !row.more && picked.value.has(row.item))
+        .map(row => row.item)
+        .filter(item => ![...picked.value].some(it => item.isDescendant(it)))
+        .reverse()
+    : [item]
+}
+
+function getDraggedSelection(item: Item) {
+  const items = getSelectionIn(project, item)
+  return items.length ? items : getDragged(item)
 }
 
 // Items are locked by their layers and groups as well:
@@ -287,6 +360,7 @@ li {
   padding: 0 4px 0 10px;
   border-radius: var(--radius);
   cursor: default;
+  user-select: none;
 }
 
 li:hover {
@@ -301,8 +375,19 @@ li:hover {
   color: var(--accent);
 }
 
-.item.selected {
+.picked {
   background: var(--selected);
+}
+
+/* Picked rows in a row are one block: */
+.picked + .picked {
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+
+.picked:has(+ .picked) {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
 }
 
 .disclosure {
@@ -346,13 +431,26 @@ li.drop-into {
 }
 
 .selection {
-  flex: none;
+  opacity: 0;
+}
+
+.selection::before {
   width: 8px;
   height: 8px;
-  margin: 0 4px;
+  border: 1px solid var(--muted);
   border-radius: 2px;
-  background: var(--accent);
-  cursor: grab;
+  content: '';
+}
+
+.selection.set::before {
+  border-color: var(--selection);
+  background: var(--selection);
+}
+
+li:hover .selection:not(:disabled),
+.selection:focus-visible,
+.selection.set {
+  opacity: 1;
 }
 
 .name {
@@ -360,6 +458,11 @@ li.drop-into {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* The name of its kind, until it is given one: */
+span.name:not(.given) {
+  color: var(--faint);
 }
 
 .toggles {
@@ -370,13 +473,16 @@ li.drop-into {
   width: 22px;
   height: 22px;
   color: var(--muted);
-  /* Unseen but there, for a tap that nothing hovered before: */
+}
+
+/* Unseen but there, for a tap that nothing hovered before: */
+.lock {
   opacity: 0;
 }
 
-li:hover .toggle,
-.toggle:focus-visible,
-.toggle.set {
+li:hover .lock,
+.lock:focus-visible,
+.lock.set {
   opacity: 1;
 }
 </style>
