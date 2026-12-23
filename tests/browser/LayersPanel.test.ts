@@ -2,14 +2,18 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { userEvent } from 'vitest/browser'
 import { createApp, h, nextTick } from 'vue'
 import type { App } from 'vue'
-import { Layer, Path } from 'paper/hosted'
+import { Group, Layer, Path } from 'paper/hosted'
 import { Project } from '../../src/project/Project.ts'
 import { scope } from '../../src/scope.ts'
 import LayersPanel from '../../src/ui/LayersPanel.vue'
+import '../../src/theme/theme.css'
+import '../../src/theme/wireframe.css'
 
 describe('LayersPanel', () => {
   let app: App
   const root = document.body.appendChild(document.createElement('div'))
+  // For the theme's rules:
+  root.id = 'app'
 
   // The lock and the eye of the item's row, which follows its layer's:
   function getToggles() {
@@ -172,6 +176,27 @@ describe('LayersPanel', () => {
     // While a row goes where it is dropped:
     await userEvent.dragAndDrop(getRow('b'), getRow('c'))
     expect(getNames()[1]).toEqual(['d', 'a'])
+  })
+
+  it('moves each level in by the same step, with or without a triangle', () => {
+    scope.activate()
+    const project = new Project(document.createElement('canvas'))
+    const createPath = () => Path.rectangle({ point: [0, 0], size: [10, 10] })
+    createPath()
+    new Group([createPath()])
+    // An empty layer, which has no triangle:
+    new Layer()
+    project.commit('Draw')
+    app = createApp(() => h(LayersPanel, { project }))
+    app.mount(root)
+    const getLefts = () =>
+      [...root.querySelectorAll('.name')].map(
+        name => name.getBoundingClientRect().left
+      )
+    const [empty, layer, group, path] = getLefts()
+    expect(empty).toBe(layer)
+    expect(group).toBeGreaterThan(layer)
+    expect(path).toBe(group)
   })
 
   it('tells given names from those of the kinds of items', () => {

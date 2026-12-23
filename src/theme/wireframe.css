@@ -289,11 +289,6 @@ is alone in its stack is plain text; only tabs to choose from are framed. */
   color: rgb(255 255 255 / 0.72);
 }
 
-/* Rows without children leave no room for a triangle: */
-#app .layers-panel span.disclosure {
-  display: none;
-}
-
 #app .tool-bar button {
   width: 28px;
   height: 28px;

@@ -10,7 +10,7 @@
           class="item more"
           :style="{
             '--selection': getSelectionColor(row.item),
-            'paddingLeft': `${68 + row.depth * 16}px`
+            'paddingLeft': `${82 + row.depth * indent}px`
           }"
         >
           {{ row.more }} more
@@ -35,7 +35,10 @@
           @dragend="stopDrag"
         >
           <!-- The eye, and the lock, shown on hover and while it's set: -->
-          <span class="toggles" :style="{ marginRight: `${row.depth * 16}px` }">
+          <span
+            class="toggles"
+            :style="{ marginRight: `${row.depth * indent}px` }"
+          >
             <button
               class="icon toggle"
               :title="row.item.visible ? 'Hide' : 'Show'"
@@ -140,6 +143,8 @@ type Row = {
   more?: number
 }
 
+// How far each level is moved in, in pixels:
+const indent = 20
 // Long layers and groups show their first items:
 const maxItems = 200
 const version = useProjectState(project)
