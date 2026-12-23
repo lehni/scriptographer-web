@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { userEvent } from 'vitest/browser'
 import { createApp, h, nextTick } from 'vue'
 import type { App } from 'vue'
@@ -102,7 +102,7 @@ describe('LayersPanel', () => {
     expect(getSelected()).toEqual([false, true, false, false])
     expect(getPicked()).toEqual([true, false, true, false])
     // The marks have the color in which the layer shows its selection:
-    project.activeLayer.selectedColor = 'red'
+    project.activeLayer.data.selectionColor = 'red'
     project.commit('Color')
     await nextTick()
     const getColors = () =>
@@ -161,8 +161,13 @@ describe('LayersPanel', () => {
     const getMark = (row: Element) => row.querySelector('.selection')!
     const getNames = () =>
       project.layers.map(layer => layer.children!.map(item => item.name))
+    // It stays where it is, as nothing visible follows the pointer:
+    const setDragImage = vi.spyOn(DataTransfer.prototype, 'setDragImage')
     // It takes no other place in its own layer:
     await userEvent.dragAndDrop(getMark(getRow('a')), getRow('c'))
+    const [[image]] = setDragImage.mock.calls
+    setDragImage.mockRestore()
+    expect((image as HTMLImageElement).naturalWidth).toBe(1)
     expect(getNames()).toEqual([['a', 'b', 'c'], ['d']])
     // A row of another layer stands for the layer:
     await userEvent.dragAndDrop(getMark(getRow('a')), getRow('d'))

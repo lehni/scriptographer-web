@@ -6,7 +6,7 @@ import { History, Step, isSameList } from './history.ts'
 import type { Owner } from './history.ts'
 
 // The colors in which layers show their selection, starting with Paper.js's
-// own, which a layer without one uses:
+// own:
 const layerColors = [
   '#009dec',
   '#e5484d',
@@ -44,6 +44,7 @@ export class Project extends PaperProject {
     // New items take the current style, as in drawing apps:
     this.currentStyle = { fillColor: 'white', strokeColor: 'black' }
     this.addLayer(new Layer({ insert: false }))
+    this.colorLayers()
     this.adopt()
   }
 
@@ -81,7 +82,7 @@ export class Project extends PaperProject {
     if (this.isHeld) {
       return false
     }
-    this.#colorLayers()
+    this.colorLayers()
     // The changed items, with all that the inserted ones hold, which the
     // changes don't list:
     const items = new Set<Item>()
@@ -197,19 +198,27 @@ export class Project extends PaperProject {
     return !!step
   }
 
-  // Gives each new layer the color that the fewest others have, unless it
-  // comes with its own.
-  #colorLayers() {
-    const getColor = (layer: Layer) => (
-      layer.selectedColor?.toCss(true) ?? layerColors[0]
-    )
+  // Gives each layer that is new to the committed state the color that the
+  // fewest others have, unless it comes with its own. The layers keep it in
+  // their data, since their style isn't saved once they hold items.
+  colorLayers() {
     for (const layer of this.layers) {
-      if (!this.#contents.has(layer) && !layer.selectedColor) {
-        const used = this.layers.filter(it => it !== layer).map(getColor)
+      if (!this.#contents.has(layer)) {
+        const used = this.layers.map(it => it.data.selectionColor)
         const counts = layerColors.map(
           color => used.filter(it => it === color).length
         )
-        layer.selectedColor = layerColors[counts.indexOf(Math.min(...counts))]
+        const color: string = (layer.data.selectionColor ??= (
+          layer.selectedColor?.toCss(true) ??
+          layerColors[counts.indexOf(Math.min(...counts))]
+        ))
+        // Layers pass their style on to their items, which should take the
+        // color of the layer that they are in instead:
+        const items = layer.children!.filter(item => !item.selectedColor)
+        layer.selectedColor = color
+        for (const item of items) {
+          item.selectedColor = undefined!
+        }
       }
     }
   }

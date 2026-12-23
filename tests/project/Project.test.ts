@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { CompoundPath, Group, Layer, PaperScope, Path } from 'paper/hosted'
 import type { Color } from 'paper/hosted'
+import { getSelectionColor } from '../../src/project/edit.ts'
 import { Project } from '../../src/project/Project.ts'
 
 describe('Project', () => {
@@ -130,7 +131,7 @@ describe('Project', () => {
   })
 
   it('gives each new layer a color of its own', () => {
-    const getColor = (layer: Layer) => layer.selectedColor?.toCss(true)
+    const getColor = getSelectionColor
     const own = new Layer()
     own.selectedColor = 'black'
     const added = [new Layer(), new Layer()]

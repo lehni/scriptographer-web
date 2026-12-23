@@ -86,7 +86,7 @@ describe('TransformBox', () => {
   })
 
   it('has the color in which the layer shows its selection', () => {
-    project.activeLayer.selectedColor = 'red'
+    project.activeLayer.data.selectionColor = 'red'
     mount()
     const box = root.querySelector('.transform-box')!
     expect(getComputedStyle(box).outlineColor).toBe('rgb(255, 0, 0)')

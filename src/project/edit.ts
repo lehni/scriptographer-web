@@ -254,11 +254,11 @@ export function getSelectionIn(project: Project, container: Item): Item[] {
   return getSelection(project).filter(item => item.isDescendant(container))
 }
 
-// Returns the color in which the item's layer shows its selection, if it has
-// one of its own.
-export function getSelectionColor(item: Item) {
+// Returns the color in which the item's layer shows its selection, see
+// Project#colorLayers().
+export function getSelectionColor(item: Item): string | undefined {
   const layer = item instanceof Layer ? item : item.layer
-  return layer?.selectedColor?.toCss(true)
+  return layer?.data.selectionColor
 }
 
 // Moves the items into the given layer or group, at its top, or above or

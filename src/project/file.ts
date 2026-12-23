@@ -26,26 +26,31 @@ export function loadProject(project: Project, bytes: Uint8Array) {
   const isRecords = !!file.nodes
   const layers: Node[] = isRecords ? getRecordNodes(file) : file.layers
   const contents = new Map<Item, string>()
-  const load = ([content, children]: Node, parent?: Item) => {
-    // Layers import into themselves, as Project#importJson() would import
-    // them into the active layer while that is empty:
-    const item = parent
-      ? parent.addChild(project.importJson(content) as Item)!
-      : project.addLayer(new Layer({ insert: false }))!.importJson(content)!
+  const load = ([content, children]: Node, parent: Item) => {
+    const item = parent.addChild(project.importJson(content) as Item)!
     // Definitions, in a dictionary before the item, import as new ones,
     // which export with other ids:
     if (!isRecords && !Array.isArray(content[0])) {
       contents.set(item, JSON.stringify(content))
     }
+    loadChildren(children, item)
+  }
+  const loadChildren = (children: Node[], parent: Item) => {
     for (const child of children) {
-      load(child, item)
+      load(child, parent)
     }
   }
   project.activate()
   project.clear()
-  for (const layer of layers) {
-    load(layer)
-  }
+  // Layers import into themselves, as Project#importJson() would import them
+  // into the active layer while that is empty:
+  const items = layers.map(([content]) =>
+    project.addLayer(new Layer({ insert: false }))!.importJson(content)!
+  )
+  // Before they hold items, and once all are there to tell which colors they
+  // use. Files of before have none:
+  project.colorLayers()
+  layers.forEach(([, children], index) => loadChildren(children, items[index]))
   project.adopt(contents)
 }
 

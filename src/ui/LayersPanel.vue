@@ -100,7 +100,7 @@
             title="Select"
             draggable="true"
             @click.stop="select(row.item, $event)"
-            @dragstart.stop="onDragSelection(row.item)"
+            @dragstart.stop="onDragSelection(row.item, $event)"
           />
         </li>
       </template>
@@ -159,6 +159,10 @@ const dragged = shallowRef<Item[]>([])
 // Whether they are dragged by the mark of their selection, which only takes
 // them to other layers, and not to another place in the tree:
 let isSelectionDragged = false
+// A transparent pixel, loaded before a drag needs it:
+const noImage = new Image()
+noImage.src =
+  'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7'
 const dropTarget = shallowRef<Item | null>(null)
 const dropAt = shallowRef<'above' | 'below' | 'into'>('above')
 
@@ -285,7 +289,9 @@ function getDragged(item: Item) {
     : [item]
 }
 
-function onDragSelection(item: Item) {
+function onDragSelection(item: Item, event: DragEvent) {
+  // The mark stays where it is, and only the layer to drop into shows:
+  event.dataTransfer!.setDragImage(noImage, 0, 0)
   const items = getSelectionIn(project, item)
   dragged.value = items.length ? items : [item]
   isSelectionDragged = true

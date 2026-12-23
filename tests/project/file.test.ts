@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { CompoundPath, Group, Layer, PaperScope, Path } from 'paper/hosted'
 import type { Color } from 'paper/hosted'
+import { getSelectionColor } from '../../src/project/edit.ts'
 import { loadProject, serializeProject } from '../../src/project/file.ts'
 import { Project } from '../../src/project/Project.ts'
 
@@ -77,6 +78,49 @@ describe('file', () => {
     const loaded = reload()
     expect(loaded.layers.map(layer => layer.children!.length)).toEqual([
       0, 1, 0, 0
+    ])
+  })
+
+  it('gives the layers of files without colors their own', () => {
+    const layer = '[["Layer",{"applyMatrix":true}],[]]'
+    const loaded = createProject()
+    loadProject(
+      loaded,
+      new TextEncoder().encode(`{"version":2,"layers":[${layer},${layer}]}`)
+    )
+    const getColors = (project: Project) =>
+      project.layers.map(getSelectionColor)
+    const [first, second] = getColors(loaded)
+    expect(first).toBe('#009dec')
+    expect(second).toBeDefined()
+    expect(second).not.toBe(first)
+    // That is no step, and stays when it is saved:
+    expect(loaded.commit('Nothing')).toBe(false)
+    expect(loaded.undo()).toBe(false)
+    project = loaded
+    expect(getColors(reload())).toEqual([first, second])
+  })
+
+  it('keeps the colors of layers that hold items', () => {
+    const [first] = project.layers
+    const second = new Layer()
+    project.commit('New Layer')
+    const path = Path.rectangle([0, 0], [10, 10])
+    project.commit('Draw')
+    const colors = [first, second].map(getSelectionColor)
+    // The items have none of their own, to take that of the layer they are in:
+    expect(path.selectedColor).toBeFalsy()
+    // Also not when they come with their layer:
+    const third = new Layer()
+    const other = Path.rectangle([0, 0], [10, 10])
+    project.commit('Both')
+    expect(other.selectedColor).toBeFalsy()
+    first.bringToFront()
+    project.commit('Arrange')
+    expect(reload().layers.map(getSelectionColor)).toEqual([
+      colors[1],
+      getSelectionColor(third),
+      colors[0]
     ])
   })
 
