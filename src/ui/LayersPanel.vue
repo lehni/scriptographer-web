@@ -403,8 +403,13 @@ li:hover {
   font-weight: 600;
 }
 
-.layer.active .kind {
-  color: var(--accent);
+/* Where new items go, in the layer's own color: */
+.layer.active {
+  background: color-mix(in srgb, var(--selection) 22%, transparent);
+}
+
+.layer.active .name {
+  color: var(--text);
 }
 
 .picked {

@@ -178,6 +178,28 @@ describe('LayersPanel', () => {
     expect(getNames()[1]).toEqual(['d', 'a'])
   })
 
+  it('marks the layer that new items go into, in its color', async () => {
+    scope.activate()
+    const project = new Project(document.createElement('canvas'))
+    const layer = project.activeLayer
+    new Layer()
+    project.commit('New Layer')
+    app = createApp(() => h(LayersPanel, { project }))
+    app.mount(root)
+    const [added, first] = root.querySelectorAll<HTMLElement>('li.layer')
+    const getBackgrounds = () =>
+      [added, first].map(row => getComputedStyle(row).backgroundColor)
+    const none = 'rgba(0, 0, 0, 0)'
+    const [marked, unmarked] = getBackgrounds()
+    expect(marked).not.toBe(none)
+    expect(unmarked).toBe(none)
+    first.click()
+    await nextTick()
+    expect(project.activeLayer).toBe(layer)
+    expect(getBackgrounds()[0]).toBe(none)
+    expect([none, marked]).not.toContain(getBackgrounds()[1])
+  })
+
   it('moves each level in by the same step, with or without a triangle', () => {
     scope.activate()
     const project = new Project(document.createElement('canvas'))
