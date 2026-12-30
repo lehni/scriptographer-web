@@ -1,11 +1,17 @@
 // A tool: drag to draw an ellipse, with Shift a circle, with Alt from its
-// center. It takes the style of new items, which the Design tab shows.
+// center. It takes the style of new items, which the Properties panel shows.
 
 var path
+
+function onActivate() {
+  tool.cursor = 'crosshair'
+}
 
 function onMouseDrag(event) {
   if (path) {
     path.remove()
+  } else {
+    project.deselectAll()
   }
   var size = event.point - event.downPoint
   if (event.modifiers.shift) {
@@ -17,6 +23,7 @@ function onMouseDrag(event) {
       ? new Rectangle(event.downPoint - size, event.downPoint + size)
       : new Rectangle(event.downPoint, event.downPoint + size)
   )
+  path.selected = true
 }
 
 function onMouseUp() {

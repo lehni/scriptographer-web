@@ -1,13 +1,20 @@
 // A tool: drag to draw a rectangle, with Shift a square, with Alt from its
-// center. It takes the style of new items, which the Design tab shows.
+// center. It takes the style of new items, which the Properties panel shows.
 
 var path
+
+function onActivate() {
+  tool.cursor = 'crosshair'
+}
 
 function onMouseDrag(event) {
   if (path) {
     path.remove()
+  } else {
+    project.deselectAll()
   }
   path = Path.rectangle(getRectangle(event))
+  path.selected = true
 }
 
 function onMouseUp() {

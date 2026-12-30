@@ -7,8 +7,12 @@ import type { Core } from '../../src/scripts/core.ts'
 import { createNatives } from '../../src/scripts/natives.ts'
 import { ScriptRunner } from '../../src/scripts/ScriptRunner.ts'
 import directSelect from '../../src/scripts/tools/Direct Select.js?raw'
+import ellipse from '../../src/scripts/tools/Ellipse.js?raw'
+import line from '../../src/scripts/tools/Line.js?raw'
 import pen from '../../src/scripts/tools/Pen.js?raw'
+import rectangle from '../../src/scripts/tools/Rectangle.js?raw'
 import select from '../../src/scripts/tools/Select.js?raw'
+import text from '../../src/scripts/tools/Text.js?raw'
 import { BrowserStorage } from '../../src/storage/BrowserStorage.ts'
 
 type Modifiers = { shift?: boolean; alt?: boolean }
@@ -527,5 +531,35 @@ describe('Pen.js', () => {
     click([50, 50])
     click([100, 50])
     expect(describePath(getPath())).toBe('50,50 | 100,50')
+  })
+})
+
+describe('Shape and Text tools', () => {
+  it('sets crosshair cursor on shape tools and text cursor on Text', async () => {
+    await run('Rectangle.js', rectangle)
+    expect(runner.cursor.value).toBe('crosshair')
+    await run('Ellipse.js', ellipse)
+    expect(runner.cursor.value).toBe('crosshair')
+    await run('Line.js', line)
+    expect(runner.cursor.value).toBe('crosshair')
+    await run('Text.js', text)
+    expect(runner.cursor.value).toBe('text')
+  })
+
+  it('selects newly drawn shapes and supports Alt from center on Line', async () => {
+    const prior = Path.rectangle([0, 0], [10, 10])
+    prior.selected = true
+    await run('Rectangle.js', rectangle)
+    drag([20, 20], [60, 50])
+    expect(prior.selected).toBe(false)
+    expect(project.selectedItems).toEqual([getPath()])
+    await run('Ellipse.js', ellipse)
+    drag([80, 20], [120, 60])
+    expect(project.selectedItems).toEqual([getPath()])
+    await run('Line.js', line)
+    drag([100, 100], [130, 100], { alt: true })
+    const drawn = getPath()
+    expect(project.selectedItems).toEqual([drawn])
+    expect(describePath(drawn)).toBe('70,100 | 130,100')
   })
 })
