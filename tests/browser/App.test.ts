@@ -91,7 +91,10 @@ it('undoes the last step while a script animates', async () => {
   expect(getOutput()).toMatch(/\n1\n$/)
 })
 
-it('adds the artboards as a tab to panels arranged before', async () => {
+it.each([
+  ['a tab', []],
+  ['hidden', ['layers']]
+])('adds the artboards to stored panels as %s', async (_, hidden) => {
   const storage = new BrowserStorage()
   const stored = await storage.getSetting('layout')
   const createStack = (panel: string) => ({
@@ -106,25 +109,33 @@ it('adds the artboards as a tab to panels arranged before', async () => {
       bottom: { size: 200, stacks: [createStack('console')] }
     },
     floating: [],
-    hidden: []
+    hidden
   })
   await mount()
   const getTab = (title: string) =>
     [...document.querySelectorAll<HTMLElement>('header.tabs button')].find(
       ({ textContent }) => textContent!.trim() === title
     )!
-  expect(getTab('Layers').parentElement).toBe(getTab('Artboards').parentElement)
-  expect(getTab('Layers').className).toContain('active')
-  getTab('Artboards').click()
-  await waitFor(() => !!document.querySelector('.artboards-panel'))
-  const getRows = () => document.querySelectorAll('.artboards-panel li').length
-  const count = getRows()
-  document.querySelector<HTMLElement>('[title="New artboard"]')!.click()
-  await waitFor(() => getRows() === count + 1)
-  document
-    .querySelector<HTMLElement>('[title="Delete the active artboard"]')!
-    .click()
-  await waitFor(() => getRows() === count)
+  if (hidden.length) {
+    expect(getTab('Properties')).toBeTruthy()
+    expect(getTab('Artboards')).toBe(undefined)
+  } else {
+    expect(getTab('Layers').parentElement).toBe(
+      getTab('Artboards').parentElement
+    )
+    expect(getTab('Layers').className).toContain('active')
+    getTab('Artboards').click()
+    await waitFor(() => !!document.querySelector('.artboards-panel'))
+    const getRows = () =>
+      document.querySelectorAll('.artboards-panel li').length
+    const count = getRows()
+    document.querySelector<HTMLElement>('[title="New artboard"]')!.click()
+    await waitFor(() => getRows() === count + 1)
+    document
+      .querySelector<HTMLElement>('[title="Delete the active artboard"]')!
+      .click()
+    await waitFor(() => getRows() === count)
+  }
   app!.unmount()
   app = null
   await storage.setSetting('layout', stored)

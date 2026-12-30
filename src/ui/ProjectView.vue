@@ -22,7 +22,6 @@
     <template v-if="artboards.length > 1">
       <span
         v-for="{ id, name, left, top, width } in artboards"
-        ref="names"
         :key="id"
         :data-id="id"
         class="artboard-name"
@@ -150,7 +149,6 @@ const emit = defineEmits<{ load: [project: Project] }>()
 
 const container = useTemplateRef('container')
 const canvas = useTemplateRef('canvas')
-const names = useTemplateRef<HTMLElement[]>('names')
 const zoomPan = shallowRef<ReturnType<typeof useZoomPan>>()
 let project: Project
 
@@ -529,10 +527,12 @@ function save() {
 
 onBeforeUnmount(() => clearTimeout(saveTimer!))
 
-// Activates the artboard whose name is pressed, or else the one at the point.
-// The names leave the press to the canvas, to draw and pan across them.
+// Activates the artboard whose name is pressed, the upper one where they
+// overlap, or else the one at the point. The names leave the press to the
+// canvas, to draw and pan across them.
 function activateAt({ clientX, clientY, offsetX, offsetY }: PointerEvent) {
-  const name = names.value?.find(element => {
+  const names = container.value!.querySelectorAll<HTMLElement>('.artboard-name')
+  const name = [...names].findLast(element => {
     const { left, top, right, bottom } = element.getBoundingClientRect()
     return (
       clientX >= left &&

@@ -83,7 +83,7 @@ describe('ArtboardsPanel', () => {
         .dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))
       await nextTick()
       const input = first.querySelector('input')!
-      input.focus()
+      expect(document.activeElement).toBe(input)
       input.value = value
       input.dispatchEvent(new KeyboardEvent('keydown', { key }))
       await nextTick()
@@ -102,33 +102,61 @@ describe('ArtboardsPanel', () => {
     panel.value!.add()
     panel.value!.add()
     await nextTick()
-    const drag = async (from: number, to: number, isBelow: boolean) => {
+    const list = root.querySelector('ul')!
+    list.style.paddingBottom = '40px'
+    const fire = (
+      target: Element,
+      type: string,
+      init?: { clientY?: number; relatedTarget?: Element }
+    ) =>
+      target.dispatchEvent(
+        new DragEvent(type, { bubbles: true, cancelable: true, ...init })
+      )
+    // Where the line shows, as the row and its side:
+    const getLine = async () => {
+      await nextTick()
+      const index = getRows().findIndex(({ className }) =>
+        /drop-/.test(className)
+      )
+      const [side] = getRows()[index]?.className.match(/drop-\w+/) ?? []
+      return side ? `${index} ${side}` : null
+    }
+    // Drags a row to where another has its upper or lower half, and tells
+    // where the line was and what the order is then:
+    const drag = async (from: number, to: number, at: number) => {
       const rows = getRows()
       const { top, height } = rows[to].getBoundingClientRect()
-      const fire = (row: Element, type: string) =>
-        row.dispatchEvent(
-          new DragEvent(type, {
-            bubbles: true,
-            cancelable: true,
-            clientY: top + height * (isBelow ? 0.75 : 0.25)
-          })
-        )
+      const clientY = top + height * at
+      // Below the last row, that is the list itself:
+      const target = at > 1 ? list : rows[to]
       fire(rows[from], 'dragstart')
-      fire(rows[to], 'dragover')
-      fire(rows[to], 'drop')
+      fire(target, 'dragover', { clientY })
+      const line = await getLine()
+      fire(target, 'drop', { clientY })
       fire(rows[from], 'dragend')
-      await nextTick()
-      return project.sheets.list.map(({ id }) => id).join('')
+      expect(await getLine()).toBe(null)
+      return [line, project.sheets.list.map(({ id }) => id).join('')]
     }
-    expect(await drag(0, 1, true)).toBe('213')
-    expect(await drag(0, 2, true)).toBe('132')
-    expect(await drag(2, 0, false)).toBe('213')
+    expect(await drag(0, 1, 0.75)).toEqual(['2 drop-above', '213'])
+    expect(await drag(0, 2, 0.75)).toEqual(['2 drop-below', '132'])
+    expect(await drag(2, 0, 0.25)).toEqual(['0 drop-above', '213'])
+    expect(await drag(0, 2, 2)).toEqual(['2 drop-below', '132'])
     expect(project.history.undoLabel).toBe('Reorder Artboards')
-    // Where it is already, that is no step:
-    const { length } = getRows()
     project.undo()
-    expect(await drag(1, 0, true)).toBe('132')
+    await nextTick()
+    // Around itself, it stays where it is, which is no step:
+    expect(await drag(1, 0, 0.75)).toEqual([null, '213'])
+    expect(await drag(1, 1, 0.75)).toEqual([null, '213'])
     expect(project.history.canRedo).toBe(true)
-    expect(getRows().length).toBe(length)
+    // The line goes with the pointer, but not for what is in the list:
+    const [first, , last] = getRows()
+    const { bottom } = last.getBoundingClientRect()
+    fire(first, 'dragstart')
+    fire(last, 'dragover', { clientY: bottom - 1 })
+    fire(last, 'dragleave', { relatedTarget: last.firstElementChild! })
+    expect(await getLine()).toBe('2 drop-below')
+    fire(last, 'dragleave', { relatedTarget: document.body })
+    expect(await getLine()).toBe(null)
+    fire(first, 'dragend')
   })
 })

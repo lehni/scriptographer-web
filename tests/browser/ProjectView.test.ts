@@ -201,20 +201,31 @@ describe('ProjectView', () => {
     await nextTick()
     expect(getNames()).toEqual(['Artboard 1*', 'Card'])
     // The press goes to the canvas, which tools can draw on there, too:
-    const name = root.querySelectorAll('.artboard-name')[1]
-    const { left, top } = name.getBoundingClientRect()
-    const canvas = document.elementFromPoint(left + 5, top + 5)!
-    expect(canvas.tagName).toBe('CANVAS')
-    canvas.dispatchEvent(
-      new PointerEvent('pointerdown', {
-        isPrimary: true,
-        clientX: left + 5,
-        clientY: top + 5,
-        bubbles: true
-      })
-    )
+    const pressName = async (index: number) => {
+      const name = root.querySelectorAll('.artboard-name')[index]
+      const { left, top } = name.getBoundingClientRect()
+      const init = { clientX: left + 5, clientY: top + 5 }
+      const canvas = document.elementFromPoint(init.clientX, init.clientY)!
+      expect(canvas.tagName).toBe('CANVAS')
+      canvas.dispatchEvent(
+        new PointerEvent('pointerdown', {
+          ...init,
+          isPrimary: true,
+          bubbles: true
+        })
+      )
+      await nextTick()
+      return getNames()
+    }
+    expect(await pressName(1)).toEqual(['Artboard 1', 'Card*'])
+    expect(await pressName(0)).toEqual(['Artboard 1*', 'Card'])
+    // Where names overlap, the upper one is pressed, also after reordering:
+    project.sheets.set(id, { bounds: project.sheets.get(1).bounds })
     await nextTick()
-    expect(getNames()).toEqual(['Artboard 1', 'Card*'])
+    expect(await pressName(0)).toEqual(['Artboard 1', 'Card*'])
+    project.sheets.move(id, 0)
+    await nextTick()
+    expect(await pressName(0)).toEqual(['Card', 'Artboard 1*'])
   })
 
   it('activates the artboard that is pressed, but not on panning', async () => {

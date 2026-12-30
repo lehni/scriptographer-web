@@ -438,8 +438,11 @@ Promise.all([
     for (const [id, { side, nextTo }] of Object.entries(shellPanels)) {
       if (!findStack(layout, id)) {
         if (nextTo) {
-          // Behind the panel in front, which stays there:
+          // Behind the panel in front, which stays there, or hidden with it:
           findStack(layout, nextTo)!.panels.push(id)
+          if (layout.hidden.includes(nextTo)) {
+            layout.hidden.push(id)
+          }
         } else {
           movePanel(layout, id, { side })
         }

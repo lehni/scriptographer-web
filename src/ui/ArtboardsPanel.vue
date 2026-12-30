@@ -1,6 +1,10 @@
 <template>
   <section class="artboards-panel">
-    <ul>
+    <ul
+      @dragover.prevent="onDragOver"
+      @dragleave="onDragLeave"
+      @drop.prevent="onDrop"
+    >
       <li
         v-for="({ id, name, bounds }, index) in sheets.list"
         :key="id"
@@ -13,8 +17,6 @@
         @click="sheets.activate(id)"
         @dblclick="emit('fit')"
         @dragstart="dragged = id"
-        @dragover.prevent="onDragOver(index, $event)"
-        @drop.prevent="onDrop"
         @dragend="stopDrag"
       >
         <span class="index">{{ index + 1 }}</span>
@@ -87,12 +89,24 @@ function rename(id: number, event: Event) {
   }
 }
 
-function onDragOver(index: number, event: DragEvent) {
-  if (dragged.value !== null) {
-    const { top, height } = (
-      event.currentTarget as Element
-    ).getBoundingClientRect()
-    dropIndex.value = event.clientY < top + height / 2 ? index : index + 1
+// Below the last row, artboards drop at the end:
+function onDragOver({ currentTarget, clientY }: DragEvent) {
+  const { list } = sheets.value
+  const from = list.findIndex(({ id }) => id === dragged.value)
+  if (from >= 0) {
+    const row = [...(currentTarget as Element).children].findIndex(child => {
+      const { top, height } = child.getBoundingClientRect()
+      return clientY < top + height / 2
+    })
+    const index = row < 0 ? list.length : row
+    // Around itself, it stays where it is:
+    dropIndex.value = index === from || index === from + 1 ? null : index
+  }
+}
+
+function onDragLeave({ currentTarget, relatedTarget }: DragEvent) {
+  if (!(currentTarget as Element).contains(relatedTarget as Node | null)) {
+    dropIndex.value = null
   }
 }
 
