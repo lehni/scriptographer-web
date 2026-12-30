@@ -263,6 +263,52 @@ describe('ProjectView', () => {
     expect([image.width, image.height]).toEqual([16384, 100])
   })
 
+  it('names exported files after the artboard if there are several', async () => {
+    const project = await mount()
+    const names: string[] = []
+    // Stands in for the browser's download, which leaves no trace in the page:
+    const { click } = HTMLAnchorElement.prototype
+    HTMLAnchorElement.prototype.click = function () {
+      names.push(this.download)
+    }
+    try {
+      const { exportSVG, exportPNG } = view.value!
+      exportSVG()
+      project.sheets.add({
+        name: 'Poster',
+        bounds: { x: 820, y: 0, width: 20, height: 20 }
+      })
+      exportSVG()
+      project.sheets.activate(2)
+      await exportPNG()
+    } finally {
+      HTMLAnchorElement.prototype.click = click
+    }
+    expect(names).toEqual([
+      'Test.json.svg',
+      'Test.json – Artboard 1.svg',
+      'Test.json – Poster.png'
+    ])
+  })
+
+  it('fits all artboards, also as it opens', async () => {
+    const saved = await mount()
+    saved.sheets.add({
+      name: '',
+      bounds: { x: 2000, y: 0, width: 800, height: 600 }
+    })
+    saved.commit('Add Artboard')
+    const file = serializeProject(saved)
+    app.unmount()
+    const project = await mount(file)
+    const { bounds } = project.view!
+    expect(bounds.contains(new Rectangle(0, 0, 2800, 600))).toBe(true)
+    press('1', { code: 'Digit1', shiftKey: true })
+    expect(project.view!.center.x).toBeCloseTo(400)
+    press('º', { code: 'Digit0', altKey: true, metaKey: true })
+    expect(project.view!.center.x).toBeCloseTo(1400)
+  })
+
   it('selects all points with ⌘A for a tool that works on them', async () => {
     const project = await mount(undefined, true)
     const path = Path.rectangle({ point: [0, 0], size: [10, 10] })
@@ -302,7 +348,12 @@ describe('ProjectView', () => {
       view.value!.commands.flatMap(({ label, isEnabled }) =>
         !isEnabled || isEnabled() ? [label] : []
       )
-    expect(getEnabled()).toEqual(['Select All', 'Zoom to Fit', 'Actual Size'])
+    expect(getEnabled()).toEqual([
+      'Select All',
+      'Zoom to Fit',
+      'Fit All',
+      'Actual Size'
+    ])
     const path = Path.rectangle({ point: [0, 0], size: [10, 10] })
     path.selected = true
     project.commit('Draw')
@@ -320,6 +371,7 @@ describe('ProjectView', () => {
       'Lock',
       'Hide',
       'Zoom to Fit',
+      'Fit All',
       'Actual Size'
     ]
     expect(getEnabled()).toEqual(selected)

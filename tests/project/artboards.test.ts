@@ -140,6 +140,27 @@ describe('Artboards', () => {
     expect(sheets.active.id).toBe(second.id)
   })
 
+  it('moves artboards in the list, as a step', () => {
+    const { sheets } = project
+    sheets.add({ name: 'B', bounds })
+    const { id } = sheets.add({ name: 'C', bounds })
+    project.commit('Add')
+    sheets.activate(id)
+    sheets.move(id, 0)
+    expect(getNames()).toEqual(['C', 'Artboard 1', 'B'])
+    sheets.move(id, 2)
+    expect(getNames()).toEqual(['Artboard 1', 'C', 'B'])
+    sheets.move(id, 3)
+    // Back at the end, where it was:
+    expect(project.commit('Nothing')).toBe(false)
+    sheets.move(1, 2)
+    expect(getNames()).toEqual(['B', 'Artboard 1', 'C'])
+    expect(sheets.active.id).toBe(id)
+    expect(project.commit('Reorder')).toBe(true)
+    project.undo()
+    expect(getNames()).toEqual(['Artboard 1', 'B', 'C'])
+  })
+
   it('keeps what changed since on undoing a step without artboards', () => {
     const path = Path.line([0, 0], [10, 10])
     project.commit('Draw')

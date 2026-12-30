@@ -258,17 +258,20 @@ is alone in its stack is plain text; only tabs to choose from are framed. */
 
 /* Lists: rows of 26px, 6px inside the panel. */
 #app .scripts-panel ul,
+#app .artboards-panel ul,
 #app .layers-panel ul {
   padding: 6px;
 }
 
 #app .scripts-panel li,
+#app .artboards-panel li,
 #app .layers-panel li {
   height: 26px;
   padding-right: 4px;
 }
 
-#app .scripts-panel li {
+#app .scripts-panel li,
+#app .artboards-panel li {
   padding-left: 6px;
 }
 
@@ -279,12 +282,19 @@ is alone in its stack is plain text; only tabs to choose from are framed. */
 
 /* What is selected is ink, with light text: */
 #app .scripts-panel li.selected,
+#app .artboards-panel li.active,
 #app .layers-panel li.picked {
   background: var(--ink);
   color: var(--accent-text);
 }
 
+/* A name being edited is in a field, with its own background: */
+#app li input.name {
+  color: var(--text);
+}
+
 #app .scripts-panel li.selected :is(.kind, .action, .startup),
+#app .artboards-panel li.active :is(.index, .size),
 #app .layers-panel li.picked :is(.kind, .toggle, .name:not(.given)) {
   color: rgb(255 255 255 / 0.72);
 }

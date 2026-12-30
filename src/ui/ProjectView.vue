@@ -262,7 +262,7 @@ onMounted(() => {
   )
   // For what shows of the project as it opens, such as its selection:
   version.value++
-  fit()
+  fitAll()
   emit('load', project)
 })
 
@@ -417,6 +417,7 @@ const menus = {
   view: [
     [
       { label: 'Zoom to Fit', icon: 'zoom', keys: '⇧1', run: fit },
+      { label: 'Fit All', icon: 'zoom', keys: '⌥⌘0', run: fitAll },
       {
         label: 'Actual Size',
         icon: 'zoom',
@@ -524,6 +525,13 @@ function fit() {
   zoomPan.value!.fit(artboard.value)
 }
 
+function fitAll() {
+  const [first, ...others] = project.sheets.list.map(
+    ({ bounds }) => new Rectangle(bounds)
+  )
+  zoomPan.value!.fit(others.reduce((all, bounds) => all.unite(bounds), first))
+}
+
 function zoomStep(direction: 1 | -1) {
   zoomPan.value!.step(direction)
 }
@@ -540,10 +548,17 @@ function getSVG(bounds = artboard.value) {
   return project.exportSvg({ asString: true, bounds }) as string
 }
 
+// With several artboards, files are named after the one that they show, too:
+function getExportName(extension: string) {
+  const { list, active } = project.sheets
+  const names = [getFileName(url), ...(list.length > 1 ? [active.name] : [])]
+  return `${names.join(' – ')}.${extension}`
+}
+
 function exportSVG() {
   downloadFile(
     new Blob([getSVG()], { type: 'image/svg+xml' }),
-    `${getFileName(url)}.svg`
+    getExportName('svg')
   )
 }
 
@@ -571,7 +586,7 @@ async function getPNG(scale: number, bounds = artboard.value) {
 
 // At twice the size, for screens that have twice the pixels:
 async function exportPNG() {
-  downloadFile(await getPNG(2), `${getFileName(url)}.png`)
+  downloadFile(await getPNG(2), getExportName('png'))
 }
 
 const zoom = computed(() => zoomPan.value?.zoom.value ?? 1)

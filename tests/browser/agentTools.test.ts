@@ -51,7 +51,6 @@ describe('the tools of an agent', () => {
     })
     tools = createTools({
       getProject: () => project,
-      getArtboard: () => new Rectangle(0, 0, 800, 600),
       getLines: () => output.lines.value,
       evaluate(code) {
         output.echo(code)
@@ -130,10 +129,15 @@ describe('the tools of an agent', () => {
     const group = new Group([Path.line([0, 0], [10, 0])])
     group.locked = true
     path.selected = true
+    project.sheets.add({
+      name: 'Poster',
+      bounds: { x: 820, y: 0, width: 595, height: 842 }
+    })
     project.commit('Draw')
     expect((await call('get_document')).text).toBe(
       [
-        'Artboard at 0 0 800 600',
+        'Artboard "Artboard 1", at 0 0 800 600, active',
+        'Artboard "Poster", at 820 0 595 842',
         `Layer #${project.activeLayer.id}, at 0 0 110 70`,
         `  Path #${
           path.id

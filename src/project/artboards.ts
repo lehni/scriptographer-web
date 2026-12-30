@@ -114,6 +114,18 @@ export class Artboards {
     )
   }
 
+  // Moves an artboard in the list to before the one at the given index, or to
+  // the end.
+  move(id: number, index: number) {
+    const artboard = this.get(id)
+    const isOther = (entry: Artboard) => entry !== artboard
+    this.list = [
+      ...this.list.slice(0, index).filter(isOther),
+      artboard,
+      ...this.list.slice(index).filter(isOther)
+    ]
+  }
+
   remove(id: number) {
     const artboard = this.get(id)
     if (this.list.length > 1) {

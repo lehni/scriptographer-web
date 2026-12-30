@@ -1,4 +1,5 @@
 import type { Item, Rectangle } from 'paper/hosted'
+import type { Bounds } from '../project/artboards.ts'
 import type { Project } from '../project/Project.ts'
 import { getSelection } from '../project/edit.ts'
 import type { Line } from '../scripts/Console.ts'
@@ -27,12 +28,10 @@ export type Tool = {
 // What the tools work on, as the app has it at the time of a call:
 export type AgentHost = {
   getProject(): Project
-  // Where the document's page lies, in points:
-  getArtboard(): Rectangle
   getLines(): readonly Line[]
   evaluate(code: string): Promise<void>
+  // Of the active artboard, and the picture also of other bounds:
   getSVG(): string
-  // Of the artboard, unless bounds are given:
   getPNG(scale: number, bounds?: Rectangle): Promise<Blob>
   getScripts(): string[]
   readScript(url: string): string | null
@@ -70,7 +69,9 @@ export function createTools(host: AgentHost): Tool[] {
       name: 'run_script',
       description: (
         'Runs PaperScript (JavaScript with the Paper.js 1.0 API in scope, ' +
-        'e.g. Path, Point, project) in the open document. What it changes ' +
+        'e.g. Path, Point, project) in the open document, whose artboards ' +
+        'are project.artboards, with project.activeArtboard and ' +
+        'project.addArtboard({ name, bounds }). What it changes ' +
         'is one undo step, also if it fails halfway. New items have the ' +
         "person's current fill and stroke unless the code sets them. " +
         'Returns what it printed with print() or console.log().'
@@ -99,9 +100,9 @@ export function createTools(host: AgentHost): Tool[] {
     {
       name: 'get_document',
       description: (
-        'Reads the open document: an outline of its artboard, and of its ' +
+        'Reads the open document: an outline of its artboards, and of its ' +
         'layers and items with ids, bounds (x y width height), colors and ' +
-        'the selection, or all of it as SVG or as ' +
+        'the selection, or its active artboard as SVG, or all of it as ' +
         "Paper.js's JSON. With `selected`, only what is selected."
       ),
       inputSchema: {
@@ -123,7 +124,7 @@ export function createTools(host: AgentHost): Tool[] {
             )
             return selected
               ? outline
-              : `Artboard at ${getBounds(host.getArtboard())}\n${outline}`
+              : `${getArtboards(project)}\n${outline}`
           },
           svg: () =>
             selected
@@ -147,7 +148,7 @@ export function createTools(host: AgentHost): Tool[] {
       name: 'get_picture',
       description: (
         'Shows the open document as an image, at its size in points times ' +
-        '`scale`: its artboard, the part that the person sees in the ' +
+        '`scale`: its active artboard, the part that the person sees in the ' +
         'view, or the part where the selected items are, with all that ' +
         'is there.'
       ),
@@ -282,6 +283,18 @@ function createText(text: string): Content {
   return { type: 'text', text }
 }
 
+function getArtboards({ sheets: { list, active } }: Project) {
+  return list
+    .map(artboard =>
+      [
+        `Artboard "${artboard.name}"`,
+        `at ${getBounds(artboard.bounds)}`,
+        ...(artboard === active ? ['active'] : [])
+      ].join(', ')
+    )
+    .join('\n')
+}
+
 // The given items and what they hold, one per line.
 function getOutline(items: Item[], selected: Set<Item>) {
   const lines: string[] = []
@@ -324,6 +337,6 @@ function getOutline(items: Item[], selected: Set<Item>) {
   return lines.join('\n') || 'Nothing.'
 }
 
-function getBounds({ x, y, width, height }: Rectangle) {
+function getBounds({ x, y, width, height }: Bounds) {
   return [x, y, width, height].map(Math.round).join(' ')
 }

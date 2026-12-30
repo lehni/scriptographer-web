@@ -93,6 +93,23 @@
             <Icon name="delete" :size="14" />
           </button>
         </template>
+        <template v-else-if="id === 'artboards'">
+          <button
+            class="icon"
+            title="New artboard"
+            @click="artboardsPanel?.add()"
+          >
+            <Icon name="plus" />
+          </button>
+          <button
+            class="icon"
+            title="Delete the active artboard"
+            :disabled="!artboardsPanel?.canDelete"
+            @click="artboardsPanel?.remove()"
+          >
+            <Icon name="delete" :size="14" />
+          </button>
+        </template>
         <button
           v-else-if="id === 'scripts'"
           class="icon"
@@ -178,6 +195,12 @@
             v-else-if="id === 'layers'"
             ref="layersPanel"
             :project="project"
+          />
+          <ArtboardsPanel
+            v-else-if="id === 'artboards'"
+            ref="artboardsPanel"
+            :project="project"
+            @fit="view!.fit()"
           />
         </template>
         <PaletteView
@@ -271,6 +294,7 @@ import { BrowserStorage } from './storage/BrowserStorage.ts'
 import { builtInDirectory, projectsDirectory } from './storage/Storage.ts'
 import AppMenu from './ui/AppMenu.vue'
 import type { Menu } from './ui/AppMenu.vue'
+import ArtboardsPanel from './ui/ArtboardsPanel.vue'
 import CommandPalette from './ui/CommandPalette.vue'
 import { isEnabled, isPressed } from './ui/CommandPalette.vue'
 import type { Command } from './ui/CommandPalette.vue'
@@ -352,13 +376,18 @@ const question = shallowRef<{
   components: Component[]
   resolve(values: Record<string, unknown> | null): void
 }>()
-// The shell's own panels, and the sides they start on:
-const shellPanels: Record<string, { title: string; side: Side }> = {
+// The shell's own panels, and the sides they start on, or the panel that they
+// start as a tab next to:
+const shellPanels: Record<
+  string,
+  { title: string; side: Side; nextTo?: string }
+> = {
   scripts: { title: 'Scripts', side: 'left' },
   editor: { title: 'Editor', side: 'left' },
   console: { title: 'Console', side: 'left' },
   properties: { title: 'Properties', side: 'right' },
-  layers: { title: 'Layers', side: 'right' }
+  layers: { title: 'Layers', side: 'right' },
+  artboards: { title: 'Artboards', side: 'right', nextTo: 'layers' }
 }
 const layout = reactive(createDefaultLayout())
 // The shell's panels, then the palettes of scripts, known by their script
@@ -393,6 +422,7 @@ const redoLabel = computed(() => {
 })
 const view = useTemplateRef('view')
 const layersPanel = useTemplateRef('layersPanel')
+const artboardsPanel = useTemplateRef('artboardsPanel')
 const scriptsPanel = useTemplateRef('scriptsPanel')
 const input = useTemplateRef('input')
 let core: Core
@@ -405,9 +435,14 @@ Promise.all([
   if (stored) {
     Object.assign(layout, stored as Layout)
     // Panels that are new since the layout was stored:
-    for (const [id, { side }] of Object.entries(shellPanels)) {
+    for (const [id, { side, nextTo }] of Object.entries(shellPanels)) {
       if (!findStack(layout, id)) {
-        movePanel(layout, id, { side })
+        if (nextTo) {
+          // Behind the panel in front, which stays there:
+          findStack(layout, nextTo)!.panels.push(id)
+        } else {
+          movePanel(layout, id, { side })
+        }
       }
     }
   }
@@ -574,7 +609,7 @@ function createDefaultLayout() {
   const layout = createLayout(
     {
       left: [['scripts'], ['editor'], ['console']],
-      right: [['properties'], ['layers']],
+      right: [['properties'], ['layers', 'artboards']],
       bottom: []
     },
     { left: 400, right: 264, bottom: 200 }
@@ -785,7 +820,6 @@ const {
       output.echo(code)
       await runner.value!.evaluate(code, agentURL)
     },
-    getArtboard: () => view.value!.artboard,
     getSVG: () => view.value!.getSVG(),
     getPNG: (scale, bounds) => view.value!.getPNG(scale, bounds),
     getScripts: () => scripts.urls.value,
