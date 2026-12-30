@@ -23,8 +23,15 @@
       <button title="Duplicate (⌘D)" @click="duplicate(project)">
         <Icon name="duplicate" :size="13" /> Duplicate
       </button>
-      <button title="Group (⌘G)" @click="group(project)">
+      <button
+        v-if="canGroup(selection)"
+        title="Group (⌘G)"
+        @click="group(project)"
+      >
         <Icon name="group" :size="13" /> Group
+      </button>
+      <button v-else title="Ungroup (⇧⌘G)" @click="ungroup(project)">
+        <Icon name="ungroup" :size="13" /> Ungroup
       </button>
       <button
         class="icon"
@@ -144,22 +151,17 @@ useEventListener(
   () => (pressed.value = null)
 )
 
-// The box of the selection, which keeps how it was rotated:
-const selectionBox = computed(() => {
+const selection = computed(() => {
   version.value
-  return project ? getBox(getSelection(project)) : null
+  return project ? getSelection(project) : []
 })
+
+// The box of the selection, which keeps how it was rotated:
+const selectionBox = computed(() => getBox(selection.value))
 
 // Another selection gets a box of its own, with its reference point back in
 // the middle:
-const selectionKey = computed(() => {
-  version.value
-  return project
-    ? getSelection(project)
-        .map(({ id }) => id)
-        .join()
-    : ''
-})
+const selectionKey = computed(() => selection.value.map(({ id }) => id).join())
 
 // Where the task bar shows, below the box of the selection, however it is
 // turned, but within the view. It follows where zoom and pan have taken the

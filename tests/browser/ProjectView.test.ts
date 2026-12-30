@@ -308,4 +308,29 @@ describe('ProjectView', () => {
     ).toBe(true)
     expect(project.view!.zoom).toBeGreaterThan(afterPlus)
   })
+
+  it('shows Ungroup in the task bar when a single group is selected', async () => {
+    const project = await mount()
+    const a = Path.rectangle({ point: [100, 100], size: [20, 20] })
+    const b = Path.rectangle({ point: [140, 100], size: [20, 20] })
+    a.selected = b.selected = true
+    project.commit('Draw')
+    await nextTick()
+    const getButtons = () =>
+      [...root.querySelectorAll<HTMLButtonElement>('.task-bar button')].map(
+        button => button.title
+      )
+    expect(getButtons()).toContain('Group (⌘G)')
+    expect(getButtons()).not.toContain('Ungroup (⇧⌘G)')
+    root.querySelector<HTMLButtonElement>('button[title="Group (⌘G)"]')!.click()
+    await nextTick()
+    expect(a.parent).toBeInstanceOf(Group)
+    expect(getButtons()).toContain('Ungroup (⇧⌘G)')
+    expect(getButtons()).not.toContain('Group (⌘G)')
+    root
+      .querySelector<HTMLButtonElement>('button[title="Ungroup (⇧⌘G)"]')!
+      .click()
+    await nextTick()
+    expect(a.parent).toBe(project.activeLayer)
+  })
 })
