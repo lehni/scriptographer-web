@@ -35,10 +35,16 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { onKeyStroke } from '@vueuse/core'
-import { Color } from 'paper/hosted'
+import { Color, Group } from 'paper/hosted'
+import type { Item, Style } from 'paper/hosted'
 import { getSelection } from '../project/edit.ts'
 import type { Project } from '../project/Project.ts'
-import { getStyle, getStyleTargets, mixed } from '../project/style.ts'
+import {
+  commitStyle,
+  getStyle,
+  getStyleTargets,
+  mixed
+} from '../project/style.ts'
 import { isEditing } from './dom.ts'
 import { useProjectState } from './useProjectState.ts'
 
@@ -67,6 +73,7 @@ const colors = computed(() => {
 
 onKeyStroke(
   event => (
+    !event.defaultPrevented &&
     !event.metaKey &&
     !event.ctrlKey &&
     !event.altKey &&
@@ -92,20 +99,22 @@ onKeyStroke(
   }
 )
 
-function commit(label: string) {
-  if (!project.commit(label)) {
-    project.emit('commit')
-  }
-}
-
-function swap() {
-  for (const target of getStyleTargets(project)) {
+function swapTarget(target: Item | Style) {
+  if (target instanceof Group) {
+    target.children!.forEach(swapTarget)
+  } else {
     const fill = target.fillColor?.clone() ?? null
     const stroke = target.strokeColor?.clone() ?? null
     target.fillColor = stroke
     target.strokeColor = fill
   }
-  commit('Swap Fill and Stroke')
+}
+
+function swap() {
+  const items = getSelection(project)
+  const targets = items.length ? items : [project.currentStyle]
+  targets.forEach(swapTarget)
+  commitStyle(project, 'Swap Fill and Stroke')
 }
 
 function reset() {
@@ -114,7 +123,7 @@ function reset() {
     target.strokeColor = new Color('black')
     target.strokeWidth = 1
   }
-  commit('Default Style')
+  commitStyle(project, 'Default Style')
 }
 
 function clearActive() {
@@ -122,7 +131,7 @@ function clearActive() {
   for (const target of getStyleTargets(project)) {
     target[key] = null
   }
-  commit(key === 'fillColor' ? 'Remove Fill' : 'Remove Stroke')
+  commitStyle(project, key === 'fillColor' ? 'Remove Fill' : 'Remove Stroke')
 }
 
 function show(color: Color | null | typeof mixed) {
@@ -131,8 +140,8 @@ function show(color: Color | null | typeof mixed) {
   } else if (!color) {
     return { isMixed: false, isNone: true, background: '', text: '' }
   } else {
-    const gradient = color.gradient
-    let background: string
+    const { gradient } = color
+    let paint: string
     if (gradient) {
       const list = gradient.stops
         .map(stop =>
@@ -141,22 +150,19 @@ function show(color: Color | null | typeof mixed) {
             : stop.color.toCss()
         )
         .join(', ')
-      const css = gradient.radial
+      paint = gradient.radial
         ? `radial-gradient(circle, ${list})`
         : `linear-gradient(90deg, ${list})`
-      const hasAlpha = (
-        color.alpha < 1 ||
-        gradient.stops.some(stop => stop.color.alpha < 1)
-      )
-      background = hasAlpha ? `${css}, ${checkerboard}` : css
     } else {
       const css = color.toCss()
-      background =
-        color.alpha < 1
-          ? `linear-gradient(${css}, ${css}), ${checkerboard}`
-          : css
+      paint = `linear-gradient(${css}, ${css})`
     }
-    return { isMixed: false, isNone: false, background, text: '' }
+    return {
+      isMixed: false,
+      isNone: false,
+      background: `${paint}, ${checkerboard}`,
+      text: ''
+    }
   }
 }
 </script>

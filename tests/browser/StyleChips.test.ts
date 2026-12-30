@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { createApp, h, nextTick } from 'vue'
 import type { App } from 'vue'
-import { Color, Path } from 'paper/hosted'
+import { Color, Group, Path } from 'paper/hosted'
 import { Project } from '../../src/project/Project.ts'
 import { scope } from '../../src/scope.ts'
 import StyleChips from '../../src/ui/StyleChips.vue'
@@ -146,5 +146,54 @@ describe('StyleChips', () => {
     expect(getComputedStyle(stroke).backgroundImage).toContain(
       'radial-gradient'
     )
+  })
+
+  it('swaps each item in a mixed group on its own and ignores prevented keys', async () => {
+    scope.activate()
+    const project = new Project(document.createElement('canvas'))
+    const a = Path.rectangle({
+      point: [0, 0],
+      size: [10, 10],
+      fillColor: 'red',
+      strokeColor: 'blue'
+    })
+    const b = Path.rectangle({
+      point: [20, 0],
+      size: [10, 10],
+      fillColor: 'green',
+      strokeColor: 'yellow'
+    })
+    const group = new Group([a, b])
+    group.selected = true
+    project.commit('Group')
+    mount(project)
+    const fill = root.querySelector<HTMLElement>('.fill')!
+    const stroke = root.querySelector<HTMLElement>('.stroke')!
+    expect(fill.classList.contains('mixed')).toBe(true)
+    expect(stroke.classList.contains('mixed')).toBe(true)
+    expect(fill.classList.contains('none')).toBe(false)
+    expect(stroke.classList.contains('none')).toBe(false)
+    // Shift+X swaps each child individually:
+    press('X', { shiftKey: true })
+    await nextTick()
+    expect(a.fillColor!.toCss(true)).toBe('#0000ff')
+    expect(a.strokeColor!.toCss(true)).toBe('#ff0000')
+    expect(b.fillColor!.toCss(true)).toBe('#ffff00')
+    expect(b.strokeColor!.toCss(true)).toBe('#008000')
+    project.undo()
+    await nextTick()
+    expect(a.fillColor!.toCss(true)).toBe('#ff0000')
+    expect(b.fillColor!.toCss(true)).toBe('#008000')
+    // A key already claimed by a tool handler is ignored:
+    const claimed = new KeyboardEvent('keydown', {
+      key: 'd',
+      bubbles: true,
+      cancelable: true
+    })
+    claimed.preventDefault()
+    window.dispatchEvent(claimed)
+    await nextTick()
+    expect(a.fillColor!.toCss(true)).toBe('#ff0000')
+    expect(b.fillColor!.toCss(true)).toBe('#008000')
   })
 })
