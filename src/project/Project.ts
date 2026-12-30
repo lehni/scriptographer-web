@@ -146,9 +146,12 @@ export class Project extends PaperProject {
       // The selection's style becomes the one of new items:
       const [selected] = this.selectedItems
       if (selected && !(selected instanceof Layer)) {
-        this.currentStyle = Object.fromEntries(
-          styleKeys.map(key => [key, selected[key]])
-        )
+        const entries = styleKeys
+          .map(key => [key, selected[key]] as const)
+          .filter(([, value]) => value !== undefined)
+        if (entries.length) {
+          this.currentStyle = Object.fromEntries(entries)
+        }
       }
       this.emit('commit')
     }

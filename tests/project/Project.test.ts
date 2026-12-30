@@ -455,6 +455,23 @@ describe('Project', () => {
     expect(added.strokeAlignment).toBe('inside')
   })
 
+  it('does not overwrite currentStyle with undefined from a mixed group', () => {
+    const a = createPath(0)
+    a.fillColor = 'red' as unknown as Color
+    a.strokeColor = 'blue' as unknown as Color
+    const b = createPath(100)
+    b.fillColor = 'green' as unknown as Color
+    b.strokeColor = 'yellow' as unknown as Color
+    const group = new Group([a, b])
+    project.commit('Group')
+    project.currentStyle.fillColor = 'purple' as unknown as Color
+    project.currentStyle.strokeColor = 'orange' as unknown as Color
+    group.selected = true
+    project.commit('Select')
+    expect(project.currentStyle.fillColor!.toCss(true)).toBe('#800080')
+    expect(project.currentStyle.strokeColor!.toCss(true)).toBe('#ffa500')
+  })
+
   it('drops the oldest steps by the weight of what they hold', () => {
     const paths = [0, 200, 400].map(x => createPath(x))
     // Room for one path that a step keeps alive, but not for two:

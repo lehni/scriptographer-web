@@ -14,15 +14,18 @@ export const styleKeys = [
   'strokeAlignment'
 ] as const
 
-type Key = (typeof styleKeys)[number]
+export type StyleKey = (typeof styleKeys)[number]
 
 // The value that all the given ones share, or `mixed`:
 export function getShared<T>(values: T[]): T | typeof mixed {
   const [first, ...others] = values
-  return others.every(value =>
-    value instanceof Color
-      ? value.equals(first as Color | null)
-      : value === first
+  return (
+    first !== undefined &&
+    others.every(value =>
+      value instanceof Color
+        ? value.equals(first as Color | null)
+        : value === first
+    )
   )
     ? first
     : mixed
@@ -35,6 +38,13 @@ export function getStyleTargets(project: Project) {
   return items.length ? items : [project.currentStyle]
 }
 
-export function getStyle<K extends Key>(project: Project, key: K) {
+export function getStyle<K extends StyleKey>(project: Project, key: K) {
   return getShared(getStyleTargets(project).map(target => target[key]))
+}
+
+// The style of new items makes no history step, so we tell of its change:
+export function commitStyle(project: Project, label: string) {
+  if (!project.commit(label)) {
+    project.emit('commit')
+  }
 }

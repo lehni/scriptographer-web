@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { Path } from 'paper/hosted'
+import { Group, Path } from 'paper/hosted'
 import { Project } from '../../src/project/Project.ts'
 import { getStyle, mixed } from '../../src/project/style.ts'
 import { scope } from '../../src/scope.ts'
@@ -30,5 +30,17 @@ describe('style', () => {
     expect(getStyle(project, 'fillColor')).toBe(mixed)
     a.fillColor = null
     expect(getStyle(project, 'fillColor')).toBe(null)
+  })
+
+  it('reports mixed when a selected group has items with differing styles', () => {
+    a.fillColor = 'red' as any
+    a.strokeColor = 'blue' as any
+    b.fillColor = 'green' as any
+    b.strokeColor = 'yellow' as any
+    const group = new Group([a, b])
+    group.selected = true
+    expect(getStyle(project, 'fillColor')).toBe(mixed)
+    expect(getStyle(project, 'strokeColor')).toBe(mixed)
+    expect(getStyle(project, 'strokeWidth')).toBe(mixed)
   })
 })
