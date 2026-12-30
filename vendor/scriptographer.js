@@ -7221,8 +7221,9 @@ ${value}\r
       swatches: {
         get() {
           if (this.name) {
+            const { definitions } = this;
             const definitionsByKey = new Map(
-              [...this.swatchDefinitions, ...this.patternDefinitions].map(
+              [...definitions.swatches, ...definitions.patterns].map(
                 (definition) => [definition.key, definition]
               )
             );
