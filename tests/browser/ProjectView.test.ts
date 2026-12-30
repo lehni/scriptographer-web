@@ -247,4 +247,46 @@ describe('ProjectView', () => {
     expect(b.parent).toBe(project.activeLayer)
     expect(project.history.undoLabel).toBe('Ungroup')
   })
+
+  it('zooms with ⌘+, ⌘- and ⌘0 while keeping ⇧1, ⇧0, + and -', async () => {
+    const project = await mount()
+    const fitZoom = project.view!.zoom
+    const pressEvent = (key: string, init: KeyboardEventInit = {}) => {
+      const event = new KeyboardEvent('keydown', {
+        key,
+        bubbles: true,
+        cancelable: true,
+        ...init
+      })
+      document.body.dispatchEvent(event)
+      return event
+    }
+    expect(pressEvent('=', { metaKey: true }).defaultPrevented).toBe(true)
+    expect(project.view!.zoom).toBeGreaterThan(fitZoom)
+    const zoomedIn = project.view!.zoom
+    expect(pressEvent('-', { metaKey: true }).defaultPrevented).toBe(true)
+    expect(project.view!.zoom).toBeLessThan(zoomedIn)
+    pressEvent('+')
+    expect(project.view!.zoom).toBeGreaterThan(fitZoom)
+    expect(
+      pressEvent('0', { code: 'Digit0', metaKey: true }).defaultPrevented
+    ).toBe(true)
+    expect(project.view!.zoom).toBeCloseTo(fitZoom, 6)
+    pressEvent('0', { code: 'Digit0', shiftKey: true })
+    expect(project.view!.zoom).toBe(1)
+    pressEvent('1', { code: 'Digit1', shiftKey: true })
+    expect(project.view!.zoom).toBeCloseTo(fitZoom, 6)
+    // Swiss German layout: + is ⇧1 and = is ⇧0:
+    expect(
+      pressEvent('+', { code: 'Digit1', metaKey: true, shiftKey: true })
+        .defaultPrevented
+    ).toBe(true)
+    expect(project.view!.zoom).toBeGreaterThan(fitZoom)
+    const afterPlus = project.view!.zoom
+    expect(
+      pressEvent('=', { code: 'Digit0', metaKey: true, shiftKey: true })
+        .defaultPrevented
+    ).toBe(true)
+    expect(project.view!.zoom).toBeGreaterThan(afterPlus)
+  })
 })

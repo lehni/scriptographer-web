@@ -377,9 +377,23 @@ useEventListener(window, 'keydown', (event: KeyboardEvent) => {
     } else if (event.key in arrows && !isCommand) {
       event.preventDefault()
       nudge(project, arrows[event.key])
-    } else if (!isCommand && (event.key === '+' || event.key === '=')) {
+    } else if (
+      isCommand &&
+      !event.shiftKey &&
+      !event.altKey &&
+      event.code === 'Digit0'
+    ) {
+      event.preventDefault()
+      fit()
+    } else if (!event.altKey && (event.key === '+' || event.key === '=')) {
+      if (isCommand) {
+        event.preventDefault()
+      }
       zoomStep(1)
-    } else if (!isCommand && event.key === '-') {
+    } else if (!event.altKey && event.key === '-') {
+      if (isCommand) {
+        event.preventDefault()
+      }
       zoomStep(-1)
     }
   }
