@@ -1,20 +1,23 @@
 import { Layer } from 'paper/hosted'
 import type { Item } from 'paper/hosted'
+import { Artboards } from './artboards.ts'
 import type { Project } from './Project.ts'
 
 // An item's own content and its children, down the tree:
 type Node = [content: unknown[], children: Node[]]
 
 // Writes the project's committed state as a file, from the content that the
-// project keeps of each item: `{ "version": 2, "layers": Node[] }`.
+// project keeps of each item: `{ "version": 2, "artboards": Artboard[],
+// "layers": Node[] }`.
 export function serializeProject(project: Project): Uint8Array {
   const serialize = (item: Item): string =>
     `[${project.getContent(item)},[${getChildren(item)}]]`
   const getChildren = (owner: Item | Project) => (
     project.getChildren(owner)?.map(serialize).join(',') ?? ''
   )
+  const artboards = JSON.stringify(project.getArtboards())
   return new TextEncoder().encode(
-    `{"version":2,"layers":[${getChildren(project)}]}`
+    `{"version":2,"artboards":${artboards},"layers":[${getChildren(project)}]}`
   )
 }
 
@@ -51,6 +54,8 @@ export function loadProject(project: Project, bytes: Uint8Array) {
   // use. Files of before have none:
   project.colorLayers()
   layers.forEach(([, children], index) => loadChildren(children, items[index]))
+  // Files of before have no artboards, and get the one that they had:
+  project.sheets = new Artboards(file.artboards)
   project.adopt(contents)
 }
 

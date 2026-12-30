@@ -128,4 +128,44 @@ describe('Scriptographer Core in the page', () => {
     await run("import { size } from './lib.js'\nprint(size)")
     expect(printed).toEqual(['50'])
   })
+
+  it('gives scripts the artboards of the project they run on', async () => {
+    const other = new Project(document.createElement('canvas'))
+    project.name = other.name = 'Untitled'
+    await run(
+      `var artboard = project.addArtboard({ bounds: [820, 0, 595, 842] })
+      print(artboard.name, artboard.index, artboard.locked)
+      artboard.name = 'Poster'
+      artboard.bounds = [820, 0, 600, 842]
+      project.activeArtboard = artboard
+      print(project.activeArtboard.name, artboard.bounds.width)
+      project.artboards[0].remove()
+      print(project.artboards.length)`
+    )
+    expect(printed).toEqual(['Artboard 2 1 false', 'Poster 600', '1'])
+    expect(project.sheets.list).toEqual([
+      {
+        id: 2,
+        name: 'Poster',
+        bounds: { x: 820, y: 0, width: 600, height: 842 }
+      }
+    ])
+    expect(other.sheets.list.length).toBe(1)
+    expect(project.commit('Run')).toBe(true)
+    project.undo()
+    expect(project.sheets.list).toEqual(other.sheets.list)
+  })
+
+  it('tells scripts of artboards that the project can not take', async () => {
+    project.name = 'Untitled'
+    await expect(
+      run('project.addArtboard({ bounds: [0, 0, 20000, 10] })')
+    ).rejects.toThrow('Invalid artboard bounds')
+    await expect(run('project.artboards[0].remove()')).rejects.toThrow(
+      'keeps one artboard'
+    )
+    // Projects that a script makes for itself have none:
+    await run('print(new Project([10, 10]).artboards.length)')
+    expect(printed).toEqual(['0'])
+  })
 })

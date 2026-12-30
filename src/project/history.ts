@@ -1,23 +1,25 @@
 import type { Item, Project } from 'paper/hosted'
+import type { Artboard } from './artboards.ts'
 
 // Whose list of children changed: a container, or the project for its layers.
 export type Owner = Item | Project
 
 // One undo or redo step: what a unit of work changed, as the content of its
-// items and the children of their owners, before and after.
+// items, the children of their owners and the artboards, before and after.
 export class Step {
   label: string
   // By item, as Project#exportContent() gives it:
   contents = new Map<Item, { before: string; after: string }>()
   // By owner. The lists are never changed:
   lists = new Map<Owner, { before: readonly Item[]; after: readonly Item[] }>()
+  artboards: Record<'before' | 'after', readonly Artboard[]> | null = null
 
   constructor(label: string) {
     this.label = label
   }
 
   get isEmpty() {
-    return !this.contents.size && !this.lists.size
+    return !this.contents.size && !this.lists.size && !this.artboards
   }
 
   // Content that changes again, as with the selections that follow a step,

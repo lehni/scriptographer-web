@@ -2,6 +2,8 @@ import { ChangeFlag, Group, Layer, Project as PaperProject } from 'paper/hosted'
 import type { ChangeEvent, Item } from 'paper/hosted'
 
 type ProjectChange = NonNullable<ReturnType<PaperProject['takeChanges']>>[0]
+import { Artboards, isSameArtboards } from './artboards.ts'
+import type { Artboard } from './artboards.ts'
 import { History, Step, isSameList } from './history.ts'
 import type { Owner } from './history.ts'
 import { styleKeys } from './style.ts'
@@ -24,10 +26,15 @@ const layerColors = [
 // its own content and the list of its children, and makes a step of its
 // history of what the next unit changes, with commit().
 export class Project extends PaperProject {
+  // Scripts only find artboards in projects with a name, as those of the app:
+  name: string | null = null
+  // Not `artboards`, which Core adds to projects for scripts:
+  sheets = new Artboards()
   history = new History()
   // The committed state, for the items that the document holds or held:
   #contents = new WeakMap<Item, string>()
   #lists = new WeakMap<Owner, readonly Item[]>()
+  #artboards: readonly Artboard[] = this.sheets.list
   // What a unit of work changed before an undo or redo took the changes:
   #pending: ProjectChange[] = []
   #hasPendingContent = false
@@ -59,8 +66,14 @@ export class Project extends PaperProject {
     return this.#lists.get(owner) ?? null
   }
 
-  // Takes the items as they are as the committed state, without a step: after
-  // loading. `contents` gives the content of items where it is known.
+  // The committed artboards.
+  getArtboards() {
+    return this.#artboards
+  }
+
+  // Takes the items and artboards as they are as the committed state, without
+  // a step: after loading. `contents` gives the content of items where it is
+  // known.
   adopt(contents?: Map<Item, string>) {
     const adopt = (item: Item) => {
       this.#contents.set(item, contents?.get(item) ?? this.exportContent(item))
@@ -73,6 +86,7 @@ export class Project extends PaperProject {
     const layers = [...this.layers]
     this.#lists.set(this, layers)
     layers.forEach(adopt)
+    this.#artboards = this.sheets.list
     this.#dropChanges()
   }
 
@@ -130,7 +144,12 @@ export class Project extends PaperProject {
       }
     }
     this.#setList(step, this, this.layers)
-    const isStep = !step.isEmpty && isContentChange
+    const { list } = this.sheets
+    if (!isSameArtboards(this.#artboards, list)) {
+      step.artboards = { before: this.#artboards, after: list }
+      this.#artboards = list
+    }
+    const isStep = !step.isEmpty && (isContentChange || !!step.artboards)
     if (isStep) {
       this.history.push(step, step.getBytes() + bytes)
     } else {
@@ -192,6 +211,10 @@ export class Project extends PaperProject {
         this.importContent(item, contents[side])
         // Definitions import as new ones, which export with other ids:
         this.#contents.set(item, this.exportContent(item))
+      }
+      // Replaces also what changed since the last step, unlike with items:
+      if (step.artboards) {
+        this.sheets.list = this.#artboards = step.artboards[side]
       }
       this.#dropChanges()
       // Except in the items that the step took out of the document:

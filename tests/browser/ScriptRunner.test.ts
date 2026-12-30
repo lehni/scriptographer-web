@@ -113,6 +113,28 @@ describe('ScriptRunner', () => {
     return project.activeLayer.firstChild!
   }
 
+  it('makes a step of what an animation did to artboards', async () => {
+    project.name = 'Untitled'
+    await runner.run(
+      `${directory}Slide.js`,
+      `function onFrame() {
+        var artboard = project.artboards[0]
+        var bounds = artboard.bounds
+        bounds.x += 10
+        artboard.bounds = bounds
+      }`
+    )
+    const getX = () => project.sheets.active.bounds.x
+    frame()
+    frame()
+    expect(getX()).toBe(20)
+    expect(project.history.canUndo).toBe(false)
+    runner.beginWork()
+    expect(project.history.undoLabel).toBe('Animation')
+    project.undo()
+    expect(getX()).toBe(0)
+  })
+
   it('makes no step while a script animates', async () => {
     let commits = 0
     project.on('commit', () => commits++)

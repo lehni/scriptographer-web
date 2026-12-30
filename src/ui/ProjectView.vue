@@ -46,7 +46,8 @@ import {
   onBeforeUnmount,
   onMounted,
   shallowRef,
-  useTemplateRef
+  useTemplateRef,
+  watch
 } from 'vue'
 import {
   useElementSize,
@@ -194,6 +195,12 @@ onMounted(() => {
   if (file) {
     loadProject(project, file)
   }
+  // Follows the file when that is renamed:
+  watch(
+    () => getFileName(url),
+    name => (project.name = name),
+    { immediate: true }
+  )
   project.on('commit', saveLater)
   project.on('commit', () => version.value++)
   zoomPan.value = useZoomPan(project.view!, canvas.value!)

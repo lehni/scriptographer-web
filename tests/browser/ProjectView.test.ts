@@ -10,15 +10,17 @@ import ProjectView from '../../src/ui/ProjectView.vue'
 describe('ProjectView', () => {
   let app: App
   const view = shallowRef<InstanceType<typeof ProjectView>>()
+  const url = shallowRef('')
   const root = document.body.appendChild(document.createElement('div'))
   root.style.cssText = 'position: fixed; inset: 0'
 
   async function mount(file?: Uint8Array, selectsPoints = false) {
+    url.value = 'scriptographer://local/projects/Test.json'
     const project = await new Promise<Project>(resolve => {
       app = createApp(() =>
         h(ProjectView, {
           ref: view,
-          url: 'scriptographer://local/projects/Test.json',
+          url: url.value,
           storage: new BrowserStorage(`test-${Math.random()}`),
           file,
           onLoad: resolve,
@@ -44,6 +46,14 @@ describe('ProjectView', () => {
   }
 
   afterEach(() => app.unmount())
+
+  it('names the project after its file, also once that is renamed', async () => {
+    const project = await mount()
+    expect(project.name).toBe('Test.json')
+    url.value = 'scriptographer://local/projects/Two%20Cards'
+    await nextTick()
+    expect(project.name).toBe('Two Cards')
+  })
 
   it('nudges the selection with the arrow keys', async () => {
     const project = await mount()

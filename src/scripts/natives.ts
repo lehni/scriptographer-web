@@ -1,3 +1,4 @@
+import type { Project } from '../project/Project.ts'
 import type { Component } from '../ui/ComponentsForm.vue'
 
 // What Scriptographer Core's bundle asks of its host, see its NATIVES.md. A
@@ -15,6 +16,7 @@ export type Natives = {
   readModule(url: string): string
   ask(question: Question): unknown
   canvas: { properties: string[]; release(): void }
+  artboards: typeof artboards
   evaluate(source: string, url: string): Promise<unknown>
   getScriptURL(file: string): string | undefined
 }
@@ -58,6 +60,18 @@ function evaluate(source: string, url: string) {
   })
 }
 
+// The artboards of the project that a script asks for, as JSON:
+const artboards = {
+  get: ({ sheets }: Project) =>
+    JSON.stringify(sheets.list.map(entry => ({ ...entry, locked: false }))),
+  getActive: ({ sheets }: Project) => sheets.active.id,
+  setActive: ({ sheets }: Project, id: number) => sheets.activate(id),
+  set: ({ sheets }: Project, id: number, json: string) =>
+    sheets.set(id, JSON.parse(json)),
+  add: ({ sheets }: Project, json: string) => sheets.add(JSON.parse(json)).id,
+  remove: ({ sheets }: Project, id: number) => sheets.remove(id)
+}
+
 export function createNatives({
   print,
   readModule,
@@ -72,6 +86,7 @@ export function createNatives({
     print,
     readModule,
     evaluate,
+    artboards,
     // Kept for the errors of handlers called after the script loaded:
     getScriptURL: file => scriptURLs.get(file),
 
