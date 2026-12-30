@@ -272,11 +272,7 @@ useEventListener(window, 'pointermove', (event: PointerEvent) => {
         // has none to scale there:
         const getFactor = (from: number, to: number, at: number) => {
           const factor = at !== 0.5 && from ? to / from : 1
-          return Math.abs(factor) < minFactor
-            ? factor < 0
-              ? -minFactor
-              : minFactor
-            : factor
+          return (factor < 0 ? -1 : 1) * Math.max(Math.abs(factor), minFactor)
         }
         let x = getFactor(from.x, to.x, handle.x)
         let y = getFactor(from.y, to.y, handle.y)
