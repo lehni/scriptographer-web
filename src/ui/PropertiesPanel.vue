@@ -99,39 +99,105 @@
       </div>
       <!-- Where the selected items differ, the fields show no value, and
       setting one gives it to all: -->
-      <div v-if="style[paint.key]" class="row">
-        <label class="swatch" :class="{ mixed: style[paint.key] === mixed }">
+      <template v-if="style[paint.key]">
+        <div class="row">
+          <label class="swatch" :class="{ mixed: style[paint.key] === mixed }">
+            <input
+              type="color"
+              :value="toHex(style[paint.key])"
+              @input="apply(paint.key, getText($event))"
+              @change="commit(paint.label)"
+            />
+            <span v-if="style[paint.key] === mixed">?</span>
+          </label>
           <input
-            type="color"
-            :value="toHex(style[paint.key])"
-            @input="apply(paint.key, getText($event))"
-            @change="commit(paint.label)"
+            class="hex"
+            :value="
+              style[paint.key] === mixed
+                ? ''
+                : toHex(style[paint.key]).slice(1).toUpperCase()
+            "
+            :placeholder="style[paint.key] === mixed ? '—' : ''"
+            @change="set(paint.key, `#${getText($event)}`, paint.label)"
           />
-          <span v-if="style[paint.key] === mixed">?</span>
-        </label>
-        <input
-          class="hex"
-          :value="
-            style[paint.key] === mixed
-              ? ''
-              : toHex(style[paint.key]).slice(1).toUpperCase()
-          "
-          :placeholder="style[paint.key] === mixed ? '—' : ''"
-          @change="set(paint.key, `#${getText($event)}`, paint.label)"
-        />
-        <template v-if="paint.key === 'strokeColor'">
+          <template v-if="paint.key === 'strokeColor'">
+            <input
+              class="width"
+              type="number"
+              min="0"
+              step="0.5"
+              title="Stroke width"
+              :value="style.strokeWidth === mixed ? '' : style.strokeWidth"
+              :placeholder="style.strokeWidth === mixed ? '—' : ''"
+              @change="set('strokeWidth', getNumber($event), 'Stroke Width')"
+            />
+          </template>
+        </div>
+        <div v-if="paint.key === 'strokeColor'" class="fields stroke-options">
+          <div class="label">Cap</div>
+          <div class="label">Join</div>
+          <select
+            title="Stroke cap"
+            :value="style.strokeCap === mixed ? '' : style.strokeCap"
+            @change="set('strokeCap', getText($event), 'Stroke Cap')"
+          >
+            <option v-if="style.strokeCap === mixed" value="" disabled>
+              —
+            </option>
+            <option v-for="cap in strokeCaps" :key="cap" :value="cap">
+              {{ getLabel(cap) }}
+            </option>
+          </select>
+          <select
+            title="Stroke join"
+            :value="style.strokeJoin === mixed ? '' : style.strokeJoin"
+            @change="set('strokeJoin', getText($event), 'Stroke Join')"
+          >
+            <option v-if="style.strokeJoin === mixed" value="" disabled>
+              —
+            </option>
+            <option v-for="join in strokeJoins" :key="join" :value="join">
+              {{ getLabel(join) }}
+            </option>
+          </select>
+          <div class="label">Align</div>
+          <div class="label">Miter Limit</div>
+          <select
+            title="Stroke alignment"
+            :value="
+              style.strokeAlignment === mixed ? '' : style.strokeAlignment
+            "
+            @change="
+              set('strokeAlignment', getText($event), 'Stroke Alignment')
+            "
+          >
+            <option v-if="style.strokeAlignment === mixed" value="" disabled>
+              —
+            </option>
+            <option
+              v-for="alignment in strokeAlignments"
+              :key="alignment"
+              :value="alignment"
+            >
+              {{ getLabel(alignment) }}
+            </option>
+          </select>
           <input
-            class="width"
             type="number"
-            min="0"
-            step="0.5"
-            title="Stroke width"
-            :value="style.strokeWidth === mixed ? '' : style.strokeWidth"
-            :placeholder="style.strokeWidth === mixed ? '—' : ''"
-            @change="set('strokeWidth', getNumber($event), 'Stroke Width')"
+            min="1"
+            step="1"
+            title="Miter limit"
+            :disabled="
+              style.strokeJoin !== 'miter' && style.strokeJoin !== mixed
+            "
+            :value="style.miterLimit === mixed ? '' : style.miterLimit"
+            :placeholder="style.miterLimit === mixed ? '—' : ''"
+            @change="
+              set('miterLimit', Math.max(getNumber($event), 1), 'Miter Limit')
+            "
           />
-        </template>
-      </div>
+        </div>
+      </template>
     </div>
   </section>
 </template>
@@ -157,6 +223,10 @@ const paints = [
   { key: 'fillColor', label: 'Fill' },
   { key: 'strokeColor', label: 'Stroke' }
 ] as const
+
+const strokeCaps = ['butt', 'round', 'square']
+const strokeJoins = ['miter', 'round', 'bevel']
+const strokeAlignments = ['center', 'inside', 'outside']
 
 const blendModes = [
   'normal',
@@ -191,7 +261,11 @@ const style = computed(() => {
   return {
     fillColor: getStyle(project, 'fillColor'),
     strokeColor: getStyle(project, 'strokeColor'),
-    strokeWidth: getStyle(project, 'strokeWidth')
+    strokeWidth: getStyle(project, 'strokeWidth'),
+    strokeCap: getStyle(project, 'strokeCap'),
+    strokeJoin: getStyle(project, 'strokeJoin'),
+    miterLimit: getStyle(project, 'miterLimit'),
+    strokeAlignment: getStyle(project, 'strokeAlignment')
   }
 })
 const blendMode = computed(() => {
@@ -387,6 +461,23 @@ function getNumber(event: Event) {
 
 .width {
   width: 56px;
+}
+
+.stroke-options {
+  margin-top: 8px;
+}
+
+.stroke-options .label {
+  margin-bottom: -4px;
+}
+
+.stroke-options input {
+  width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+
+.stroke-options input:disabled {
+  opacity: 0.4;
 }
 
 .empty {

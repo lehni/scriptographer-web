@@ -4,7 +4,17 @@ import type { Project } from './Project.ts'
 // What stands for the values of several items that differ:
 export const mixed: unique symbol = Symbol('mixed')
 
-type Key = 'fillColor' | 'strokeColor' | 'strokeWidth'
+export const styleKeys = [
+  'fillColor',
+  'strokeColor',
+  'strokeWidth',
+  'strokeCap',
+  'strokeJoin',
+  'miterLimit',
+  'strokeAlignment'
+] as const
+
+type Key = (typeof styleKeys)[number]
 
 // The value that all the given ones share, or `mixed`:
 export function getShared<T>(values: T[]): T | typeof mixed {

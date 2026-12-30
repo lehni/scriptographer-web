@@ -439,12 +439,20 @@ describe('Project', () => {
     const path = createPath()
     path.strokeColor = 'red'
     path.strokeWidth = 4
+    path.strokeCap = 'round'
+    path.strokeJoin = 'bevel'
+    path.miterLimit = 6
+    path.strokeAlignment = 'inside'
     path.selected = true
     project.commit('Select')
     const added = new Path([[0, 0], [10, 10]])
     expect(getFill(added)).toBe('#000000')
     expect(added.strokeColor!.toCss(true)).toBe('#ff0000')
     expect(added.strokeWidth).toBe(4)
+    expect(added.strokeCap).toBe('round')
+    expect(added.strokeJoin).toBe('bevel')
+    expect(added.miterLimit).toBe(6)
+    expect(added.strokeAlignment).toBe('inside')
   })
 
   it('drops the oldest steps by the weight of what they hold', () => {

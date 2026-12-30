@@ -4,6 +4,7 @@ import type { ChangeEvent, Item } from 'paper/hosted'
 type ProjectChange = NonNullable<ReturnType<PaperProject['takeChanges']>>[0]
 import { History, Step, isSameList } from './history.ts'
 import type { Owner } from './history.ts'
+import { styleKeys } from './style.ts'
 
 // The colors in which layers show their selection, starting with Paper.js's
 // own:
@@ -145,8 +146,9 @@ export class Project extends PaperProject {
       // The selection's style becomes the one of new items:
       const [selected] = this.selectedItems
       if (selected && !(selected instanceof Layer)) {
-        const { fillColor, strokeColor, strokeWidth } = selected
-        this.currentStyle = { fillColor, strokeColor, strokeWidth }
+        this.currentStyle = Object.fromEntries(
+          styleKeys.map(key => [key, selected[key]])
+        )
       }
       this.emit('commit')
     }

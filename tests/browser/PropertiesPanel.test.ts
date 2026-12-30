@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { createApp, h } from 'vue'
+import { createApp, h, nextTick } from 'vue'
 import type { App } from 'vue'
 import { Group, Path } from 'paper/hosted'
 import { selectAll } from '../../src/project/edit.ts'
@@ -31,5 +31,50 @@ describe('PropertiesPanel', () => {
     field.dispatchEvent(new Event('change'))
     expect(group.bounds.x).toBe(50)
     expect(group.children!.map(child => child.bounds.x)).toEqual([50, 70])
+  })
+
+  it('edits stroke cap, join, miter limit and alignment', async () => {
+    scope.activate()
+    const project = new Project(document.createElement('canvas'))
+    const path = Path.rectangle({
+      point: [0, 0],
+      size: [20, 20],
+      strokeColor: 'black',
+      strokeWidth: 4
+    })
+    path.selected = true
+    project.commit('Draw')
+    app = createApp(() => h(PropertiesPanel, { project }))
+    app.mount(root)
+    const setControl = async (selector: string, value: string) => {
+      const control = root.querySelector<HTMLInputElement | HTMLSelectElement>(
+        selector
+      )!
+      control.value = value
+      control.dispatchEvent(new Event('change'))
+      await nextTick()
+    }
+    await setControl('select[title="Stroke cap"]', 'round')
+    await setControl('select[title="Stroke alignment"]', 'inside')
+    await setControl('input[title="Miter limit"]', '4')
+    expect(path.strokeCap).toBe('round')
+    expect(path.strokeAlignment).toBe('inside')
+    expect(path.miterLimit).toBe(4)
+    expect(
+      root.querySelector<HTMLInputElement>('input[title="Miter limit"]')!
+        .disabled
+    ).toBe(false)
+    await setControl('select[title="Stroke join"]', 'bevel')
+    expect(path.strokeJoin).toBe('bevel')
+    expect(
+      root.querySelector<HTMLInputElement>('input[title="Miter limit"]')!
+        .disabled
+    ).toBe(true)
+    // New items inherit the full stroke style:
+    const added = Path.rectangle([40, 0], [10, 10])
+    expect(added.strokeCap).toBe('round')
+    expect(added.strokeJoin).toBe('bevel')
+    expect(added.miterLimit).toBe(4)
+    expect(added.strokeAlignment).toBe('inside')
   })
 })
