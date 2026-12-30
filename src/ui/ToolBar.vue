@@ -78,6 +78,7 @@ function getOrder(name: string) {
 // Their keys pick the basic tools, outside of fields:
 onKeyStroke(
   event => (
+    !event.defaultPrevented &&
     !event.metaKey &&
     !event.ctrlKey &&
     !event.altKey &&
@@ -106,7 +107,12 @@ useEventListener(window, ['keydown', 'keyup', 'blur'], (event: Event) => {
   if (isCommand && event.type === 'keydown') {
     const entry = entries.value.find(({ name }) => name === arrows[1])
     const isArrow = arrows.includes(tool ? getScriptName(tool) : '')
-    if (entry && !isArrow && !isEditing(event.target)) {
+    if (
+      entry &&
+      !isArrow &&
+      !event.defaultPrevented &&
+      !isEditing(event.target)
+    ) {
       emit('lend', entry.url)
     }
   } else if (isCommand || event.type === 'blur') {
