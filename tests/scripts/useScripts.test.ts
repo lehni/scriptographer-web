@@ -188,4 +188,39 @@ describe('useScripts', () => {
     expect(scripts.read(`${directory}Tree.js`)).toBeNull()
     expect(scripts.startup.value).toEqual([`${directory}Mine.js`])
   })
+
+  it('follows what other tabs do with scripts', async () => {
+    const name = `test-${Math.random()}`
+    storage = new BrowserStorage(name)
+    const here = useScripts(storage)
+    await here.load()
+    const there = useScripts(new BrowserStorage(name))
+    await there.load()
+    const url = there.create()
+    await expect.poll(() => here.urls.value).toEqual([url])
+    there.write(url, 'print(1)')
+    await there.flush()
+    await expect.poll(() => here.read(url)).toBe('print(1)')
+    there.setStartup(url, true)
+    await expect.poll(() => here.startup.value).toEqual([url])
+    // Both find free names:
+    expect(here.create()).toBe(`${directory}Untitled 2.js`)
+    // What is typed here isn't lost to what is saved there:
+    here.write(url, 'here')
+    there.write(url, 'there')
+    await there.flush()
+    await wait(100)
+    expect(here.read(url)).toBe('here')
+    await here.flush()
+    await expect.poll(() => there.read(url)).toBe('here')
+    const renamed = there.rename(url, 'Wobble')
+    await expect
+      .poll(() => here.urls.value)
+      .toEqual([`${directory}Untitled 2.js`, renamed])
+    await expect.poll(() => here.startup.value).toEqual([renamed])
+    there.remove(renamed)
+    await expect
+      .poll(() => here.urls.value)
+      .toEqual([`${directory}Untitled 2.js`])
+  })
 })

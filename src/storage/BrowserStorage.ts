@@ -7,8 +7,11 @@ type StoredEntry = Entry & { kind: Kind; bytes: Uint8Array }
 export class BrowserStorage implements Storage {
   #database: Promise<IDBDatabase>
   #isPersistent = false
+  // To the other tabs, which never hear their own messages:
+  #channel: BroadcastChannel
 
   constructor(name = 'scriptographer') {
+    this.#channel = new BroadcastChannel(name)
     const request = indexedDB.open(name, 1)
     request.onupgradeneeded = () => {
       const database = request.result
@@ -46,10 +49,12 @@ export class BrowserStorage implements Storage {
       navigator.storage?.persist().catch(() => {})
     }
     await toPromise((await this.#getStore('entries', true)).put(entry))
+    this.#channel.postMessage(url)
   }
 
   async remove(url: string): Promise<void> {
     await toPromise((await this.#getStore('entries', true)).delete(url))
+    this.#channel.postMessage(url)
   }
 
   // In one transaction, so the entry is never there twice or not at all:
@@ -58,6 +63,8 @@ export class BrowserStorage implements Storage {
     const entry: StoredEntry = await toPromise(store.get(url))
     store.put(createEntry(to, entry.bytes))
     await toPromise(store.delete(url))
+    this.#channel.postMessage(url)
+    this.#channel.postMessage(to)
   }
 
   async getSetting(name: string): Promise<unknown> {
@@ -66,6 +73,11 @@ export class BrowserStorage implements Storage {
 
   async setSetting(name: string, value: unknown): Promise<void> {
     await toPromise((await this.#getStore('settings', true)).put(value, name))
+    this.#channel.postMessage(name)
+  }
+
+  onChange(listener: (key: string) => void) {
+    this.#channel.addEventListener('message', ({ data }) => listener(data))
   }
 
   async #getStore(name: string, isWriting = false) {

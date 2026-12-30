@@ -58,6 +58,28 @@ describe('ScriptEditor', () => {
     expect(content.textContent).toBe('var c')
   })
 
+  it('shows what others make of the script, and keeps what is typed', async () => {
+    const props = reactive({
+      url: 'a',
+      source: 'var a',
+      onChange(source: string) {
+        props.source = source
+      }
+    })
+    const content = mount(props)
+    type(content, '1')
+    await vi.waitFor(() => expect(props.source).toBe('var a1'))
+    // The cursor stays where it is, for what is typed next:
+    await nextTick()
+    document.execCommand('insertText', false, '2')
+    await vi.waitFor(() => expect(props.source).toBe('var a12'))
+    props.source = 'var b'
+    await nextTick()
+    expect(content.textContent).toBe('var b')
+    type(content, '3')
+    await vi.waitFor(() => expect(props.source).toBe('var b3'))
+  })
+
   it('lets built-in scripts only be read', () => {
     const content = mount({ url: 'a', source: 'var a = 1', isBuiltIn: true })
     expect(content.getAttribute('aria-readonly')).toBe('true')

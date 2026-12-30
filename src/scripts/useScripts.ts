@@ -60,6 +60,25 @@ export function useScripts(
     )
   }
 
+  // Takes over what is stored of a script or the ones that run at startup, as
+  // other tabs change them. What is typed here meanwhile wins, and is saved
+  // after it:
+  async function follow(key: string) {
+    if (key.startsWith(directory)) {
+      const bytes = await storage.read(key)
+      if (!timers.has(key)) {
+        if (bytes) {
+          sources.set(key, decoder.decode(bytes))
+        } else {
+          sources.delete(key)
+        }
+        update()
+      }
+    } else if (key === 'startup') {
+      startup.value = (await storage.getSetting('startup')) as string[]
+    }
+  }
+
   // Adds the given examples by name, the ones it doesn't have yet:
   function add(scripts: Record<string, string>) {
     const added = Object.entries(scripts)
@@ -90,8 +109,9 @@ export function useScripts(
     // name, up to date: new ones are added, and those that the person didn't
     // change follow the app's. Removed ones stay removed.
     async load(current: Record<string, string> = {}) {
+      storage.onChange(follow)
       for (const { url } of await storage.list('script', directory)) {
-        sources.set(url, decoder.decode((await storage.read(url))!))
+        await follow(url)
       }
       const stored = (await storage.getSetting('examples')) as
         typeof examples | undefined

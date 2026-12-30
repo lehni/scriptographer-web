@@ -18,6 +18,9 @@ export interface Storage {
   rename(url: string, to: string): Promise<void>
   getSetting(name: string): Promise<unknown>
   setSetting(name: string, value: unknown): Promise<void>
+  // Calls `listener` with the URL or the name of the setting that changed in
+  // another tab, once that is stored:
+  onChange(listener: (key: string) => void): void
 }
 
 // 'Untitled.js' in `directory`, or 'Untitled 2.js' and on where it is taken:

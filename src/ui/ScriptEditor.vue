@@ -23,23 +23,28 @@ const emit = defineEmits<{
 const container = useTemplateRef('container')
 
 onMounted(async () => {
+  let current = source
   const editor = createEditor(container.value!, {
     code: source,
     readOnly: isBuiltIn,
     keys: { 'Mod-Enter': () => emit('run') },
     onChange(code) {
+      current = code
       // Opening another script changes the code too, but not the script:
       if (code !== source) {
         emit('change', code)
       }
     }
   })
-  // Another script opens in the same editor, with a history of its own:
+  // Another script opens in the same editor, with a history of its own, and
+  // so does what an agent or another tab made of this one:
   const unwatch = watch(
-    () => url,
-    () => {
-      editor.setCode(source)
-      editor.setReadOnly(isBuiltIn)
+    () => [url, source],
+    ([url], [previous]) => {
+      if (url !== previous || source !== current) {
+        editor.setCode(source)
+        editor.setReadOnly(isBuiltIn)
+      }
     },
     { flush: 'post' }
   )

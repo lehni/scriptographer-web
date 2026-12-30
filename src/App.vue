@@ -259,7 +259,9 @@
       <br />
       It opens here as soon as you close that one.
     </p>
-    <button @click="projects.stopWaiting">Open a new project</button>
+    <button class="primary" @click="projects.stopWaiting">
+      Open a new project
+    </button>
   </div>
   <PromptDialog
     v-if="question"
@@ -727,13 +729,18 @@ useEventListener(window, 'drop', async (event: DragEvent) => {
   }
 })
 
+// Another script opens when the open one goes, also from another tab:
+watch(scripts.urls, urls => {
+  const url = selected.value
+  if (!url || (!isBuiltIn(url) && !urls.includes(url))) {
+    selected.value = urls[0] ?? null
+  }
+})
+
 function removeScript(url: string) {
   if (confirm(`Delete '${getFileName(url)}'? This can't be undone.`)) {
     stop(url)
     scripts.remove(url)
-    if (url === selected.value) {
-      selected.value = scripts.urls.value[0] ?? null
-    }
   }
 }
 
