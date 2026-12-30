@@ -138,6 +138,8 @@ it.each([
   }
   app!.unmount()
   app = null
+  // The app stores the layout a little after it changed:
+  await new Promise(resolve => setTimeout(resolve, 400))
   await storage.setSetting('layout', stored)
 })
 
@@ -182,4 +184,66 @@ it('tells when the project is saved, and when it could not be', async () => {
   document.querySelector<HTMLElement>('.unsaved')!.click()
   await waitFor(() => !!document.querySelector('.saved'))
   expect(leave()).toBe(false)
+})
+
+it('saves a project as a file, and opens it again', async () => {
+  await mount()
+  await evaluate("new Path.Rectangle({ size: [20, 20], name: 'kept' })", () =>
+    getNames().includes('kept')
+  )
+  const getName = () =>
+    document.querySelector('.project-menu .name')!.textContent!.trim()
+  const choose = async (label: string) => {
+    document.querySelector<HTMLElement>('.project-menu .name')!.click()
+    const getButton = () =>
+      [
+        ...document.querySelectorAll<HTMLElement>('.project-menu .menu button')
+      ].find(button => button.textContent!.includes(label))
+    await waitFor(() => !!getButton())
+    getButton()!.click()
+  }
+  // What the browser would download:
+  const name = getName()
+  const downloads: { name: string; blob: Promise<Blob> }[] = []
+  const { click } = HTMLAnchorElement.prototype
+  HTMLAnchorElement.prototype.click = function () {
+    downloads.push({
+      name: this.download,
+      blob: fetch(this.href).then(response => response.blob())
+    })
+  }
+  try {
+    await choose('Save as File')
+  } finally {
+    HTMLAnchorElement.prototype.click = click
+  }
+  expect(downloads.length).toBe(1)
+  expect(downloads[0].name).toBe(`${name}.scriptographer`)
+  const blob = await downloads[0].blob
+  const drop = (blob: Blob, name: string) => {
+    const dataTransfer = new DataTransfer()
+    dataTransfer.items.add(new File([blob], name))
+    window.dispatchEvent(new DragEvent('drop', { dataTransfer }))
+  }
+  drop(blob, 'Dropped.scriptographer')
+  await waitFor(() => getName().startsWith('Dropped'))
+  await waitFor(() => getNames().includes('kept'))
+  const dropped = getName()
+  await choose('Duplicate Project')
+  await waitFor(() => getName().startsWith(`${dropped} copy`))
+  await waitFor(() => getNames().includes('kept'))
+  // One that is no project says so, and leaves what is open:
+  const { alert } = window
+  const messages: string[] = []
+  window.alert = message => messages.push(message)
+  try {
+    drop(new Blob(['{}']), 'Broken.scriptographer')
+    await waitFor(() => messages.length > 0)
+  } finally {
+    window.alert = alert
+  }
+  expect(messages).toEqual([
+    "Unable to open 'Broken.scriptographer'. It isn't a Scriptographer project."
+  ])
+  expect(getName()).toMatch(/copy/)
 })

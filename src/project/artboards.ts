@@ -147,8 +147,10 @@ function getDefaultName(index: number) {
   return `Artboard ${index + 1}`
 }
 
-function checkBounds({ x, y, width, height }: Bounds) {
-  const isSide = (side: number) => side >= 1 && side <= maxSide
+export function checkBounds({ x, y, width, height }: Bounds) {
+  const isSide = (side: number) => (
+    Number.isFinite(side) && side >= 1 && side <= maxSide
+  )
   if (
     !Number.isFinite(x) ||
     !Number.isFinite(y) ||

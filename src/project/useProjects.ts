@@ -152,6 +152,19 @@ export function useProjects({
         await change(...(await takeFree('Untitled')))
       }),
 
+    // Stores a project under `name`, or the next free one, and opens it:
+    add: (name: string, bytes: Uint8Array) =>
+      runAlone(async () => {
+        const [to, releaseNew] = await takeFree(name)
+        try {
+          await storage.write(to, bytes)
+        } catch (error) {
+          releaseNew()
+          throw error
+        }
+        await change(to, releaseNew)
+      }),
+
     rename: (name: string) =>
       runAlone(async () => {
         const from = url.value

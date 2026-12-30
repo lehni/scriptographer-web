@@ -153,6 +153,17 @@ it('renames, except to a name that is taken', async () => {
   await expect(other.rename('Flyer')).rejects.toThrow('in another tab')
 })
 
+it('adds a project under a free name', async () => {
+  await store('Poster')
+  const tab = await load('#project=Poster')
+  await tab.add('Poster', encoder.encode('added'))
+  expect(tab.getName()).toBe('Poster 2')
+  expect(tab.getContent()).toBe('added')
+  await tab.add('Poster', encoder.encode('again'))
+  expect(tab.getName()).toBe('Poster 3')
+  expect(await getStored()).toEqual(['Poster', 'Poster 2', 'Poster 3'])
+})
+
 it('deletes, and opens one that is free', async () => {
   await store('A')
   await store('B')

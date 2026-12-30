@@ -35,13 +35,18 @@
           </a>
         </li>
       </ul>
-      <hr />
-      <button @click="create">
-        <Icon name="plus" :size="14" />
-        New project
-      </button>
-      <button @click="startRename">Rename…</button>
-      <button class="danger" @click="remove">Delete…</button>
+      <template v-for="(group, index) in commands" :key="index">
+        <hr />
+        <button
+          v-for="command in group"
+          :key="command.label"
+          @click="run(command)"
+        >
+          <Icon :name="command.icon" :size="14" />
+          <span>{{ command.label }}</span>
+          <kbd v-if="command.keys">{{ command.keys }}</kbd>
+        </button>
+      </template>
     </div>
   </div>
 </template>
@@ -53,15 +58,19 @@ import { createProjectHash } from '../project/address.ts'
 import { getFileName } from '../scripts/useScripts.ts'
 import { projectsDirectory } from '../storage/Storage.ts'
 import type { Storage } from '../storage/Storage.ts'
+import type { Command } from './CommandPalette.vue'
 import Icon from './Icon.vue'
 
-const { storage, url } = defineProps<{ storage: Storage; url: string }>()
+const { storage, url } = defineProps<{
+  storage: Storage
+  url: string
+  // What there is to do with projects, in groups:
+  commands: Command[][]
+}>()
 
 const emit = defineEmits<{
   open: [url: string]
-  create: []
   rename: [name: string]
-  remove: []
 }>()
 
 const isOpen = ref(false)
@@ -102,13 +111,12 @@ function choose(entry: string, event: MouseEvent) {
   }
 }
 
-function create() {
+function run(command: Command) {
   isOpen.value = false
-  emit('create')
+  command.run()
 }
 
 async function startRename() {
-  isOpen.value = false
   isRenaming.value = true
   await nextTick()
   nameInput.value!.select()
@@ -124,12 +132,7 @@ function finishRename(event: Event) {
   }
 }
 
-function remove() {
-  isOpen.value = false
-  if (confirm(`Delete '${name.value}'? This can't be undone.`)) {
-    emit('remove')
-  }
-}
+defineExpose({ startRename })
 </script>
 
 <style scoped>
@@ -162,7 +165,7 @@ function remove() {
   z-index: 41;
   display: flex;
   flex-direction: column;
-  width: 200px;
+  width: 230px;
   padding: 4px;
   box-shadow: var(--shadow-raised);
 }
@@ -204,7 +207,8 @@ hr {
   justify-content: flex-start;
 }
 
-.danger {
-  color: var(--bad);
+.menu button span {
+  flex: 1;
+  text-align: left;
 }
 </style>

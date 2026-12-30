@@ -23,13 +23,14 @@ export interface Storage {
   onChange(listener: (key: string) => void): void
 }
 
-// 'Untitled.js' in `directory`, or 'Untitled 2.js' and on where it is taken:
+// 'Untitled.js' in `directory`, or 'Untitled 2.js' and on where it is taken.
+// What follows the dot in 'Poster 1.5' is no extension:
 export function getFreeURL(
   directory: string,
   name: string,
   isTaken: (url: string) => boolean
 ) {
-  const [, base, extension = ''] = name.match(/^(.*?)(\.[^.]*)?$/)!
+  const [, base, extension = ''] = name.match(/^(.*?)(\.[a-z]\w*)?$/i)!
   let url = `${directory}${name}`
   for (let i = 2; isTaken(url); i++) {
     url = `${directory}${base} ${i}${extension}`

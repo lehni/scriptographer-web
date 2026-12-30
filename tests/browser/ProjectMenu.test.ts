@@ -14,7 +14,8 @@ it('closes on Escape, which goes no further', async () => {
   app = createApp(() =>
     h(ProjectMenu, {
       storage: new BrowserStorage(`test-${Math.random()}`),
-      url: `${projectsDirectory}Untitled`
+      url: `${projectsDirectory}Untitled`,
+      commands: []
     })
   )
   app.mount(root)
@@ -39,6 +40,7 @@ it('opens projects here, and leaves other tabs to the browser', async () => {
     h(ProjectMenu, {
       storage: new BrowserStorage(`test-${Math.random()}`),
       url: `${projectsDirectory}Two Cards`,
+      commands: [],
       onOpen: (url: string) => opened.push(url)
     })
   )

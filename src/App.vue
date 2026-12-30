@@ -3,12 +3,12 @@
     <header class="top">
       <AppMenu :menus="menus" />
       <ProjectMenu
+        ref="projectMenu"
         :storage="storage"
         :url="projects.url.value"
+        :commands="projectCommands"
         @open="url => projects.open(url).catch(warn)"
-        @create="projects.create().catch(warn)"
         @rename="name => projects.rename(name).catch(warn)"
-        @remove="projects.remove().catch(warn)"
       />
       <button
         v-if="view?.isUnsaved"
@@ -52,6 +52,13 @@
         accept=".svg,image/svg+xml"
         hidden
         @change="onPickFile"
+      />
+      <input
+        ref="projectInput"
+        type="file"
+        :accept="projectExtension"
+        hidden
+        @change="onPickProject"
       />
     </header>
     <DockShell
@@ -298,6 +305,8 @@ import {
   watchDebounced
 } from '@vueuse/core'
 import { createProjectHash, readProjectHash } from './project/address.ts'
+import { checkFile } from './project/checkFile.ts'
+import { serializeProject } from './project/file.ts'
 import type { Project } from './project/Project.ts'
 import { useProjects } from './project/useProjects.ts'
 import { Console } from './scripts/Console.ts'
@@ -464,6 +473,8 @@ const layersPanel = useTemplateRef('layersPanel')
 const artboardsPanel = useTemplateRef('artboardsPanel')
 const scriptsPanel = useTemplateRef('scriptsPanel')
 const input = useTemplateRef('input')
+const projectInput = useTemplateRef('projectInput')
+const projectMenu = useTemplateRef('projectMenu')
 let core: Core
 
 Promise.all([
@@ -714,17 +725,107 @@ async function save() {
   }
 }
 
-// Dropped SVG files go into the project, and scripts into the scripts:
+const projectExtension = '.scriptographer'
+
+// Adds a file of a project to the projects, and opens it. The file itself
+// stays as it is.
+async function openFile(file: File) {
+  try {
+    const bytes = new Uint8Array(await file.arrayBuffer())
+    checkFile(bytes)
+    await projects.add(file.name.slice(0, -projectExtension.length), bytes)
+  } catch (error) {
+    alert(`Unable to open '${file.name}'. ${(error as Error).message}`)
+  }
+}
+
+function saveAsFile() {
+  downloadFile(
+    new Blob([serializeProject(project.value!) as Uint8Array<ArrayBuffer>], {
+      type: 'application/json'
+    }),
+    `${getFileName(projects.url.value)}${projectExtension}`
+  )
+}
+
+function duplicateProject() {
+  return projects.add(
+    `${getFileName(projects.url.value)} copy`,
+    serializeProject(project.value!)
+  )
+}
+
+function removeProject() {
+  const name = getFileName(projects.url.value)
+  if (confirm(`Delete '${name}'? This can't be undone.`)) {
+    projects.remove().catch(warn)
+  }
+}
+
+// What there is to do with projects, for their menu and the File menu:
+const projectCommands: Command[][] = [
+  [
+    {
+      label: 'New Project',
+      icon: 'plus',
+      isPersonal: true,
+      run: () => projects.create().catch(warn)
+    },
+    {
+      label: 'Open File…',
+      icon: 'import',
+      keys: '⌘O',
+      isPersonal: true,
+      run: () => projectInput.value!.click()
+    }
+  ],
+  [
+    { label: 'Save', icon: 'check', keys: '⌘S', isPersonal: true, run: save },
+    {
+      label: 'Save as File…',
+      icon: 'download',
+      keys: '⇧⌘S',
+      isPersonal: true,
+      run: saveAsFile
+    },
+    {
+      label: 'Duplicate Project',
+      icon: 'duplicate',
+      isPersonal: true,
+      run: () => duplicateProject().catch(warn)
+    }
+  ],
+  [
+    {
+      label: 'Rename Project…',
+      icon: 'text',
+      isPersonal: true,
+      run: () => projectMenu.value!.startRename()
+    },
+    {
+      label: 'Delete Project…',
+      icon: 'delete',
+      isPersonal: true,
+      run: removeProject
+    }
+  ]
+]
+
+// Dropped SVG files go into the project, scripts into the scripts, and files
+// of projects open:
 useEventListener(window, 'dragover', event => event.preventDefault())
 useEventListener(window, 'drop', async (event: DragEvent) => {
   event.preventDefault()
-  for (const file of event.dataTransfer!.files) {
+  // The list empties once the event is over:
+  for (const file of [...event.dataTransfer!.files]) {
     if (/\.svg$/i.test(file.name)) {
       view.value!.importSVG(file)
     } else if (/\.js$/i.test(file.name)) {
       const url = scripts.create(file.name)
       scripts.write(url, await file.text())
       edit(url)
+    } else if (file.name.toLowerCase().endsWith(projectExtension)) {
+      await openFile(file)
     }
   }
 })
@@ -763,16 +864,7 @@ const menus = computed<Menu[]>(() => {
     {
       title: 'File',
       groups: [
-        [{ label: 'New script', icon: 'plus', run: create }],
-        [
-          {
-            label: 'Save',
-            icon: 'check',
-            keys: '⌘S',
-            isPersonal: true,
-            run: save
-          }
-        ],
+        ...projectCommands,
         [
           {
             label: 'Import SVG…',
@@ -828,6 +920,7 @@ const menus = computed<Menu[]>(() => {
       title: 'Scripts',
       groups: [
         [
+          { label: 'New script', icon: 'plus', run: create },
           {
             label: 'Stop Running Scripts',
             icon: 'stop',
@@ -1017,6 +1110,15 @@ function onPaletteEvent(
   runner.value!.handlePaletteEvent(url, palette.id, type, name, value, step)
   if (type === 'close') {
     palettes.delete(key)
+  }
+}
+
+async function onPickProject() {
+  const [file] = projectInput.value!.files!
+  if (file) {
+    // The same one can be picked again:
+    projectInput.value!.value = ''
+    await openFile(file)
   }
 }
 
