@@ -22,6 +22,8 @@
             {
               active: row.item === project.activeLayer,
               picked: picked.has(row.item),
+              hidden: isHidden(row.item),
+              locked: isLocked(row.item),
               [`drop-${dropAt}`]: row.item === dropTarget
             }
           ]"
@@ -310,7 +312,11 @@ function onDragSelection(item: Item, event: DragEvent) {
   isSelectionDragged = true
 }
 
-// Items are locked by their layers and groups as well:
+// Items are hidden or locked by their layers and groups as well:
+function isHidden(item: Item): boolean {
+  return !item.visible || !!item.parent && isHidden(item.parent)
+}
+
 function isLocked(item: Item): boolean {
   return item.locked || !!item.parent && isLocked(item.parent)
 }
@@ -517,6 +523,10 @@ li:hover .selection:not(:disabled),
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+li:is(.hidden, .locked) > :is(.item-preview, .name) {
+  opacity: 0.5;
 }
 
 /* The name of its kind, until it is given one: */

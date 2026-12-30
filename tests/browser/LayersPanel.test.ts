@@ -329,6 +329,46 @@ describe('LayersPanel', () => {
     expect(path).toBe(group)
   })
 
+  it('dims hidden and locked rows, including their children', async () => {
+    scope.activate()
+    const project = new Project(document.createElement('canvas'))
+    const layer = project.activeLayer
+    const path = Path.rectangle({ point: [0, 0], size: [10, 10], name: 'Box' })
+    project.commit('Draw')
+    app = createApp(() => h(LayersPanel, { project }))
+    app.mount(root)
+    const getRows = () => [...root.querySelectorAll('li')]
+    const getOpacities = () =>
+      getRows().map(
+        row => +getComputedStyle(row.querySelector('.name')!).opacity
+      )
+    expect(getOpacities()).toEqual([1, 1])
+    path.visible = false
+    project.commit('Visibility')
+    await nextTick()
+    expect(getRows()[1].classList.contains('hidden')).toBe(true)
+    expect(getOpacities()[0]).toBe(1)
+    expect(getOpacities()[1]).toBeLessThan(1)
+    path.visible = true
+    layer.visible = false
+    project.commit('Visibility')
+    await nextTick()
+    expect(getRows().map(row => row.classList.contains('hidden'))).toEqual([
+      true,
+      true
+    ])
+    expect(getOpacities().every(opacity => opacity < 1)).toBe(true)
+    layer.visible = true
+    layer.locked = true
+    project.commit('Lock')
+    await nextTick()
+    expect(getRows().map(row => row.classList.contains('locked'))).toEqual([
+      true,
+      true
+    ])
+    expect(getOpacities().every(opacity => opacity < 1)).toBe(true)
+  })
+
   it('tells given names from those of the kinds of items', () => {
     scope.activate()
     const project = new Project(document.createElement('canvas'))
