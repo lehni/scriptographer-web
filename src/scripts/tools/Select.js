@@ -92,20 +92,52 @@ function onMouseUp(event) {
   }
   clicked = null
   if (marquee) {
-    var bounds = marquee.bounds
+    var area = marquee
     marquee.remove()
     marquee = null
     // In every layer that can be changed, as clicks select there too:
     project.layers.forEach(function (layer) {
       if (layer.visible && !layer.locked) {
         layer.children.forEach(function (item) {
-          if (item.visible && !item.locked && bounds.intersects(item.bounds)) {
-            item.selected = true
+          if (item.visible && !item.locked && touches(item, area)) {
+            if (event.modifiers.shift && item.selected) {
+              item.fullySelected = false
+            } else {
+              item.selected = true
+            }
           }
         })
       }
     })
   }
+}
+
+function touches(item, area) {
+  if (item instanceof Group) {
+    return (
+      (!item.clipped || item.firstChild.intersects(area)) &&
+      item.children.some(function (child) {
+        return child.visible && !child.locked && touches(child, area)
+      })
+    )
+  } else if (item instanceof PathItem && !item.hasFill()) {
+    return (
+      item.getIntersections(area).length > 0 ||
+      hasPointInside(item, area.bounds)
+    )
+  } else if (item instanceof Shape && !item.hasFill()) {
+    return touches(item.toPath({ insert: false }), area)
+  } else {
+    return item.intersects(area)
+  }
+}
+
+function hasPointInside(item, bounds) {
+  return item instanceof CompoundPath
+    ? item.children.some(function (child) {
+        return hasPointInside(child, bounds)
+      })
+    : item.segments.length > 0 && bounds.contains(item.firstSegment.point)
 }
 
 // Brings a vector onto the horizontal or vertical axis when it is within the

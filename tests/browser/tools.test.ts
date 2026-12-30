@@ -1,5 +1,5 @@
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { Layer, Path, Point } from 'paper/hosted'
+import { Group, Layer, Path, Point } from 'paper/hosted'
 import { Project } from '../../src/project/Project.ts'
 import { scope } from '../../src/scope.ts'
 import { loadCore } from '../../src/scripts/core.ts'
@@ -129,6 +129,7 @@ describe('Select.js', () => {
     expect(a.position.toString()).toBe('{ x: 10, y: 10 }')
     expect(project.selectedItems).toEqual([copy])
   })
+
   it('selects with a rectangle, in every layer that is not locked', () => {
     const first = project.activeLayer
     const second = new Layer()
@@ -146,6 +147,56 @@ describe('Select.js', () => {
     ])
     // The rectangle itself is gone:
     expect(first.children!.length + second.children!.length).toBe(3)
+  })
+
+  it('marquee checks actual item geometry rather than bounding boxes', () => {
+    const diagonal = Path.line([0, 100], [100, 200])
+    const grouped = new Group([
+      Path.circle([0, 250], 5),
+      Path.circle([100, 350], 5)
+    ])
+    // Corner of diagonal's bounding box, nowhere near the line:
+    drag([0, 180], [20, 200])
+    expect(diagonal.selected).toBe(false)
+    // Middle of the group's bounding box, nowhere near either circle:
+    drag([40, 290], [60, 310])
+    expect(grouped.selected).toBe(false)
+    // Crossing the diagonal selects it:
+    drag([40, 140], [60, 160])
+    expect(diagonal.selected).toBe(true)
+    // Touching one child of the group selects the group:
+    drag([95, 345], [105, 355])
+    expect(grouped.selected).toBe(true)
+    // A marquee wholly inside an unfilled frame does not select it:
+    const frame = Path.rectangle({
+      point: [200, 0],
+      size: [100, 100],
+      fillColor: null,
+      strokeColor: 'black'
+    })
+    drag([220, 20], [280, 80])
+    expect(frame.selected).toBe(false)
+    // Crossing its outline or enclosing it selects it:
+    drag([280, 20], [320, 80])
+    expect(frame.selected).toBe(true)
+    drag([190, -10], [310, 110])
+    expect(frame.selected).toBe(true)
+    // A marquee wholly inside a filled item selects it:
+    const filled = Path.rectangle({
+      point: [400, 0],
+      size: [100, 100],
+      fillColor: 'red',
+      strokeColor: null
+    })
+    drag([420, 20], [480, 80])
+    expect(filled.selected).toBe(true)
+  })
+
+  it('toggles selection when dragging a marquee with Shift', () => {
+    a.selected = true
+    drag([-5, -5], [65, 25], { shift: true })
+    expect(a.selected).toBe(false)
+    expect(b.selected).toBe(true)
   })
 })
 
