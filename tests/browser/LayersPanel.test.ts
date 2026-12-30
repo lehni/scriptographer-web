@@ -113,6 +113,64 @@ describe('LayersPanel', () => {
     expect(root.querySelector('li.layer .selection.set')).not.toBeNull()
   })
 
+  it('selects a layer’s unlocked visible items from its square', async () => {
+    scope.activate()
+    const project = new Project(document.createElement('canvas'))
+    const first = project.activeLayer
+    const a = Path.rectangle({ point: [0, 0], size: [10, 10], name: 'a' })
+    const hidden = Path.rectangle({
+      point: [10, 0],
+      size: [10, 10],
+      visible: false
+    })
+    const locked = Path.rectangle({
+      point: [20, 0],
+      size: [10, 10],
+      locked: true
+    })
+    const second = new Layer()
+    const b = Path.rectangle({ point: [30, 0], size: [10, 10], name: 'b' })
+    project.commit('Draw')
+    app = createApp(() => h(LayersPanel, { project }))
+    app.mount(root)
+    const [top, bottom] = root.querySelectorAll('li.layer')
+    const click = async (target: Element, options: MouseEventInit = {}) => {
+      target.dispatchEvent(
+        new MouseEvent('click', { bubbles: true, ...options })
+      )
+      await nextTick()
+    }
+    // Clicking the layer row still only activates it:
+    await click(bottom)
+    expect(project.activeLayer).toBe(first)
+    expect(project.selectedItems).toEqual([])
+    // Clicking its square selects its visible unlocked items:
+    await click(bottom.querySelector('.selection')!)
+    expect(project.selectedItems).toEqual([a])
+    expect(hidden.selected).toBe(false)
+    expect(locked.selected).toBe(false)
+    // Shift-clicking another layer's square adds its items, and again removes:
+    await click(top.querySelector('.selection')!, { shiftKey: true })
+    expect(project.selectedItems).toEqual([a, b])
+    expect(project.activeLayer).toBe(first)
+    await click(top.querySelector('.selection')!, { shiftKey: true })
+    expect(project.selectedItems).toEqual([a])
+    // A hidden or locked layer's square is disabled:
+    second.visible = false
+    project.commit('Visibility')
+    await nextTick()
+    expect(
+      (top.querySelector('.selection') as HTMLButtonElement).disabled
+    ).toBe(true)
+    second.visible = true
+    second.locked = true
+    project.commit('Lock')
+    await nextTick()
+    expect(
+      (top.querySelector('.selection') as HTMLButtonElement).disabled
+    ).toBe(true)
+  })
+
   it('reorders layers when a layer row is dragged onto another', async () => {
     scope.activate()
     const project = new Project(document.createElement('canvas'))

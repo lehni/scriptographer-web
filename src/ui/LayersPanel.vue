@@ -94,11 +94,11 @@
             :class="{ set: hasSelection(row) }"
             :disabled="
               row.item instanceof Layer
-                ? !hasSelection(row)
+                ? !hasSelection(row) && !getSelectable(row.item).length
                 : isLocked(row.item)
             "
             title="Select"
-            draggable="true"
+            :draggable="!(row.item instanceof Layer) || hasSelection(row)"
             @click.stop="select(row.item, $event)"
             @dragstart.stop="onDragSelection(row.item, $event)"
           />
@@ -255,16 +255,29 @@ function onClick(item: Item, event: MouseEvent) {
   }
 }
 
-// Selects the item on the artboard, with Shift one more or less:
+// The items on a layer that can be selected on the artboard:
+function getSelectable(layer: Layer) {
+  return layer.visible && !layer.locked
+    ? layer.children!.filter(child => child.visible && !child.locked)
+    : []
+}
+
+// Selects the item or the layer's items on the artboard, with Shift adding
+// or removing them:
 function select(item: Item, event: MouseEvent) {
-  if (!(item instanceof Layer)) {
+  const items = item instanceof Layer ? getSelectable(item) : [item]
+  if (items.length) {
     if (!event.shiftKey) {
       project.deselectAll()
     }
-    if (item.selected && event.shiftKey) {
-      item.fullySelected = false
+    if (event.shiftKey && items.every(it => it.selected)) {
+      for (const it of items) {
+        it.fullySelected = false
+      }
     } else {
-      item.selected = true
+      for (const it of items) {
+        it.selected = true
+      }
     }
     project.commit('Select')
   }
