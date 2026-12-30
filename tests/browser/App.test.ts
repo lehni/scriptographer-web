@@ -154,3 +154,32 @@ it('saves the project as the page goes', async () => {
   const bytes = await storage.read(url)
   expect(new TextDecoder().decode(bytes!)).toContain('leaving')
 })
+
+it('tells when the project is saved, and when it could not be', async () => {
+  await mount()
+  expect(document.title).toMatch(/^Untitled.* – Scriptographer$/)
+  expect(location.hash).toMatch(/^#project=Untitled/)
+  pressKey('s')
+  await waitFor(() => !!document.querySelector('.saved'))
+  const { write } = BrowserStorage.prototype
+  // The browser's storage can't be filled up in a test:
+  BrowserStorage.prototype.write = async () => {
+    throw new Error('Full')
+  }
+  const leave = () => {
+    const event = new Event('beforeunload', { cancelable: true })
+    window.dispatchEvent(event)
+    return event.defaultPrevented
+  }
+  expect(leave()).toBe(false)
+  try {
+    pressKey('s')
+    await waitFor(() => !!document.querySelector('.unsaved'))
+    expect(leave()).toBe(true)
+  } finally {
+    BrowserStorage.prototype.write = write
+  }
+  document.querySelector<HTMLElement>('.unsaved')!.click()
+  await waitFor(() => !!document.querySelector('.saved'))
+  expect(leave()).toBe(false)
+})

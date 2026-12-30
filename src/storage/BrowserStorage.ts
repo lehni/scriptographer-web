@@ -6,6 +6,7 @@ type StoredEntry = Entry & { kind: Kind; bytes: Uint8Array }
 // URLs are scriptographer://local/scripts/… and …/projects/…
 export class BrowserStorage implements Storage {
   #database: Promise<IDBDatabase>
+  #isPersistent = false
 
   constructor(name = 'scriptographer') {
     const request = indexedDB.open(name, 1)
@@ -38,6 +39,12 @@ export class BrowserStorage implements Storage {
 
   async write(url: string, bytes: Uint8Array): Promise<void> {
     const entry = createEntry(url, bytes)
+    // Browsers may clear what they keep, unless they are asked not to. Some
+    // ask the person, so not before there is a project to keep:
+    if (entry.kind === 'project' && !this.#isPersistent) {
+      this.#isPersistent = true
+      navigator.storage?.persist().catch(() => {})
+    }
     await toPromise((await this.#getStore('entries', true)).put(entry))
   }
 

@@ -28,9 +28,11 @@
           v-for="entry in projects"
           :key="entry"
           :class="{ current: entry === url }"
-          @click="choose(entry)"
         >
-          {{ getName(entry) }}
+          <!-- The browser opens links in another tab, with its own keys: -->
+          <a :href="createProjectHash(entry)" @click="choose(entry, $event)">
+            {{ getFileName(entry) }}
+          </a>
         </li>
       </ul>
       <hr />
@@ -47,10 +49,9 @@
 <script setup lang="ts">
 import { useEventListener } from '@vueuse/core'
 import { computed, nextTick, ref, useTemplateRef } from 'vue'
-import {
-  getFreeURL,
-  projectsDirectory as directory
-} from '../storage/Storage.ts'
+import { createProjectHash } from '../project/address.ts'
+import { getFileName } from '../scripts/useScripts.ts'
+import { projectsDirectory } from '../storage/Storage.ts'
 import type { Storage } from '../storage/Storage.ts'
 import Icon from './Icon.vue'
 
@@ -58,7 +59,8 @@ const { storage, url } = defineProps<{ storage: Storage; url: string }>()
 
 const emit = defineEmits<{
   open: [url: string]
-  rename: [to: string]
+  create: []
+  rename: [name: string]
   remove: []
 }>()
 
@@ -66,7 +68,7 @@ const isOpen = ref(false)
 const isRenaming = ref(false)
 const projects = ref<string[]>([])
 const nameInput = useTemplateRef('nameInput')
-const name = computed(() => getName(url))
+const name = computed(() => getFileName(url))
 
 // Before the app's own keys, of which Escape deselects:
 useEventListener(
@@ -83,7 +85,7 @@ useEventListener(
 
 async function toggle() {
   if (!isOpen.value) {
-    const entries = await storage.list('project', directory)
+    const entries = await storage.list('project', projectsDirectory)
     // The open one, also before its first save:
     projects.value = [
       ...new Set([url, ...entries.map(entry => entry.url)])
@@ -92,20 +94,17 @@ async function toggle() {
   isOpen.value = !isOpen.value
 }
 
-function choose(entry: string) {
+function choose(entry: string, event: MouseEvent) {
   isOpen.value = false
-  if (entry !== url) {
+  if (!event.metaKey && !event.ctrlKey && !event.shiftKey) {
+    event.preventDefault()
     emit('open', entry)
   }
 }
 
 function create() {
   isOpen.value = false
-  const taken = new Set(projects.value)
-  emit(
-    'open',
-    getFreeURL(directory, 'Untitled', url => taken.has(url))
-  )
+  emit('create')
 }
 
 async function startRename() {
@@ -115,16 +114,12 @@ async function startRename() {
   nameInput.value!.select()
 }
 
-async function finishRename(event: Event) {
+function finishRename(event: Event) {
   if (isRenaming.value) {
     isRenaming.value = false
     const to = (event.target as HTMLInputElement).value.trim()
     if (to && to !== name.value) {
-      if (await storage.read(`${directory}${to}`)) {
-        alert(`Unable to rename: '${to}' exists.`)
-      } else {
-        emit('rename', `${directory}${to}`)
-      }
+      emit('rename', to)
     }
   }
 }
@@ -134,10 +129,6 @@ function remove() {
   if (confirm(`Delete '${name.value}'? This can't be undone.`)) {
     emit('remove')
   }
-}
-
-function getName(url: string) {
-  return decodeURIComponent(url.slice(directory.length))
 }
 </script>
 
@@ -184,13 +175,16 @@ ul {
   list-style: none;
 }
 
-li {
+li a {
+  display: block;
   padding: 5px 8px;
   border-radius: var(--radius);
+  color: inherit;
+  text-decoration: none;
   cursor: default;
 }
 
-li:hover,
+li a:hover,
 .menu button:hover {
   background: var(--selected);
 }

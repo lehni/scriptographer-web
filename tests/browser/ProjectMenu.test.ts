@@ -32,3 +32,41 @@ it('closes on Escape, which goes no further', async () => {
   // The app's Escape deselects, unless it is taken:
   expect(event.defaultPrevented).toBe(true)
 })
+
+it('opens projects here, and leaves other tabs to the browser', async () => {
+  const opened: string[] = []
+  app = createApp(() =>
+    h(ProjectMenu, {
+      storage: new BrowserStorage(`test-${Math.random()}`),
+      url: `${projectsDirectory}Two Cards`,
+      onOpen: (url: string) => opened.push(url)
+    })
+  )
+  app.mount(root)
+  const click = async (init?: MouseEventInit) => {
+    root.querySelector<HTMLElement>('.name')!.click()
+    await expect.poll(() => root.querySelector('.menu a')).not.toBe(null)
+    const link = root.querySelector('.menu a')!
+    expect(link.getAttribute('href')).toBe('#project=Two%20Cards')
+    let isLeft = false
+    // What isn't claimed, the browser would follow:
+    root.addEventListener(
+      'click',
+      event => {
+        isLeft = !event.defaultPrevented
+        event.preventDefault()
+      },
+      { once: true }
+    )
+    link.dispatchEvent(
+      new MouseEvent('click', { bubbles: true, cancelable: true, ...init })
+    )
+    await nextTick()
+    expect(root.querySelector('.menu')).toBe(null)
+    return isLeft
+  }
+  expect(await click({ metaKey: true })).toBe(true)
+  expect(opened).toEqual([])
+  expect(await click()).toBe(false)
+  expect(opened).toEqual([`${projectsDirectory}Two Cards`])
+})

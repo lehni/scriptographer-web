@@ -4,11 +4,21 @@
       <AppMenu :menus="menus" />
       <ProjectMenu
         :storage="storage"
-        :url="projectURL"
-        @open="openProject"
-        @rename="renameProject"
-        @remove="removeProject"
+        :url="projects.url.value"
+        @open="url => projects.open(url).catch(warn)"
+        @create="projects.create().catch(warn)"
+        @rename="name => projects.rename(name).catch(warn)"
+        @remove="projects.remove().catch(warn)"
       />
+      <button
+        v-if="view?.isUnsaved"
+        class="unsaved"
+        title="The browser can't save this project. Click to try again."
+        @click="save"
+      >
+        Not saved
+      </button>
+      <span v-else-if="isSaveShown" class="saved">Saved</span>
       <button class="search" @click="isCommandPaletteOpen = true">
         <Icon name="search" :size="13" />
         <span>Run a script or a command</span>
@@ -51,10 +61,10 @@
     >
       <main class="stage">
         <ProjectView
-          :key="projectKey"
+          :key="projects.key.value"
           ref="view"
-          :file="file"
-          :url="projectURL"
+          :file="projects.file.value"
+          :url="projects.url.value"
           :storage="storage"
           :cursor="cursor"
           :has-transform-box="!!tool && getScriptName(tool) === 'Select'"
@@ -243,6 +253,14 @@
       <span v-if="tool">{{ getScriptName(tool) }}</span>
     </footer>
   </div>
+  <div v-else-if="projects.waiting.value" class="waiting">
+    <p>
+      “{{ getFileName(projects.waiting.value) }}” is open in another tab.
+      <br />
+      It opens here as soon as you close that one.
+    </p>
+    <button @click="projects.stopWaiting">Open a new project</button>
+  </div>
   <PromptDialog
     v-if="question"
     :title="question.title"
@@ -264,18 +282,22 @@ import {
   ref,
   shallowRef,
   useTemplateRef,
-  watch
+  watch,
+  watchEffect
 } from 'vue'
 import { Layer } from 'paper/hosted'
 import { agentURL, createTools } from './agent/tools.ts'
 import { useAgent } from './agent/useAgent.ts'
 import {
   onKeyStroke,
+  refAutoReset,
   useEventListener,
   useRafFn,
   watchDebounced
 } from '@vueuse/core'
+import { createProjectHash, readProjectHash } from './project/address.ts'
 import type { Project } from './project/Project.ts'
+import { useProjects } from './project/useProjects.ts'
 import { Console } from './scripts/Console.ts'
 import { createShareHash, readShareHash } from './scripts/share.ts'
 import { loadCore } from './scripts/core.ts'
@@ -291,7 +313,7 @@ import {
 import { scope } from './scope.ts'
 import { downloadFile, isEditing } from './ui/dom.ts'
 import { BrowserStorage } from './storage/BrowserStorage.ts'
-import { builtInDirectory, projectsDirectory } from './storage/Storage.ts'
+import { builtInDirectory } from './storage/Storage.ts'
 import AppMenu from './ui/AppMenu.vue'
 import type { Menu } from './ui/AppMenu.vue'
 import ArtboardsPanel from './ui/ArtboardsPanel.vue'
@@ -353,10 +375,25 @@ const scripts = useScripts(
   )
 )
 
-const file = shallowRef<Uint8Array>()
-const projectURL = ref(`${projectsDirectory}Untitled`)
-// Changes when another project opens, for a new view:
-const projectKey = ref(0)
+const projects = useProjects({
+  storage,
+  save: () => view.value!.save(),
+  async close() {
+    // Before the scripts stop, as they go on if this fails:
+    await view.value!.flush()
+    runner.value!.stopAll()
+    try {
+      await view.value!.flush()
+    } catch (error) {
+      await startScripts()
+      throw error
+    }
+  },
+  discard() {
+    runner.value!.stopAll()
+    view.value!.discard()
+  }
+})
 const isLoaded = ref(false)
 const selected = ref<string | null>(null)
 const project = shallowRef<Project>()
@@ -428,10 +465,9 @@ const input = useTemplateRef('input')
 let core: Core
 
 Promise.all([
-  storage.getSetting('project'),
   storage.getSetting('layout'),
   scripts.load(exampleScripts)
-]).then(async ([url, stored]) => {
+]).then(async ([stored]) => {
   if (stored) {
     Object.assign(layout, stored as Layout)
     // Panels that are new since the layout was stored:
@@ -455,19 +491,35 @@ Promise.all([
     () => storage.setSetting('layout', JSON.parse(JSON.stringify(layout))),
     { deep: true, debounce: 300 }
   )
-  await openProject((url as string | undefined) ?? projectURL.value)
+  // Opening a project changes the address:
+  const { hash } = location
+  await projects.load()
   selected.value = scripts.urls.value[0] ?? null
   isLoaded.value = true
-  receive()
+  receive(hash)
 })
 
-// A link to a shared script adds it, also when it opens in this tab:
-useEventListener(window, 'hashchange', receive)
+// A link to a shared script adds it, also when it opens in this tab, and one
+// to a project opens that:
+useEventListener(window, 'hashchange', async () => {
+  const { hash } = location
+  if (!isLoaded.value) {
+    // A page that waits for a project goes to the other address instead:
+    return location.reload()
+  }
+  const url = readProjectHash(hash)
+  // The address stays the one of the open project:
+  history.replaceState(null, '', createProjectHash(projects.url.value))
+  if (url) {
+    await projects.open(url).catch(warn)
+  } else {
+    await receive(hash)
+  }
+})
 
-async function receive() {
-  const shared = await readShareHash(location.hash)
+async function receive(hash: string) {
+  const shared = await readShareHash(hash)
   if (shared) {
-    history.replaceState(null, '', location.pathname + location.search)
     const { name, source } = shared
     // The same script twice is only opened:
     const url = (
@@ -486,35 +538,6 @@ async function share(url: string) {
     `${location.origin}${location.pathname}${hash}`
   )
   output.print(`Copied a link to '${getFileName(url)}'.`)
-}
-
-async function openProject(url: string, shouldSave = true) {
-  runner.value?.stopAll()
-  if (shouldSave) {
-    await view.value?.save()
-  }
-  file.value = (await storage.read(url)) ?? undefined
-  projectURL.value = url
-  projectKey.value++
-  storage.setSetting('project', url)
-}
-
-async function renameProject(to: string) {
-  await view.value!.save()
-  await storage.rename(projectURL.value, to)
-  projectURL.value = to
-  storage.setSetting('project', to)
-}
-
-async function removeProject() {
-  const url = projectURL.value
-  runner.value?.stopAll()
-  const entries = await storage.list('project', projectsDirectory)
-  const next = entries.find(entry => entry.url !== url)
-  // What waits to be saved goes first, so it can't bring the project back:
-  await view.value!.save()
-  await storage.remove(url)
-  await openProject(next?.url ?? `${projectsDirectory}Untitled`, false)
 }
 
 async function onLoadProject(loaded: Project) {
@@ -556,13 +579,17 @@ async function onLoadProject(loaded: Project) {
       }
     }
   })
-  // The scripts marked to run at startup install their tools, of which the
-  // one used last is picked again:
+  await startScripts()
+}
+
+// The scripts marked to run at startup install their tools, of which the one
+// used last is picked again:
+async function startScripts() {
   const tool = (await storage.getSetting('tool')) as string | undefined
   await Promise.all(scripts.builtIn.map(run))
   await Promise.all(scripts.startup.value.map(run))
-  const { tools } = runner.value
-  runner.value.pick(
+  const { tools } = runner.value!
+  runner.value!.pick(
     tool && tools.value.includes(tool) ? tool : (tools.value[0] ?? '')
   )
 }
@@ -622,6 +649,11 @@ function createDefaultLayout() {
   return layout
 }
 
+// What the person asked for and can't be done:
+function warn(error: Error) {
+  alert(error.message)
+}
+
 // Errors open the console:
 function report(error: unknown) {
   output.report(core.formatError(error))
@@ -647,10 +679,38 @@ function download(url: string) {
 // Nothing that waits to be saved is lost when the page goes. Not on
 // pagehide, where Safari never finishes the write and its lock keeps the
 // next page from loading:
-useEventListener(window, 'beforeunload', () => {
+useEventListener(window, 'beforeunload', event => {
   scripts.flush()
-  view.value?.save()
+  view.value?.flush().catch(console.error)
+  // The browser asks whether to leave what couldn't be saved:
+  if (view.value?.isUnsaved) {
+    event.preventDefault()
+  }
 })
+
+watchEffect(() => {
+  const { url, waiting } = projects
+  const name = getFileName(waiting.value ?? url.value)
+  document.title = name ? `${name} – Scriptographer` : 'Scriptographer'
+})
+
+// What is saved shows for a moment after the person asked for it:
+const isSaveShown = refAutoReset(false, 1500)
+
+async function save() {
+  // A field that is edited applies when it loses its focus:
+  const { activeElement } = document
+  if (activeElement instanceof HTMLInputElement) {
+    activeElement.blur()
+  }
+  try {
+    await Promise.all([scripts.flush(), view.value!.save()])
+    isSaveShown.value = true
+  } catch (error) {
+    // The top bar shows that the project isn't saved:
+    console.error(error)
+  }
+}
 
 // Dropped SVG files go into the project, and scripts into the scripts:
 useEventListener(window, 'dragover', event => event.preventDefault())
@@ -697,6 +757,15 @@ const menus = computed<Menu[]>(() => {
       title: 'File',
       groups: [
         [{ label: 'New script', icon: 'plus', run: create }],
+        [
+          {
+            label: 'Save',
+            icon: 'check',
+            keys: '⌘S',
+            isPersonal: true,
+            run: save
+          }
+        ],
         [
           {
             label: 'Import SVG…',
@@ -888,6 +957,20 @@ useEventListener(window, ['pointerup', 'pointercancel', 'keydown'], () =>
   runner.value?.endWork()
 )
 
+// The commands of the File menu, also while a field has the keys:
+useEventListener(window, 'keydown', (event: KeyboardEvent) => {
+  const [{ groups }] = menus.value
+  const command = groups
+    .flat()
+    .find(({ keys }) => keys && isPressed(keys, event))
+  if (command) {
+    event.preventDefault()
+    if (isEnabled(command)) {
+      command.run()
+    }
+  }
+})
+
 onKeyStroke(
   event => (event.metaKey || event.ctrlKey) && event.key === 'k',
   event => {
@@ -940,6 +1023,16 @@ function onPickFile() {
 </script>
 
 <style scoped>
+.waiting {
+  display: grid;
+  gap: 12px;
+  height: 100%;
+  place-content: center;
+  justify-items: center;
+  line-height: 1.7;
+  text-align: center;
+}
+
 /* The lines between the shell's parts are its ground showing through: */
 .shell {
   display: grid;
@@ -954,6 +1047,15 @@ function onPickFile() {
   grid-column: 1 / -1;
   display: flex;
   align-items: center;
+}
+
+.unsaved {
+  height: 22px;
+  color: var(--bad);
+}
+
+.saved {
+  color: var(--muted);
 }
 
 .top {

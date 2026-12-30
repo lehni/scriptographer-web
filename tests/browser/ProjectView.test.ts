@@ -50,7 +50,7 @@ describe('ProjectView', () => {
   it('names the project after its file, also once that is renamed', async () => {
     const project = await mount()
     expect(project.name).toBe('Test.json')
-    url.value = 'scriptographer://local/projects/Two%20Cards'
+    url.value = 'scriptographer://local/projects/Two Cards'
     await nextTick()
     expect(project.name).toBe('Two Cards')
   })

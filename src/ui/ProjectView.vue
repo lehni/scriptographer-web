@@ -80,6 +80,7 @@ import {
   computed,
   onBeforeUnmount,
   onMounted,
+  ref,
   shallowRef,
   useTemplateRef,
   watch
@@ -513,19 +514,47 @@ function onCopy(event: ClipboardEvent) {
 
 // Saves at most every 500 ms:
 let saveTimer: ReturnType<typeof setTimeout> | null = null
+let hasChanged = false
+let saving = Promise.resolve()
+// Whether the last save failed, and what changed is only here:
+const isUnsaved = ref(false)
 
 function saveLater() {
-  saveTimer ??= setTimeout(save, 500)
+  hasChanged = true
+  saveTimer ??= setTimeout(
+    // The shell shows that it failed. The next change tries again:
+    () => save().catch(error => console.error(error)),
+    500
+  )
 }
 
-// Also before the project closes, moves or goes, so nothing waits:
 function save() {
+  discard()
+  saving = storage.write(url, serializeProject(project)).then(
+    () => {
+      isUnsaved.value = false
+    },
+    error => {
+      hasChanged = isUnsaved.value = true
+      throw error
+    }
+  )
+  return saving
+}
+
+// Before the project closes or goes, so nothing waits:
+function flush() {
+  return hasChanged ? save() : saving
+}
+
+// Drops the save that waits, if any:
+function discard() {
   clearTimeout(saveTimer!)
   saveTimer = null
-  return storage.write(url, serializeProject(project))
+  hasChanged = false
 }
 
-onBeforeUnmount(() => clearTimeout(saveTimer!))
+onBeforeUnmount(discard)
 
 // Activates the artboard whose name is pressed, the upper one where they
 // overlap, or else the one at the point. The names leave the press to the
@@ -630,7 +659,10 @@ defineExpose({
   fit,
   zoom,
   zoomStep,
-  save
+  isUnsaved,
+  save,
+  flush,
+  discard
 })
 </script>
 

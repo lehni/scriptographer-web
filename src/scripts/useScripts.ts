@@ -213,9 +213,9 @@ export function isBuiltIn(url: string) {
   return url.startsWith(builtInDirectory)
 }
 
-// The file name of a script's URL, as people see it:
+// The file name of a script's URL, or the name of a project:
 export function getFileName(url: string) {
-  return decodeURIComponent(url.split('/').at(-1)!)
+  return url.split('/').at(-1)!
 }
 
 // 'scriptographer://local/scripts/tools/Wobble.js' is 'Wobble':
