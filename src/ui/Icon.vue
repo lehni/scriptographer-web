@@ -16,6 +16,7 @@ const { name, size = 16 } = defineProps<{ name: Name; size?: number }>()
 <script lang="ts">
 import {
   ArrowDown,
+  ArrowLeftRight,
   ArrowUp,
   BringToFront,
   Check,
@@ -118,6 +119,7 @@ const icons = {
   front: BringToFront,
   backward: ArrowDown,
   back: SendToBack,
+  swap: ArrowLeftRight,
   link: Link,
   chevron: ChevronRight,
   check: Check,

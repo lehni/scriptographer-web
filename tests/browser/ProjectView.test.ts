@@ -175,6 +175,94 @@ describe('ProjectView', () => {
     expect(getSVG(bounds)).toContain('viewBox="10,20,30,40"')
   })
 
+  it('shows several artboards with their names, and one without', async () => {
+    const project = await mount()
+    const getNames = () =>
+      [...root.querySelectorAll('.artboard-name')].map(
+        ({ textContent, className }) =>
+          `${textContent.trim()}${/ active/.test(className) ? '*' : ''}`
+      )
+    expect(root.querySelectorAll('.artboard').length).toBe(1)
+    expect(getNames()).toEqual([])
+    const { id } = project.sheets.add({
+      name: 'Poster',
+      bounds: { x: 820, y: 0, width: 400, height: 600 }
+    })
+    // Also before that is a step, as while a script animates:
+    await nextTick()
+    expect(getNames()).toEqual(['Artboard 1*', 'Poster'])
+    const [first, second] = root.querySelectorAll('.artboard')
+    const { zoom } = view.value!
+    const from = first.getBoundingClientRect()
+    const to = second.getBoundingClientRect()
+    expect(to.left - from.left).toBeCloseTo(820 * zoom, 1)
+    expect(to.width).toBeCloseTo(400 * zoom, 1)
+    project.sheets.set(id, { name: 'Card' })
+    await nextTick()
+    expect(getNames()).toEqual(['Artboard 1*', 'Card'])
+    root.querySelectorAll<HTMLElement>('.artboard-name')[1].click()
+    await nextTick()
+    expect(getNames()).toEqual(['Artboard 1', 'Card*'])
+  })
+
+  it('activates the artboard that is pressed, but not on panning', async () => {
+    const project = await mount()
+    const { sheets } = project
+    const { id } = sheets.add({
+      name: '',
+      bounds: { x: 820, y: 0, width: 400, height: 600 }
+    })
+    project.view!.center = new Rectangle(820, 0, 400, 600).center
+    const canvas = root.querySelector('canvas')!
+    const { left, top, width, height } = canvas.getBoundingClientRect()
+    const pressMiddle = (button: number) => {
+      for (const type of ['pointerdown', 'pointerup']) {
+        canvas.dispatchEvent(
+          new PointerEvent(type, {
+            button,
+            pointerId: 1,
+            isPrimary: true,
+            clientX: left + width / 2,
+            clientY: top + height / 2,
+            bubbles: true,
+            cancelable: true
+          })
+        )
+      }
+    }
+    // What a tool finds that draws on the active one:
+    const found: number[] = []
+    project.view!.on('mousedown', () => {
+      found.push(sheets.active.id)
+    })
+    press(' ')
+    pressMiddle(0)
+    document.dispatchEvent(new KeyboardEvent('keyup', { key: ' ' }))
+    pressMiddle(2)
+    expect(sheets.active.id).toBe(1)
+    pressMiddle(0)
+    expect(sheets.active.id).toBe(id)
+    expect(found.at(-1)).toBe(id)
+  })
+
+  it('exports and fits the active artboard', async () => {
+    const project = await mount()
+    const { getPNG, getSVG, fit } = view.value!
+    const { id } = project.sheets.add({
+      name: '',
+      bounds: { x: 1000, y: 50, width: 300, height: 200 }
+    })
+    project.sheets.activate(id)
+    expect(getSVG()).toContain('viewBox="1000,50,300,200"')
+    fit()
+    expect(project.view!.center.toString()).toBe('{ x: 1150, y: 150 }')
+    // Browsers can't make pictures of twice the size of this one:
+    const bounds = { x: 0, y: 0, width: 16384, height: 100 }
+    project.sheets.set(id, { bounds })
+    const image = await createImageBitmap(await getPNG(2))
+    expect([image.width, image.height]).toEqual([16384, 100])
+  })
+
   it('selects all points with ⌘A for a tool that works on them', async () => {
     const project = await mount(undefined, true)
     const path = Path.rectangle({ point: [0, 0], size: [10, 10] })

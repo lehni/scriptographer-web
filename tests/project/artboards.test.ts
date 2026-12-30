@@ -125,6 +125,21 @@ describe('Artboards', () => {
     expect(sheets.active.id).toBe(second.id)
   })
 
+  it('activates the upper one at a point, or keeps the active one', () => {
+    const { sheets } = project
+    const second = sheets.add({ name: '', bounds: { ...bounds, x: 400 } })
+    const third = sheets.add({ name: '', bounds: { ...bounds, x: 600 } })
+    // Where all three lie, the active one stays active:
+    sheets.activateAt({ x: 700, y: 10 })
+    expect(sheets.active.id).toBe(1)
+    sheets.activateAt({ x: 900, y: 10 })
+    expect(sheets.active.id).toBe(third.id)
+    sheets.activateAt({ x: 500, y: 10 })
+    expect(sheets.active.id).toBe(second.id)
+    sheets.activateAt({ x: -10, y: 10 })
+    expect(sheets.active.id).toBe(second.id)
+  })
+
   it('keeps what changed since on undoing a step without artboards', () => {
     const path = Path.line([0, 0], [10, 10])
     project.commit('Draw')

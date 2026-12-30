@@ -1,54 +1,59 @@
 <template>
   <section class="properties-panel">
+    <div class="section-title">
+      {{
+        items.length === 0
+          ? 'Artboard'
+          : items.length === 1
+            ? getName(first)
+            : `${items.length} items`
+      }}
+    </div>
+    <div v-if="!items.length" class="group fields">
+      <div class="label">Name</div>
+      <div class="label">Preset</div>
+      <input
+        title="Artboard name"
+        :value="artboard.name"
+        @change="onArtboardName"
+      />
+      <select
+        title="Artboard preset"
+        :value="preset"
+        @change="setPreset(getText($event))"
+      >
+        <option v-if="!preset" value="" disabled>Custom</option>
+        <option v-for="(size, name) in presets" :key="name" :value="name">
+          {{ name }}
+        </option>
+      </select>
+    </div>
+    <!-- Of the selection, or the active artboard: -->
+    <div class="group">
+      <div class="label">
+        Position and Size
+        <button
+          v-if="!items.length"
+          class="icon"
+          title="Swap width and height"
+          @click="swapSides"
+        >
+          <Icon name="swap" :size="14" />
+        </button>
+      </div>
+      <div class="fields">
+        <label v-for="(letter, key) in boundsFields" :key="key" class="field">
+          <span>{{ letter }}</span>
+          <input
+            type="number"
+            :disabled="(key === 'width' || key === 'height') && !bounds[key]"
+            :value="round(bounds[key])"
+            @change="onBounds($event, key)"
+          />
+        </label>
+      </div>
+    </div>
     <template v-if="items.length">
-      <div class="section-title">
-        {{ items.length === 1 ? getName(first) : `${items.length} items` }}
-      </div>
-      <div class="group">
-        <div class="label">Position and Size</div>
-        <div class="fields">
-          <label class="field">
-            <span>X</span>
-            <input
-              type="number"
-              :value="round(bounds.x)"
-              @change="onNumber($event, round(bounds.x), v => move('x', v))"
-            />
-          </label>
-          <label class="field">
-            <span>Y</span>
-            <input
-              type="number"
-              :value="round(bounds.y)"
-              @change="onNumber($event, round(bounds.y), v => move('y', v))"
-            />
-          </label>
-          <label class="field">
-            <span>W</span>
-            <input
-              type="number"
-              min="0.01"
-              :disabled="!bounds.width"
-              :value="round(bounds.width)"
-              @change="
-                onNumber($event, round(bounds.width), v => resize('width', v))
-              "
-            />
-          </label>
-          <label class="field">
-            <span>H</span>
-            <input
-              type="number"
-              min="0.01"
-              :disabled="!bounds.height"
-              :value="round(bounds.height)"
-              @change="
-                onNumber($event, round(bounds.height), v => resize('height', v))
-              "
-            />
-          </label>
-        </div>
-      </div>
       <div class="group fields">
         <div class="label">Opacity</div>
         <div class="label">Blend Mode</div>
@@ -82,13 +87,7 @@
         </select>
       </div>
     </template>
-    <template v-else>
-      <div class="section-title">Artboard</div>
-      <p class="empty">
-        Select items on the canvas or in the layers to change them here. The
-        style below is the one of new items.
-      </p>
-    </template>
+    <p v-else class="empty">The style below is the one of new items.</p>
     <div v-for="paint in paints" :key="paint.key" class="group">
       <div class="title">
         {{ paint.label }}
@@ -218,6 +217,8 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { Color, Item } from 'paper/hosted'
+import { maxSide } from '../project/artboards.ts'
+import type { Artboard } from '../project/artboards.ts'
 import { getSelection } from '../project/edit.ts'
 import type { Project } from '../project/Project.ts'
 import {
@@ -238,6 +239,18 @@ const paints = [
   { key: 'fillColor', label: 'Fill' },
   { key: 'strokeColor', label: 'Stroke' }
 ] as const
+
+const boundsFields = { x: 'X', y: 'Y', width: 'W', height: 'H' } as const
+
+// The sizes of new artboards, in points:
+const presets: Record<string, [width: number, height: number]> = {
+  'A5': [420, 595],
+  'A4': [595, 842],
+  'A3': [842, 1191],
+  'Letter': [612, 792],
+  'Square 1080': [1080, 1080],
+  'HD 1920 × 1080': [1920, 1080]
+}
 
 const strokeCaps = ['butt', 'round', 'square']
 const strokeJoins = ['miter', 'round', 'bevel']
@@ -286,11 +299,27 @@ const opacity = computed(() => {
   return getShared(items.value.map(item => item.opacity))
 })
 
-const bounds = computed(() =>
+const artboard = computed(() => project.sheets.active)
+// The preset that the active artboard has the size of, also on its side:
+const preset = computed(() => {
+  const { width, height } = artboard.value.bounds
+  const isSize = (w: number, h: number) => w === width && h === height
+  return (
+    Object.keys(presets).find(name => {
+      const [w, h] = presets[name]
+      return isSize(w, h) || isSize(h, w)
+    }) ?? ''
+  )
+})
+
+const itemBounds = computed(() =>
   items.value.reduce(
     (bounds, item) => bounds.unite(item.bounds),
     items.value[0].bounds.clone()
   )
+)
+const bounds = computed(() =>
+  items.value.length ? itemBounds.value : artboard.value.bounds
 )
 
 // 'color-dodge' is 'Color Dodge':
@@ -314,8 +343,56 @@ function toHex(color: Color | null | symbol) {
   return color && typeof color !== 'symbol' ? color.toCss(true) : '#000000'
 }
 
+// Both show what came of the value, which can differ from what was typed:
+function onBounds(event: Event, key: keyof typeof boundsFields) {
+  onNumber(event, '', value => setBounds(key, value))
+  ;(event.target as HTMLInputElement).value = `${round(bounds.value[key])}`
+}
+
+function onArtboardName(event: Event) {
+  changeArtboard({ name: getText(event).trim() }, 'Rename Artboard')
+  ;(event.target as HTMLInputElement).value = artboard.value.name
+}
+
+function setBounds(key: keyof typeof boundsFields, value: number) {
+  if (items.value.length) {
+    return key === 'x' || key === 'y' ? move(key, value) : resize(key, value)
+  } else if (key === 'x' || key === 'y') {
+    changeArtboard(
+      { bounds: { ...artboard.value.bounds, [key]: value } },
+      'Move Artboard'
+    )
+  } else {
+    resizeArtboard({ [key]: value })
+  }
+}
+
+function changeArtboard(change: Partial<Artboard>, label: string) {
+  project.sheets.set(artboard.value.id, change)
+  project.commit(label)
+}
+
+function resizeArtboard(size: { width?: number; height?: number }) {
+  const { x, y, width, height } = { ...artboard.value.bounds, ...size }
+  const clamp = (side: number) => Math.min(Math.max(side, 1), maxSide)
+  changeArtboard(
+    { bounds: { x, y, width: clamp(width), height: clamp(height) } },
+    'Resize Artboard'
+  )
+}
+
+function setPreset(name: string) {
+  const [width, height] = presets[name]
+  resizeArtboard({ width, height })
+}
+
+function swapSides() {
+  const { width, height } = artboard.value.bounds
+  resizeArtboard({ width: height, height: width })
+}
+
 function move(key: 'x' | 'y', value: number) {
-  const delta = value - bounds.value[key]
+  const delta = value - itemBounds.value[key]
   for (const item of items.value) {
     item.position = item.position.add(key === 'x' ? [delta, 0] : [0, delta])
   }
@@ -323,7 +400,7 @@ function move(key: 'x' | 'y', value: number) {
 }
 
 function resize(key: 'width' | 'height', value: number) {
-  const from = bounds.value
+  const from = itemBounds.value
   if (from[key] > 0 && value > 0) {
     const scaleX = key === 'width' ? value / from.width : 1
     const scaleY = key === 'height' ? value / from.height : 1

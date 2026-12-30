@@ -4,9 +4,37 @@
     class="project-view"
     :style="{ '--cursor': getCursor(cursor) }"
   >
-    <!-- The artboard is the shell's, not an item of the project: -->
-    <div class="artboard" :style="artboardStyle" />
+    <!-- The artboards are the shell's, not items of the project. A single one
+    needs neither a name nor a mark: -->
+    <div
+      v-for="{ id, left, top, width, height } in artboards"
+      :key="id"
+      class="artboard"
+      :class="{ active: artboards.length > 1 && id === sheets.active.id }"
+      :style="{
+        left: `${left}px`,
+        top: `${top}px`,
+        width: `${width}px`,
+        height: `${height}px`
+      }"
+    />
     <canvas ref="canvas" />
+    <template v-if="artboards.length > 1">
+      <button
+        v-for="{ id, name, left, top, width } in artboards"
+        :key="id"
+        class="artboard-name"
+        :class="{ active: id === sheets.active.id }"
+        :style="{
+          left: `${left}px`,
+          top: `${top}px`,
+          maxWidth: `${width}px`
+        }"
+        @click="sheets.activate(id)"
+      >
+        {{ name }}
+      </button>
+    </template>
     <TransformBox
       v-if="hasTransformBox && selectionBox && zoomPan && !isCanvasPressed"
       :project="project"
@@ -62,6 +90,7 @@ import {
   useResizeObserver
 } from '@vueuse/core'
 import { Group, Matrix, Rectangle } from 'paper/hosted'
+import { Artboards, maxSide } from '../project/artboards.ts'
 import {
   arrange,
   canGroup,
@@ -118,19 +147,27 @@ const {
 
 const emit = defineEmits<{ load: [project: Project] }>()
 
-// One artboard of a fixed size, until projects hold their own:
-const artboard = new Rectangle(0, 0, 800, 600)
-
 const container = useTemplateRef('container')
 const canvas = useTemplateRef('canvas')
 const zoomPan = shallowRef<ReturnType<typeof useZoomPan>>()
 let project: Project
 
-const artboardStyle = computed(() => ({
-  width: `${artboard.width}px`,
-  height: `${artboard.height}px`,
-  transform: `matrix(${zoomPan.value?.matrix.value.join(',')})`
-}))
+// The project's, once it is there:
+const sheets = shallowRef(new Artboards())
+const artboard = computed(() => new Rectangle(sheets.value.active.bounds))
+
+// The artboards where zoom and pan have taken them:
+const artboards = computed(() => {
+  const [scale, , , , x, y] = zoomPan.value?.matrix.value ?? [1, 0, 0, 1, 0, 0]
+  return sheets.value.list.map(({ id, name, bounds }) => ({
+    id,
+    name,
+    left: bounds.x * scale + x,
+    top: bounds.y * scale + y,
+    width: bounds.width * scale,
+    height: bounds.height * scale
+  }))
+})
 
 // Counts the project's changes, for the task bar to follow the selection:
 const version = shallowRef(0)
@@ -202,6 +239,7 @@ onMounted(() => {
   if (file) {
     loadProject(project, file)
   }
+  sheets.value = project.sheets
   // Follows the file when that is renamed:
   watch(
     () => getFileName(url),
@@ -211,6 +249,17 @@ onMounted(() => {
   project.on('commit', saveLater)
   project.on('commit', () => version.value++)
   zoomPan.value = useZoomPan(project.view!, canvas.value!)
+  // Before the tools get the press, and after the pan, which claims its own:
+  useEventListener(
+    canvas,
+    'pointerdown',
+    ({ button, defaultPrevented, offsetX, offsetY }: PointerEvent) => {
+      if (button === 0 && !defaultPrevented) {
+        sheets.value.activateAt(project.view!.viewToProject([offsetX, offsetY]))
+      }
+    },
+    { capture: true }
+  )
   // For what shows of the project as it opens, such as its selection:
   version.value++
   fit()
@@ -472,7 +521,7 @@ function save() {
 onBeforeUnmount(() => clearTimeout(saveTimer!))
 
 function fit() {
-  zoomPan.value!.fit(artboard)
+  zoomPan.value!.fit(artboard.value)
 }
 
 function zoomStep(direction: 1 | -1) {
@@ -485,8 +534,9 @@ async function importSVG(file: File) {
   project.commit('Import SVG')
 }
 
-// Both show the artboard, unless another part of the project is asked for:
-function getSVG(bounds: Rectangle = artboard) {
+// Both show the active artboard, unless another part of the project is asked
+// for:
+function getSVG(bounds = artboard.value) {
   return project.exportSvg({ asString: true, bounds }) as string
 }
 
@@ -497,7 +547,10 @@ function exportSVG() {
   )
 }
 
-async function getPNG(scale: number, bounds: Rectangle = artboard) {
+// At the given scale, or the largest one below that browsers can do.
+async function getPNG(scale: number, bounds = artboard.value) {
+  const { width, height } = bounds
+  const factor = Math.min(scale, maxSide / Math.max(width, height))
   const image = new Image()
   image.src = URL.createObjectURL(
     new Blob([getSVG(bounds)], { type: 'image/svg+xml' })
@@ -505,8 +558,8 @@ async function getPNG(scale: number, bounds: Rectangle = artboard) {
   await image.decode()
   URL.revokeObjectURL(image.src)
   const canvas = document.createElement('canvas')
-  canvas.width = bounds.width * scale
-  canvas.height = bounds.height * scale
+  canvas.width = Math.max(width * factor, 1)
+  canvas.height = Math.max(height * factor, 1)
   const context = canvas.getContext('2d')!
   context.fillStyle = 'white'
   context.fillRect(0, 0, canvas.width, canvas.height)
@@ -548,9 +601,32 @@ defineExpose({
 
 .artboard {
   position: absolute;
-  transform-origin: 0 0;
   background: white;
   box-shadow: 0 0 0 1px rgb(0 0 0 / 0.12);
+}
+
+.artboard.active {
+  box-shadow: 0 0 0 1px var(--muted);
+}
+
+/* Above the top left corner, at the same size for each zoom: */
+.artboard-name {
+  position: absolute;
+  display: block;
+  height: 20px;
+  padding: 0 4px 0 0;
+  transform: translateY(-100%);
+  overflow: hidden;
+  background: none;
+  color: var(--label);
+  font-size: 11px;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.artboard-name.active {
+  color: var(--text);
 }
 
 .task-bar {

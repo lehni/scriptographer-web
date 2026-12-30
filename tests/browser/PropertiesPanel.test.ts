@@ -194,4 +194,61 @@ describe('PropertiesPanel', () => {
     app.mount(root)
     expect(root.querySelectorAll('.swatch.mixed').length).toBe(2)
   })
+
+  it('edits the active artboard while nothing is selected', async () => {
+    scope.activate()
+    const project = new Project(document.createElement('canvas'))
+    const { sheets } = project
+    app = createApp(() => h(PropertiesPanel, { project }))
+    app.mount(root)
+    const getField = (selector: string) =>
+      root.querySelector<HTMLInputElement>(selector)!
+    const set = async (field: HTMLInputElement, value: string) => {
+      field.value = value
+      field.dispatchEvent(new Event('change'))
+      await nextTick()
+    }
+    const getSize = () => {
+      const { x, y, width, height } = sheets.active.bounds
+      return [x, y, width, height].join(' ')
+    }
+    const preset = getField('[title="Artboard preset"]')
+    expect(preset.value).toBe('')
+    await set(preset, 'A4')
+    expect(getSize()).toBe('0 0 595 842')
+    getField('[title="Swap width and height"]').click()
+    await nextTick()
+    expect(getSize()).toBe('0 0 842 595')
+    expect(preset.value).toBe('A4')
+    const [x, , width] = root.querySelectorAll<HTMLInputElement>(
+      '.field input[type="number"]'
+    )
+    await set(x, '-20')
+    await set(width, '20000')
+    expect(getSize()).toBe('-20 0 16384 595')
+    // Shows what came of it, also when that is what it was before:
+    await set(width, '30000')
+    expect(width.value).toBe('16384')
+    await set(width, '')
+    expect(width.value).toBe('16384')
+    const name = getField('[title="Artboard name"]')
+    await set(name, ' Poster ')
+    expect(sheets.active.name).toBe('Poster')
+    expect(name.value).toBe('Poster')
+    expect(project.history.undoLabel).toBe('Rename Artboard')
+    await set(name, '')
+    await set(name, '')
+    expect(name.value).toBe('Artboard 1')
+    project.undo()
+    await nextTick()
+    expect(name.value).toBe('Poster')
+    // The fields are those of what is selected again:
+    Path.rectangle({ point: [5, 6], size: [10, 10] }).selected = true
+    project.commit('Draw')
+    await nextTick()
+    expect(root.querySelector('[title="Artboard name"]')).toBe(null)
+    expect(root.querySelector<HTMLInputElement>('.field input')!.value).toBe(
+      '5'
+    )
+  })
 })
