@@ -80,14 +80,19 @@
         </ToolBar>
       </main>
       <template #actions="{ id }">
-        <button
-          v-if="id === 'layers'"
-          class="icon"
-          title="New layer"
-          @click="addLayer"
-        >
-          <Icon name="plus" />
-        </button>
+        <template v-if="id === 'layers'">
+          <button class="icon" title="New layer" @click="addLayer">
+            <Icon name="plus" />
+          </button>
+          <button
+            class="icon"
+            title="Delete"
+            :disabled="!layersPanel?.canDelete"
+            @click="layersPanel?.remove()"
+          >
+            <Icon name="delete" :size="14" />
+          </button>
+        </template>
         <button
           v-else-if="id === 'scripts'"
           class="icon"
@@ -169,7 +174,11 @@
         />
         <template v-else-if="project">
           <PropertiesPanel v-if="id === 'properties'" :project="project" />
-          <LayersPanel v-else-if="id === 'layers'" :project="project" />
+          <LayersPanel
+            v-else-if="id === 'layers'"
+            ref="layersPanel"
+            :project="project"
+          />
         </template>
         <PaletteView
           v-if="palettes.has(id)"
@@ -383,6 +392,7 @@ const redoLabel = computed(() => {
   return project.value?.history.redoLabel ?? null
 })
 const view = useTemplateRef('view')
+const layersPanel = useTemplateRef('layersPanel')
 const scriptsPanel = useTemplateRef('scriptsPanel')
 const input = useTemplateRef('input')
 let core: Core

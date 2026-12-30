@@ -168,6 +168,35 @@ noImage.src =
 const dropTarget = shallowRef<Item | null>(null)
 const dropAt = shallowRef<'above' | 'below' | 'into'>('above')
 
+const pickedItems = computed(() => {
+  version.value
+  return [...picked.value].filter(item => item.isInserted())
+})
+
+const canDelete = computed(() => {
+  version.value
+  return pickedItems.value.length > 0 || project.layers.length > 1
+})
+
+// Removes the picked rows, or else the active layer unless it is the last:
+function remove() {
+  const items = pickedItems.value.filter(
+    item => !pickedItems.value.some(other => item.isDescendant(other))
+  )
+  if (items.length) {
+    for (const item of items) {
+      item.remove()
+    }
+    picked.value = new Set()
+    project.commit('Delete')
+  } else if (project.layers.length > 1) {
+    project.activeLayer.remove()
+    project.commit('Delete Layer')
+  }
+}
+
+defineExpose({ canDelete, remove })
+
 // The layers and their items as rows, from the top down:
 const rows = computed(() => {
   version.value

@@ -329,6 +329,60 @@ describe('LayersPanel', () => {
     expect(path).toBe(group)
   })
 
+  it('deletes picked rows or the active layer in one step, never the last layer', async () => {
+    scope.activate()
+    const project = new Project(document.createElement('canvas'))
+    const first = project.activeLayer
+    first.name = 'First'
+    Path.rectangle({ point: [0, 0], size: [10, 10], name: 'a' })
+    Path.rectangle({ point: [10, 0], size: [10, 10], name: 'b' })
+    Path.rectangle({ point: [20, 0], size: [10, 10], name: 'c' })
+    project.commit('Draw')
+    let panel: { canDelete: boolean; remove(): void } | null = null
+    app = createApp(() =>
+      h(LayersPanel, {
+        project,
+        ref: instance => (panel = instance as any)
+      })
+    )
+    app.mount(root)
+    const getChildNames = () => first.children!.map(item => item.name)
+    const getLayerNames = () => project.layers.map(layer => layer.name)
+    // With one layer and no picked rows, nothing can be deleted:
+    expect(panel!.canDelete).toBe(false)
+    panel!.remove()
+    expect(getLayerNames()).toEqual(['First'])
+    // Pick two rows and delete them in one undo step:
+    const [rowC, rowB] = root.querySelectorAll('li.item')
+    rowC.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    rowB.dispatchEvent(
+      new MouseEvent('click', { bubbles: true, shiftKey: true })
+    )
+    await nextTick()
+    expect(panel!.canDelete).toBe(true)
+    panel!.remove()
+    await nextTick()
+    expect(getChildNames()).toEqual(['a'])
+    expect(panel!.canDelete).toBe(false)
+    project.undo()
+    await nextTick()
+    expect(getChildNames()).toEqual(['a', 'b', 'c'])
+    // With two layers, deleting removes the active layer, never the last:
+    new Layer({ name: 'Top' })
+    project.commit('New Layer')
+    await nextTick()
+    expect(panel!.canDelete).toBe(true)
+    panel!.remove()
+    await nextTick()
+    expect(getLayerNames()).toEqual(['First'])
+    expect(project.activeLayer).toBe(first)
+    expect(panel!.canDelete).toBe(false)
+    panel!.remove()
+    expect(getLayerNames()).toEqual(['First'])
+    project.undo()
+    expect(getLayerNames()).toEqual(['First', 'Top'])
+  })
+
   it('dims hidden and locked rows, including their children', async () => {
     scope.activate()
     const project = new Project(document.createElement('canvas'))
