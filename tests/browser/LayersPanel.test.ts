@@ -352,12 +352,24 @@ describe('LayersPanel', () => {
     expect(panel!.canDelete).toBe(false)
     panel!.remove()
     expect(getLayerNames()).toEqual(['First'])
-    // Pick two rows and delete them in one undo step:
+    // Pick two rows, collapse the layer so they no longer show:
     const [rowC, rowB] = root.querySelectorAll('li.item')
     rowC.dispatchEvent(new MouseEvent('click', { bubbles: true }))
     rowB.dispatchEvent(
       new MouseEvent('click', { bubbles: true, shiftKey: true })
     )
+    await nextTick()
+    expect(panel!.canDelete).toBe(true)
+    const disclosure = root.querySelector<HTMLButtonElement>(
+      'li.layer .disclosure'
+    )!
+    disclosure.click()
+    await nextTick()
+    expect(panel!.canDelete).toBe(false)
+    panel!.remove()
+    expect(getChildNames()).toEqual(['a', 'b', 'c'])
+    // Expand again and delete the shown picked rows in one undo step:
+    disclosure.click()
     await nextTick()
     expect(panel!.canDelete).toBe(true)
     panel!.remove()

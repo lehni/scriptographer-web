@@ -168,35 +168,6 @@ noImage.src =
 const dropTarget = shallowRef<Item | null>(null)
 const dropAt = shallowRef<'above' | 'below' | 'into'>('above')
 
-const pickedItems = computed(() => {
-  version.value
-  return [...picked.value].filter(item => item.isInserted())
-})
-
-const canDelete = computed(() => {
-  version.value
-  return pickedItems.value.length > 0 || project.layers.length > 1
-})
-
-// Removes the picked rows, or else the active layer unless it is the last:
-function remove() {
-  const items = pickedItems.value.filter(
-    item => !pickedItems.value.some(other => item.isDescendant(other))
-  )
-  if (items.length) {
-    for (const item of items) {
-      item.remove()
-    }
-    picked.value = new Set()
-    project.commit('Delete')
-  } else if (project.layers.length > 1) {
-    project.activeLayer.remove()
-    project.commit('Delete Layer')
-  }
-}
-
-defineExpose({ canDelete, remove })
-
 // The layers and their items as rows, from the top down:
 const rows = computed(() => {
   version.value
@@ -224,6 +195,36 @@ const rows = computed(() => {
   }
   return rows
 })
+
+// The shown picked rows, without those that go along with their group:
+const pickedItems = computed(() => {
+  const items = rows.value
+    .filter(row => !row.more && picked.value.has(row.item))
+    .map(row => row.item)
+  return items.filter(item => !items.some(other => item.isDescendant(other)))
+})
+
+const canDelete = computed(() => {
+  version.value
+  return pickedItems.value.length > 0 || project.layers.length > 1
+})
+
+// Removes the shown picked rows, or else the active layer unless it is the
+// last:
+function remove() {
+  if (pickedItems.value.length) {
+    for (const item of pickedItems.value) {
+      item.remove()
+    }
+    picked.value = new Set()
+    project.commit('Delete')
+  } else if (project.layers.length > 1) {
+    project.activeLayer.remove()
+    project.commit('Delete Layer')
+  }
+}
+
+defineExpose({ canDelete, remove })
 
 function getName(item: Item) {
   return item.name || names[item.className] || item.className
@@ -321,16 +322,10 @@ function hasSelection({ item, canOpen }: Row) {
   )
 }
 
-// A picked row drags all the picked ones, from bottom to top and without
+// A picked row drags all the shown picked ones, from bottom to top and without
 // those that move along with their group:
 function getDragged(item: Item) {
-  return picked.value.has(item)
-    ? rows.value
-        .filter(row => !row.more && picked.value.has(row.item))
-        .map(row => row.item)
-        .filter(item => ![...picked.value].some(it => item.isDescendant(it)))
-        .reverse()
-    : [item]
+  return picked.value.has(item) ? pickedItems.value.toReversed() : [item]
 }
 
 function onDragSelection(item: Item, event: DragEvent) {
