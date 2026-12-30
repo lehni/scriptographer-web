@@ -8,10 +8,14 @@
         <li
           v-if="row.more"
           class="item more"
+          :class="{ [`drop-${dropAt}`]: row === dropRow }"
           :style="{
             '--selection': getSelectionColor(row.item),
             'paddingLeft': `${82 + row.depth * indent}px`
           }"
+          @dragover.prevent="onDragOver(row.item, $event, true)"
+          @dragleave="dropTarget = null"
+          @drop.prevent="onDrop"
         >
           {{ row.more }} more
         </li>
@@ -24,7 +28,7 @@
               picked: picked.has(row.item),
               hidden: isHidden(row.item),
               locked: isLocked(row.item),
-              [`drop-${dropAt}`]: row.item === dropTarget
+              [`drop-${dropAt}`]: row === dropRow
             }
           ]"
           :style="{ '--selection': getSelectionColor(row.item) }"
@@ -196,6 +200,23 @@ const rows = computed(() => {
   return rows
 })
 
+// The row where the drop line shows: for dropping a layer below an open
+// layer, that is the layer's last shown row, where it will land.
+const dropRow = computed(() => {
+  const target = dropTarget.value
+  if (target) {
+    return dragged.value[0] instanceof Layer && dropAt.value === 'below'
+      ? (rows.value.findLast(
+          row => (
+            (row.item instanceof Layer ? row.item : row.item.layer) === target
+          )
+        ) ?? null)
+      : (rows.value.find(row => !row.more && row.item === target) ?? null)
+  } else {
+    return null
+  }
+})
+
 // The shown picked rows, without those that go along with their group:
 const pickedItems = computed(() => {
   const items = rows.value
@@ -357,8 +378,9 @@ function rename(item: Item, event: Event) {
 }
 
 // Items drop above or below others, and into layers and groups, at their
-// top. Layers drop above or below other layers:
-function onDragOver(target: Item, event: DragEvent) {
+// top. Layers drop above or below other layers, with child rows standing for
+// their layer:
+function onDragOver(target: Item, event: DragEvent, isMore = false) {
   const items = dragged.value
   if (isSelectionDragged) {
     const layer = target instanceof Layer ? target : target.layer!
@@ -374,9 +396,12 @@ function onDragOver(target: Item, event: DragEvent) {
     ).getBoundingClientRect()
     const y = (event.clientY - top) / height
     if (items[0] instanceof Layer) {
-      dropAt.value = y < 0.5 ? 'above' : 'below'
-      dropTarget.value = target instanceof Layer ? target : null
-    } else {
+      dropAt.value =
+        !isMore && target instanceof Layer && y < 0.5
+          ? 'above'
+          : 'below'
+      dropTarget.value = target instanceof Layer ? target : target.layer!
+    } else if (!isMore) {
       // Into layers, and into open groups from their lower half, since below
       // their row come their items:
       const at =
@@ -392,7 +417,11 @@ function onDragOver(target: Item, event: DragEvent) {
       const container = at === 'into' ? target : target.parent!
       dropAt.value = at
       dropTarget.value = container.locked ? null : target
+    } else {
+      dropTarget.value = null
     }
+  } else {
+    dropTarget.value = null
   }
 }
 

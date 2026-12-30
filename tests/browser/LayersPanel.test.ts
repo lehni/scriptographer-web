@@ -113,7 +113,7 @@ describe('LayersPanel', () => {
     expect(root.querySelector('li.layer .selection.set')).not.toBeNull()
   })
 
-  it('selects a layer’s unlocked visible items from its square', async () => {
+  it("selects a layer's unlocked visible items from its square", async () => {
     scope.activate()
     const project = new Project(document.createElement('canvas'))
     const first = project.activeLayer
@@ -213,6 +213,34 @@ describe('LayersPanel', () => {
       'Middle',
       'Top',
       'Bottom'
+    ])
+    // Dragging a layer over an open layer's lower half or its items stands
+    // for that layer and shows the drop line below its last shown row:
+    const middle = project.layers[0]
+    middle.activate()
+    Path.rectangle({ point: [0, 0], size: [10, 10], name: 'm1' })
+    Path.rectangle({ point: [10, 0], size: [10, 10], name: 'm2' })
+    project.commit('Draw')
+    await nextTick()
+    const [rowBottom, , rowMiddle] = root.querySelectorAll('li.layer')
+    const [rowM2, rowM1] = root.querySelectorAll('li.item')
+    rowBottom.dispatchEvent(new DragEvent('dragstart', { bubbles: true }))
+    const { bottom: middleBottom } = rowMiddle.getBoundingClientRect()
+    rowMiddle.dispatchEvent(
+      new DragEvent('dragover', { bubbles: true, clientY: middleBottom - 1 })
+    )
+    await nextTick()
+    expect(rowMiddle.classList.contains('drop-below')).toBe(false)
+    expect(rowM1.classList.contains('drop-below')).toBe(true)
+    rowM2.dispatchEvent(new DragEvent('dragover', { bubbles: true }))
+    await nextTick()
+    expect(rowM1.classList.contains('drop-below')).toBe(true)
+    rowM2.dispatchEvent(new DragEvent('drop', { bubbles: true }))
+    await nextTick()
+    expect(project.layers.map(layer => layer.name)).toEqual([
+      'Bottom',
+      'Middle',
+      'Top'
     ])
   })
 
