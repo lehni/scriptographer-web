@@ -20,9 +20,11 @@
     />
     <canvas ref="canvas" />
     <template v-if="artboards.length > 1">
-      <button
+      <span
         v-for="{ id, name, left, top, width } in artboards"
+        ref="names"
         :key="id"
+        :data-id="id"
         class="artboard-name"
         :class="{ active: id === sheets.active.id }"
         :style="{
@@ -30,10 +32,9 @@
           top: `${top}px`,
           maxWidth: `${width}px`
         }"
-        @click="sheets.activate(id)"
       >
         {{ name }}
-      </button>
+      </span>
     </template>
     <TransformBox
       v-if="hasTransformBox && selectionBox && zoomPan && !isCanvasPressed"
@@ -149,6 +150,7 @@ const emit = defineEmits<{ load: [project: Project] }>()
 
 const container = useTemplateRef('container')
 const canvas = useTemplateRef('canvas')
+const names = useTemplateRef<HTMLElement[]>('names')
 const zoomPan = shallowRef<ReturnType<typeof useZoomPan>>()
 let project: Project
 
@@ -253,9 +255,15 @@ onMounted(() => {
   useEventListener(
     canvas,
     'pointerdown',
-    ({ button, defaultPrevented, offsetX, offsetY }: PointerEvent) => {
-      if (button === 0 && !defaultPrevented) {
-        sheets.value.activateAt(project.view!.viewToProject([offsetX, offsetY]))
+    (event: PointerEvent) => {
+      if (event.isPrimary && event.button === 0 && !event.defaultPrevented) {
+        // A field being edited applies to what was active and selected when
+        // that was typed, but only loses its focus after this event:
+        const { activeElement } = document
+        if (isEditing(activeElement)) {
+          ;(activeElement as HTMLElement).blur()
+        }
+        activateAt(event)
       }
     },
     { capture: true }
@@ -521,6 +529,25 @@ function save() {
 
 onBeforeUnmount(() => clearTimeout(saveTimer!))
 
+// Activates the artboard whose name is pressed, or else the one at the point.
+// The names leave the press to the canvas, to draw and pan across them.
+function activateAt({ clientX, clientY, offsetX, offsetY }: PointerEvent) {
+  const name = names.value?.find(element => {
+    const { left, top, right, bottom } = element.getBoundingClientRect()
+    return (
+      clientX >= left &&
+      clientX <= right &&
+      clientY >= top &&
+      clientY <= bottom
+    )
+  })
+  if (name) {
+    sheets.value.activate(+name.dataset.id!)
+  } else {
+    sheets.value.activateAt(project.view!.viewToProject([offsetX, offsetY]))
+  }
+}
+
 function fit() {
   zoomPan.value!.fit(artboard.value)
 }
@@ -627,17 +654,16 @@ defineExpose({
 /* Above the top left corner, at the same size for each zoom: */
 .artboard-name {
   position: absolute;
-  display: block;
-  height: 20px;
-  padding: 0 4px 0 0;
+  padding-right: 4px;
   transform: translateY(-100%);
   overflow: hidden;
-  background: none;
   color: var(--label);
   font-size: 11px;
-  text-align: left;
+  line-height: 20px;
   text-overflow: ellipsis;
   white-space: nowrap;
+  pointer-events: none;
+  user-select: none;
 }
 
 .artboard-name.active {

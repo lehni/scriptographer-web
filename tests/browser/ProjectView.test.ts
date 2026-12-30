@@ -200,7 +200,19 @@ describe('ProjectView', () => {
     project.sheets.set(id, { name: 'Card' })
     await nextTick()
     expect(getNames()).toEqual(['Artboard 1*', 'Card'])
-    root.querySelectorAll<HTMLElement>('.artboard-name')[1].click()
+    // The press goes to the canvas, which tools can draw on there, too:
+    const name = root.querySelectorAll('.artboard-name')[1]
+    const { left, top } = name.getBoundingClientRect()
+    const canvas = document.elementFromPoint(left + 5, top + 5)!
+    expect(canvas.tagName).toBe('CANVAS')
+    canvas.dispatchEvent(
+      new PointerEvent('pointerdown', {
+        isPrimary: true,
+        clientX: left + 5,
+        clientY: top + 5,
+        bubbles: true
+      })
+    )
     await nextTick()
     expect(getNames()).toEqual(['Artboard 1', 'Card*'])
   })
@@ -215,13 +227,13 @@ describe('ProjectView', () => {
     project.view!.center = new Rectangle(820, 0, 400, 600).center
     const canvas = root.querySelector('canvas')!
     const { left, top, width, height } = canvas.getBoundingClientRect()
-    const pressMiddle = (button: number) => {
+    const pressMiddle = (button: number, isPrimary = true) => {
       for (const type of ['pointerdown', 'pointerup']) {
         canvas.dispatchEvent(
           new PointerEvent(type, {
             button,
             pointerId: 1,
-            isPrimary: true,
+            isPrimary,
             clientX: left + width / 2,
             clientY: top + height / 2,
             bubbles: true,
@@ -239,8 +251,18 @@ describe('ProjectView', () => {
     pressMiddle(0)
     document.dispatchEvent(new KeyboardEvent('keyup', { key: ' ' }))
     pressMiddle(2)
+    // A second finger:
+    pressMiddle(0, false)
     expect(sheets.active.id).toBe(1)
+    // A field that is still being edited is the one of the first artboard:
+    const field = document.body.appendChild(document.createElement('input'))
+    const changed: number[] = []
+    field.addEventListener('change', () => changed.push(sheets.active.id))
+    field.focus()
+    document.execCommand('insertText', false, '500')
     pressMiddle(0)
+    field.remove()
+    expect(changed).toEqual([1])
     expect(sheets.active.id).toBe(id)
     expect(found.at(-1)).toBe(id)
   })
