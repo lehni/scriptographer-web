@@ -120,7 +120,7 @@
                 : toHex(style[paint.key]).slice(1).toUpperCase()
             "
             :placeholder="style[paint.key] === mixed ? '—' : ''"
-            @change="set(paint.key, `#${getText($event)}`, paint.label)"
+            @change="setHex(paint.key, $event, paint.label)"
           />
           <template v-if="paint.key === 'strokeColor'">
             <input
@@ -342,6 +342,16 @@ function commit(label: string) {
 function set(key: keyof Item, value: unknown, label: string) {
   apply(key, value)
   commit(label)
+}
+
+function setHex(key: 'fillColor' | 'strokeColor', event: Event, label: string) {
+  const input = event.target as HTMLInputElement
+  const raw = input.value.trim().replace(/^#/, '')
+  if (/^([0-9a-f]{3}|[0-9a-f]{6})$/i.test(raw)) {
+    set(key, `#${raw}`, label)
+  }
+  const color = style.value[key]
+  input.value = color === mixed ? '' : toHex(color).slice(1).toUpperCase()
 }
 
 function getText(event: Event) {

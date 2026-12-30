@@ -98,4 +98,34 @@ describe('PropertiesPanel', () => {
     expect(line.bounds.width).toBe(200)
     expect(line.bounds.height).toBe(0)
   })
+
+  it('accepts pasted hex colors with # and ignores invalid hex', async () => {
+    scope.activate()
+    const project = new Project(document.createElement('canvas'))
+    const path = Path.rectangle({
+      point: [0, 0],
+      size: [20, 20],
+      fillColor: '#112233'
+    })
+    path.selected = true
+    project.commit('Draw')
+    app = createApp(() => h(PropertiesPanel, { project }))
+    app.mount(root)
+    const hex = root.querySelector<HTMLInputElement>('input.hex')!
+    hex.value = '#ff00aa'
+    hex.dispatchEvent(new Event('change'))
+    await nextTick()
+    expect(path.fillColor!.toCss(true)).toBe('#ff00aa')
+    expect(hex.value).toBe('FF00AA')
+    hex.value = '0f0'
+    hex.dispatchEvent(new Event('change'))
+    await nextTick()
+    expect(path.fillColor!.toCss(true)).toBe('#00ff00')
+    expect(hex.value).toBe('00FF00')
+    hex.value = 'not-hex'
+    hex.dispatchEvent(new Event('change'))
+    await nextTick()
+    expect(path.fillColor!.toCss(true)).toBe('#00ff00')
+    expect(hex.value).toBe('00FF00')
+  })
 })
