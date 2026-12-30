@@ -9,15 +9,20 @@ import {
   getBox,
   getSelectionIn,
   group,
+  hasHidden,
+  hasLocked,
+  hide,
   lock,
   moveItems,
   nudge,
   paste,
   resetBox,
   selectAll,
+  showAll,
   turnBox,
   toggleLock,
-  ungroup
+  ungroup,
+  unlockAll
 } from '../../src/project/edit.ts'
 import { Project } from '../../src/project/Project.ts'
 import { scope } from '../../src/scope.ts'
@@ -171,6 +176,38 @@ describe('edit', () => {
     lock(project)
     expect(group.locked).toBe(true)
     expect(project.selectedItems).toEqual([])
+  })
+
+  it('hides the selection and shows all hidden items, selecting them', () => {
+    expect(hasHidden(project)).toBe(false)
+    a.selected = b.selected = true
+    hide(project)
+    expect([a.visible, b.visible, c.visible]).toEqual([false, false, true])
+    expect(project.selectedItems).toEqual([])
+    expect(hasHidden(project)).toBe(true)
+    expect(project.history.undoLabel).toBe('Hide')
+    c.selected = true
+    showAll(project)
+    expect([a.visible, b.visible, c.visible]).toEqual([true, true, true])
+    expect(names(project.selectedItems)).toEqual([0, 1])
+    expect(hasHidden(project)).toBe(false)
+    expect(project.history.undoLabel).toBe('Show All')
+    project.undo()
+    expect([a.visible, b.visible]).toEqual([false, false])
+  })
+
+  it('unlocks all locked items and selects them, without unlocking layers', () => {
+    const layer = new Layer({ locked: true })
+    a.selected = true
+    lock(project)
+    expect(hasLocked(project)).toBe(true)
+    c.selected = true
+    unlockAll(project)
+    expect(a.locked).toBe(false)
+    expect(layer.locked).toBe(true)
+    expect(names(project.selectedItems)).toEqual([0])
+    expect(hasLocked(project)).toBe(false)
+    expect(project.history.undoLabel).toBe('Unlock All')
   })
 
   it('keeps the box of items along the axes that they were rotated to', () => {

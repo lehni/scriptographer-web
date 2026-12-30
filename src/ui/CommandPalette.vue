@@ -54,13 +54,17 @@ export type Command = {
 export const isEnabled = (command: Command) => command.isEnabled?.() ?? true
 
 // Whether the keys of a command, as the palette shows them, are pressed.
-// Digits go by their place, since shift changes what they type:
+// Digits go by their place, since shift and option change what they type;
+// non-digit keys ignore option, as layouts like Swiss German type [ and ]
+// with it:
 export function isPressed(keys: string, event: KeyboardEvent) {
-  const key = keys.replace(/[⇧⌘]/g, '')
+  const key = keys.replace(/[⌥⇧⌘]/g, '')
+  const isDigit = /\d/.test(key)
   return (
+    (!isDigit || keys.includes('⌥') === event.altKey) &&
     keys.includes('⇧') === event.shiftKey &&
     keys.includes('⌘') === (event.metaKey || event.ctrlKey) && (
-      /\d/.test(key)
+      isDigit
         ? event.code === `Digit${key}`
         : (keyNames[key] ?? [key.toLowerCase()]).includes(
             event.key.toLowerCase()

@@ -183,7 +183,7 @@ describe('ProjectView', () => {
     expect(path.fullySelected).toBe(true)
   })
 
-  it('locks the selection with ⌘2', async () => {
+  it('locks the selection with ⌘2 and unlocks all with ⌥⌘2', async () => {
     const project = await mount()
     const path = Path.rectangle({ point: [0, 0], size: [10, 10] })
     path.selected = true
@@ -192,6 +192,20 @@ describe('ProjectView', () => {
     press('2', { code: 'Digit2', metaKey: true })
     expect(path.locked).toBe(true)
     expect(project.history.undoLabel).toBe('Lock')
+    press('2', { code: 'Digit2', metaKey: true, altKey: true })
+    expect(path.locked).toBe(false)
+    expect(path.selected).toBe(true)
+    expect(project.history.undoLabel).toBe('Unlock All')
+  })
+
+  it('runs ⌘] when ] is typed with Option as on a Swiss German keyboard', async () => {
+    const project = await mount()
+    const a = Path.rectangle({ point: [0, 0], size: [10, 10] })
+    const b = Path.rectangle({ point: [20, 0], size: [10, 10] })
+    a.selected = true
+    project.commit('Draw')
+    press(']', { code: 'Digit6', metaKey: true, altKey: true })
+    expect(project.activeLayer.children).toEqual([b, a])
   })
 
   it('tells which commands apply to the selection', async () => {
@@ -216,6 +230,7 @@ describe('ProjectView', () => {
       'Send Backward',
       'Send to Back',
       'Lock',
+      'Hide',
       'Zoom to Fit',
       'Actual Size'
     ]
@@ -229,6 +244,10 @@ describe('ProjectView', () => {
     expect(getEnabled()).toContain('Redo')
     project.selectedItems[0].data.boxRotation = 30
     expect(getEnabled()).toContain('Reset Bounding Box')
+    view.value!.commands.find(({ label }) => label === 'Hide')!.run()
+    expect(getEnabled()).toContain('Show All')
+    view.value!.commands.find(({ label }) => label === 'Show All')!.run()
+    expect(getEnabled()).not.toContain('Show All')
   })
 
   it('groups with ⌘G and ungroups with ⇧⌘G', async () => {

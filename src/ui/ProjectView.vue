@@ -64,12 +64,17 @@ import {
   getBox,
   getSelection,
   group,
+  hasHidden,
+  hasLocked,
+  hide,
   lock,
   nudge,
   paste,
   resetBox,
   selectAll,
-  ungroup
+  showAll,
+  ungroup,
+  unlockAll
 } from '../project/edit.ts'
 import { loadProject, serializeProject } from '../project/file.ts'
 import { Project } from '../project/Project.ts'
@@ -329,6 +334,25 @@ const menus = {
         keys: '⌘2',
         isEnabled: hasSelection,
         run: () => lock(project)
+      },
+      {
+        label: 'Unlock All',
+        icon: 'unlock',
+        keys: '⌥⌘2',
+        isEnabled: () => hasLocked(project),
+        run: () => unlockAll(project)
+      },
+      {
+        label: 'Hide',
+        icon: 'hidden',
+        isEnabled: hasSelection,
+        run: () => hide(project)
+      },
+      {
+        label: 'Show All',
+        icon: 'eye',
+        isEnabled: () => hasHidden(project),
+        run: () => showAll(project)
       },
       {
         label: 'Reset Bounding Box',

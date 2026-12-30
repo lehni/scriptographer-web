@@ -129,6 +129,70 @@ export function lock(project: Project) {
   project.commit('Lock')
 }
 
+export function hasLocked(project: Project) {
+  return getItemsWith(project, 'locked').length > 0
+}
+
+export function unlockAll(project: Project) {
+  const items = getItemsWith(project, 'locked')
+  if (items.length) {
+    for (const item of items) {
+      item.locked = false
+    }
+    selectShown(project, items)
+    project.commit('Unlock All')
+  }
+}
+
+export function hide(project: Project) {
+  for (const item of getSelection(project)) {
+    item.visible = false
+    item.fullySelected = false
+  }
+  project.commit('Hide')
+}
+
+export function hasHidden(project: Project) {
+  return getItemsWith(project, 'hidden').length > 0
+}
+
+export function showAll(project: Project) {
+  const items = getItemsWith(project, 'hidden')
+  if (items.length) {
+    for (const item of items) {
+      item.visible = true
+    }
+    selectShown(project, items)
+    project.commit('Show All')
+  }
+}
+
+function getItemsWith(project: Project, state: 'hidden' | 'locked') {
+  return project.getItems({
+    match: (item: Item) => (
+      !(item instanceof Layer) &&
+      (state === 'locked' ? item.locked : !item.visible)
+    )
+  })
+}
+
+function isEditable(item: Item): boolean {
+  return (
+    item.visible &&
+    !item.locked &&
+    (!item.parent || isEditable(item.parent))
+  )
+}
+
+function selectShown(project: Project, items: Item[]) {
+  project.deselectAll()
+  for (const item of items) {
+    if (isEditable(item) && !items.some(other => item.isDescendant(other))) {
+      item.selected = true
+    }
+  }
+}
+
 export function toggleLock(project: Project, item: Item) {
   item.locked = !item.locked
   if (item.locked) {
