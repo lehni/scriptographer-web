@@ -170,4 +170,28 @@ describe('PropertiesPanel', () => {
       '8'
     ])
   })
+
+  it('shows mixed fill and stroke for a group with differing items', () => {
+    scope.activate()
+    const project = new Project(document.createElement('canvas'))
+    const group = new Group([
+      Path.rectangle({
+        point: [0, 0],
+        size: [10, 10],
+        fillColor: 'red',
+        strokeColor: 'blue'
+      }),
+      Path.rectangle({
+        point: [20, 0],
+        size: [10, 10],
+        fillColor: 'green',
+        strokeColor: 'yellow'
+      })
+    ])
+    group.selected = true
+    project.commit('Group')
+    app = createApp(() => h(PropertiesPanel, { project }))
+    app.mount(root)
+    expect(root.querySelectorAll('.swatch.mixed').length).toBe(2)
+  })
 })

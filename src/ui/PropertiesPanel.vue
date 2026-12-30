@@ -113,7 +113,7 @@
               type="color"
               :value="toHex(style[paint.key])"
               @input="apply(paint.key, getText($event))"
-              @change="commit(paint.label)"
+              @change="commitStyle(project, paint.label)"
             />
             <span v-if="style[paint.key] === mixed">?</span>
           </label>
@@ -221,11 +221,14 @@ import type { Color, Item } from 'paper/hosted'
 import { getSelection } from '../project/edit.ts'
 import type { Project } from '../project/Project.ts'
 import {
+  commitStyle,
   getShared,
   getStyle,
   getStyleTargets,
-  mixed
+  mixed,
+  styleKeys
 } from '../project/style.ts'
+import type { StyleKey } from '../project/style.ts'
 import Icon from './Icon.vue'
 import { useProjectState } from './useProjectState.ts'
 
@@ -270,15 +273,9 @@ const first = computed(() => items.value[0])
 // What the paints show: the selection's, or the style of new items.
 const style = computed(() => {
   version.value
-  return {
-    fillColor: getStyle(project, 'fillColor'),
-    strokeColor: getStyle(project, 'strokeColor'),
-    strokeWidth: getStyle(project, 'strokeWidth'),
-    strokeCap: getStyle(project, 'strokeCap'),
-    strokeJoin: getStyle(project, 'strokeJoin'),
-    miterLimit: getStyle(project, 'miterLimit'),
-    strokeAlignment: getStyle(project, 'strokeAlignment')
-  }
+  return Object.fromEntries(
+    styleKeys.map(key => [key, getStyle(project, key)])
+  ) as { [K in StyleKey]: Project['currentStyle'][K] | typeof mixed }
 })
 const blendMode = computed(() => {
   version.value
@@ -347,15 +344,9 @@ function apply(key: keyof Item, value: unknown) {
   }
 }
 
-// The style of new items is no step, so we tell of its change ourselves:
-function commit(label: string) {
-  project.commit(label)
-  project.emit('commit')
-}
-
 function set(key: keyof Item, value: unknown, label: string) {
   apply(key, value)
-  commit(label)
+  commitStyle(project, label)
 }
 
 function setHex(key: 'fillColor' | 'strokeColor', event: Event, label: string) {
