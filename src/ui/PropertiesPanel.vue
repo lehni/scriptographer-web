@@ -12,7 +12,7 @@
             <input
               type="number"
               :value="round(bounds.x)"
-              @change="move('x', getNumber($event))"
+              @change="onNumber($event, round(bounds.x), v => move('x', v))"
             />
           </label>
           <label class="field">
@@ -20,7 +20,7 @@
             <input
               type="number"
               :value="round(bounds.y)"
-              @change="move('y', getNumber($event))"
+              @change="onNumber($event, round(bounds.y), v => move('y', v))"
             />
           </label>
           <label class="field">
@@ -30,7 +30,9 @@
               min="0.01"
               :disabled="!bounds.width"
               :value="round(bounds.width)"
-              @change="resize('width', getNumber($event))"
+              @change="
+                onNumber($event, round(bounds.width), v => resize('width', v))
+              "
             />
           </label>
           <label class="field">
@@ -40,7 +42,9 @@
               min="0.01"
               :disabled="!bounds.height"
               :value="round(bounds.height)"
-              @change="resize('height', getNumber($event))"
+              @change="
+                onNumber($event, round(bounds.height), v => resize('height', v))
+              "
             />
           </label>
         </div>
@@ -57,10 +61,11 @@
             :value="opacity === mixed ? '' : Math.round(opacity * 100)"
             :placeholder="opacity === mixed ? '—' : ''"
             @change="
-              set(
-                'opacity',
-                Math.min(Math.max(getNumber($event), 0), 100) / 100,
-                'Opacity'
+              onNumber(
+                $event,
+                opacity === mixed ? '' : Math.round(opacity * 100),
+                v =>
+                  set('opacity', Math.min(Math.max(v, 0), 100) / 100, 'Opacity')
               )
             "
           />
@@ -131,7 +136,11 @@
               title="Stroke width"
               :value="style.strokeWidth === mixed ? '' : style.strokeWidth"
               :placeholder="style.strokeWidth === mixed ? '—' : ''"
-              @change="set('strokeWidth', getNumber($event), 'Stroke Width')"
+              @change="
+                onNumber($event, style.strokeWidth, v =>
+                  set('strokeWidth', Math.max(v, 0), 'Stroke Width')
+                )
+              "
             />
           </template>
         </div>
@@ -195,7 +204,9 @@
             :value="style.miterLimit === mixed ? '' : style.miterLimit"
             :placeholder="style.miterLimit === mixed ? '—' : ''"
             @change="
-              set('miterLimit', Math.max(getNumber($event), 1), 'Miter Limit')
+              onNumber($event, style.miterLimit, v =>
+                set('miterLimit', Math.max(v, 1), 'Miter Limit')
+              )
             "
           />
         </div>
@@ -323,6 +334,9 @@ function resize(key: 'width' | 'height', value: number) {
       item.scale(scaleX, scaleY, from.topLeft)
     }
     project.commit('Resize')
+    return true
+  } else {
+    return false
   }
 }
 
@@ -358,8 +372,17 @@ function getText(event: Event) {
   return (event.target as HTMLInputElement).value
 }
 
-function getNumber(event: Event) {
-  return +(event.target as HTMLInputElement).value
+function onNumber(
+  event: Event,
+  fallback: number | string | symbol,
+  update: (value: number) => boolean | void
+) {
+  const input = event.target as HTMLInputElement
+  const trimmed = input.value.trim()
+  const value = Number(trimmed)
+  if (!trimmed || !Number.isFinite(value) || update(value) === false) {
+    input.value = typeof fallback === 'symbol' ? '' : `${fallback}`
+  }
 }
 </script>
 

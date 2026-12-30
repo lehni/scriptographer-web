@@ -128,4 +128,46 @@ describe('PropertiesPanel', () => {
     expect(path.fillColor!.toCss(true)).toBe('#00ff00')
     expect(hex.value).toBe('00FF00')
   })
+
+  it('ignores empty numeric fields and restores their values', async () => {
+    scope.activate()
+    const project = new Project(document.createElement('canvas'))
+    const path = Path.rectangle({
+      point: [15, 25],
+      size: [40, 30],
+      opacity: 0.8,
+      strokeColor: 'black',
+      strokeWidth: 3,
+      miterLimit: 8
+    })
+    path.selected = true
+    project.commit('Draw')
+    app = createApp(() => h(PropertiesPanel, { project }))
+    app.mount(root)
+    const inputs = [
+      ...root.querySelectorAll<HTMLInputElement>('input[type="number"]')
+    ]
+    for (const input of inputs) {
+      input.value = ''
+      input.dispatchEvent(new Event('change'))
+    }
+    await nextTick()
+    expect(path.bounds.x).toBe(15)
+    expect(path.bounds.y).toBe(25)
+    expect(path.bounds.width).toBe(40)
+    expect(path.bounds.height).toBe(30)
+    expect(path.opacity).toBe(0.8)
+    expect(path.strokeWidth).toBe(3)
+    expect(path.miterLimit).toBe(8)
+    expect(project.history.undoLabel).toBe('Draw')
+    expect(inputs.map(input => input.value)).toEqual([
+      '15',
+      '25',
+      '40',
+      '30',
+      '80',
+      '3',
+      '8'
+    ])
+  })
 })
