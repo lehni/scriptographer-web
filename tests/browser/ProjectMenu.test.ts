@@ -72,3 +72,32 @@ it('opens projects here, and leaves other tabs to the browser', async () => {
   expect(await click()).toBe(false)
   expect(opened).toEqual([`${projectsDirectory}Two Cards`])
 })
+
+it('lists the projects by their last change', async () => {
+  const storage = new BrowserStorage(`test-${Math.random()}`)
+  const store = async (name: string) => {
+    await storage.write(`${projectsDirectory}${name}`, new Uint8Array())
+    // For another time of change:
+    await new Promise(resolve => setTimeout(resolve, 5))
+  }
+  await store('B')
+  await store('C')
+  await store('A')
+  await store('C')
+  app = createApp(() =>
+    h(ProjectMenu, {
+      storage,
+      url: `${projectsDirectory}New`,
+      commands: []
+    })
+  )
+  app.mount(root)
+  root.querySelector<HTMLElement>('.name')!.click()
+  await expect
+    .poll(() =>
+      [...root.querySelectorAll('.menu a')].map(link =>
+        link.textContent!.trim()
+      )
+    )
+    .toEqual(['New', 'C', 'A', 'B'])
+})

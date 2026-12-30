@@ -12,6 +12,27 @@ export type Artboard = {
 // The longest side of an artboard, and also of a picture in browsers:
 export const maxSide = 16384
 
+// The sizes that artboards usually have, in points:
+export const presets: Record<string, [width: number, height: number]> = {
+  'A5': [420, 595],
+  'A4': [595, 842],
+  'A3': [842, 1191],
+  'Letter': [612, 792],
+  'Square 1080': [1080, 1080],
+  'HD 1920 × 1080': [1920, 1080]
+}
+
+// The name of the preset with the given size, also on its side, or '':
+export function getPreset({ width, height }: Omit<Bounds, 'x' | 'y'>) {
+  const isSize = (w: number, h: number) => w === width && h === height
+  return (
+    Object.keys(presets).find(name => {
+      const [w, h] = presets[name]
+      return isSize(w, h) || isSize(h, w)
+    }) ?? ''
+  )
+}
+
 // The artboards of a project, in order, one of which is active. They never
 // change in place: each change makes a new list, which steps of the history
 // keep. Ids are not used again. Views that read them update with each change,

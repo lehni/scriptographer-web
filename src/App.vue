@@ -276,6 +276,11 @@
     :components="question.components"
     @answer="answer"
   />
+  <NewProjectDialog
+    v-if="newProject"
+    :suggestion="newProject.suggestion"
+    @answer="newProject.resolve"
+  />
   <CommandPalette
     v-if="isCommandPaletteOpen"
     :commands="commands"
@@ -308,6 +313,7 @@ import { createProjectHash, readProjectHash } from './project/address.ts'
 import { checkFile } from './project/checkFile.ts'
 import { serializeProject } from './project/file.ts'
 import type { Project } from './project/Project.ts'
+import { withScratchProject } from './project/scratch.ts'
 import { useProjects } from './project/useProjects.ts'
 import { Console } from './scripts/Console.ts'
 import { createShareHash, readShareHash } from './scripts/share.ts'
@@ -342,6 +348,8 @@ import {
 import type { Layout, Side } from './ui/dock/layout.ts'
 import Icon from './ui/Icon.vue'
 import LayersPanel from './ui/LayersPanel.vue'
+import NewProjectDialog from './ui/NewProjectDialog.vue'
+import type { NewProject } from './ui/NewProjectDialog.vue'
 import PaletteView from './ui/PaletteView.vue'
 import PromptDialog from './ui/PromptDialog.vue'
 import type { Component, Step } from './ui/ComponentsForm.vue'
@@ -423,6 +431,11 @@ const question = shallowRef<{
   title: string
   components: Component[]
   resolve(values: Record<string, unknown> | null): void
+}>()
+// The new project that the person is asked about:
+const newProject = shallowRef<{
+  suggestion: NewProject
+  resolve(values: NewProject | null): void
 }>()
 // The shell's own panels, and the sides they start on, or the panel that they
 // start as a tab next to:
@@ -739,6 +752,32 @@ async function openFile(file: File) {
   }
 }
 
+// Asks for the name and size of a new project, and opens it:
+async function createProject() {
+  const name = await projects.suggestName()
+  const size = (await storage.getSetting('projectSize')) as
+    { width: number; height: number } | undefined
+  const values = await new Promise<NewProject | null>(resolve => {
+    newProject.value = {
+      suggestion: { name, ...(size ?? { width: 800, height: 600 }) },
+      resolve
+    }
+  })
+  newProject.value = undefined
+  if (values) {
+    const { name, width, height } = values
+    storage.setSetting('projectSize', { width, height })
+    await projects.add(
+      name,
+      withScratchProject(project => {
+        project.sheets.set(1, { bounds: { x: 0, y: 0, width, height } })
+        project.commit('Create')
+        return serializeProject(project)
+      })
+    )
+  }
+}
+
 function saveAsFile() {
   downloadFile(
     new Blob([serializeProject(project.value!) as Uint8Array<ArrayBuffer>], {
@@ -766,10 +805,10 @@ function removeProject() {
 const projectCommands: Command[][] = [
   [
     {
-      label: 'New Project',
+      label: 'New Project…',
       icon: 'plus',
       isPersonal: true,
-      run: () => projects.create().catch(warn)
+      run: () => createProject().catch(warn)
     },
     {
       label: 'Open File…',

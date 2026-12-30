@@ -107,7 +107,7 @@ it('stays where the other project is open', async () => {
   )
   expect(second.getName()).toBe('Card')
   // Once the first tab opens another one, it is free:
-  await first.create()
+  await first.add(await first.suggestName(), encoder.encode('new'))
   expect(first.getName()).toBe('Untitled')
   await retry(() => second.open(`${directory}Poster`))
   expect(second.getContent()).toBe('Poster')
@@ -159,6 +159,7 @@ it('adds a project under a free name', async () => {
   await tab.add('Poster', encoder.encode('added'))
   expect(tab.getName()).toBe('Poster 2')
   expect(tab.getContent()).toBe('added')
+  await expect(tab.add('a/b', encoder.encode(''))).rejects.toThrow('slashes')
   await tab.add('Poster', encoder.encode('again'))
   expect(tab.getName()).toBe('Poster 3')
   expect(await getStored()).toEqual(['Poster', 'Poster 2', 'Poster 3'])

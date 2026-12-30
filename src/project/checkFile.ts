@@ -1,8 +1,6 @@
-import { PaperScope } from 'paper/hosted'
-import { scope } from '../scope.ts'
 import { checkBounds } from './artboards.ts'
 import { loadProject } from './file.ts'
-import { Project } from './Project.ts'
+import { withScratchProject } from './scratch.ts'
 
 const itemTypes = [
   'Group',
@@ -30,12 +28,11 @@ export function checkFile(bytes: Uint8Array) {
   ) {
     throw new Error("It isn't a Scriptographer project.")
   }
-  // Scopes activate themselves:
-  const checking = new PaperScope()
   try {
-    const project = new Project()
-    loadProject(project, bytes)
-    const { list } = project.sheets
+    const { list } = withScratchProject(project => {
+      loadProject(project, bytes)
+      return project.sheets
+    })
     const ids = new Set(list.map(({ id }) => id))
     if (
       ids.size < list.length ||
@@ -48,9 +45,6 @@ export function checkFile(bytes: Uint8Array) {
     list.forEach(({ bounds }) => checkBounds(bounds))
   } catch (error) {
     throw new Error('It is damaged.', { cause: error })
-  } finally {
-    checking.remove()
-    scope.activate()
   }
 }
 

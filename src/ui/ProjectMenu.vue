@@ -95,10 +95,11 @@ useEventListener(
 async function toggle() {
   if (!isOpen.value) {
     const entries = await storage.list('project', projectsDirectory)
+    const urls = entries
+      .sort((a, b) => b.modified - a.modified)
+      .map(entry => entry.url)
     // The open one, also before its first save:
-    projects.value = [
-      ...new Set([url, ...entries.map(entry => entry.url)])
-    ].sort()
+    projects.value = urls.includes(url) ? urls : [url, ...urls]
   }
   isOpen.value = !isOpen.value
 }

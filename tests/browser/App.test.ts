@@ -55,6 +55,18 @@ const getNames = () =>
 const getOutput = () =>
   document.querySelector('.console-panel pre')!.textContent!
 
+const getProjectName = () =>
+  document.querySelector('.project-menu .name')!.textContent!.trim()
+const chooseInProjects = async (label: string) => {
+  document.querySelector<HTMLElement>('.project-menu .name')!.click()
+  const getButton = () =>
+    [
+      ...document.querySelectorAll<HTMLElement>('.project-menu .menu button')
+    ].find(button => button.textContent!.includes(label))
+  await waitFor(() => !!getButton())
+  getButton()!.click()
+}
+
 async function mount() {
   const element = document.createElement('div')
   element.id = 'app'
@@ -191,19 +203,8 @@ it('saves a project as a file, and opens it again', async () => {
   await evaluate("new Path.Rectangle({ size: [20, 20], name: 'kept' })", () =>
     getNames().includes('kept')
   )
-  const getName = () =>
-    document.querySelector('.project-menu .name')!.textContent!.trim()
-  const choose = async (label: string) => {
-    document.querySelector<HTMLElement>('.project-menu .name')!.click()
-    const getButton = () =>
-      [
-        ...document.querySelectorAll<HTMLElement>('.project-menu .menu button')
-      ].find(button => button.textContent!.includes(label))
-    await waitFor(() => !!getButton())
-    getButton()!.click()
-  }
   // What the browser would download:
-  const name = getName()
+  const name = getProjectName()
   const downloads: { name: string; blob: Promise<Blob> }[] = []
   const { click } = HTMLAnchorElement.prototype
   HTMLAnchorElement.prototype.click = function () {
@@ -213,7 +214,7 @@ it('saves a project as a file, and opens it again', async () => {
     })
   }
   try {
-    await choose('Save as File')
+    await chooseInProjects('Save as File')
   } finally {
     HTMLAnchorElement.prototype.click = click
   }
@@ -226,11 +227,11 @@ it('saves a project as a file, and opens it again', async () => {
     window.dispatchEvent(new DragEvent('drop', { dataTransfer }))
   }
   drop(blob, 'Dropped.scriptographer')
-  await waitFor(() => getName().startsWith('Dropped'))
+  await waitFor(() => getProjectName().startsWith('Dropped'))
   await waitFor(() => getNames().includes('kept'))
-  const dropped = getName()
-  await choose('Duplicate Project')
-  await waitFor(() => getName().startsWith(`${dropped} copy`))
+  const dropped = getProjectName()
+  await chooseInProjects('Duplicate Project')
+  await waitFor(() => getProjectName().startsWith(`${dropped} copy`))
   await waitFor(() => getNames().includes('kept'))
   // One that is no project says so, and leaves what is open:
   const { alert } = window
@@ -245,5 +246,55 @@ it('saves a project as a file, and opens it again', async () => {
   expect(messages).toEqual([
     "Unable to open 'Broken.scriptographer'. It isn't a Scriptographer project."
   ])
-  expect(getName()).toMatch(/copy/)
+  expect(getProjectName()).toMatch(/copy/)
+})
+
+it('creates a project with a name and size', async () => {
+  const create = async (fill: (form: HTMLFormElement) => void) => {
+    await chooseInProjects('New Project')
+    await waitFor(() => !!document.querySelector('form.dialog'))
+    const form = document.querySelector<HTMLFormElement>('form.dialog')!
+    fill(form)
+    await nextTick()
+    form.requestSubmit()
+  }
+  const set = (field: Element, value: string) => {
+    ;(field as HTMLInputElement).value = value
+    field.dispatchEvent(new Event('input'))
+    field.dispatchEvent(new Event('change'))
+  }
+  const getSize = () =>
+    ['W', 'H'].map(letter => {
+      const label = [
+        ...document.querySelectorAll('.properties-panel .field')
+      ].find(field => field.textContent!.trim() === letter)
+      return label?.querySelector('input')!.value
+    })
+  await mount()
+  const name = `Card ${Math.random()}`
+  await create(form => {
+    const [nameField, width] = form.querySelectorAll('input')
+    expect(document.activeElement).toBe(nameField)
+    expect(nameField.value).toMatch(/^Untitled/)
+    set(form.querySelector('select')!, 'A4')
+    expect(form.checkValidity()).toBe(true)
+    set(width, '0')
+    expect(form.checkValidity()).toBe(false)
+    set(form.querySelector('select')!, 'A5')
+    set(nameField, name)
+  })
+  await waitFor(() => getProjectName() === name)
+  await waitFor(() => getSize().join() === '420,595')
+  // It is there at once, with its size, also after the page loads again:
+  app!.unmount()
+  await mount()
+  expect(getProjectName()).toBe(name)
+  await waitFor(() => getSize().join() === '420,595')
+  // The next one starts with that size:
+  await create(form => {
+    const [, width, height] = form.querySelectorAll('input')
+    expect([width.value, height.value]).toEqual(['420', '595'])
+    form.querySelector<HTMLElement>('[title^="Swap"]')!.click()
+  })
+  await waitFor(() => getSize().join() === '595,420')
 })

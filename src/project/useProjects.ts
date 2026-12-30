@@ -63,6 +63,7 @@ export function useProjects({
   // Takes a project that is neither stored nor open in another tab, named
   // `name` or 'name 2' and on:
   async function takeFree(name: string) {
+    createProjectURL(name)
     const entries = await storage.list('project', projectsDirectory)
     const taken = new Set(entries.map(entry => entry.url))
     while (true) {
@@ -147,10 +148,12 @@ export function useProjects({
         }
       }),
 
-    create: () =>
-      runAlone(async () => {
-        await change(...(await takeFree('Untitled')))
-      }),
+    // A name for a new project that is free, for the person to change:
+    async suggestName() {
+      const [url, releaseNew] = await takeFree('Untitled')
+      releaseNew()
+      return getFileName(url)
+    },
 
     // Stores a project under `name`, or the next free one, and opens it:
     add: (name: string, bytes: Uint8Array) =>

@@ -217,7 +217,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { Color, Item } from 'paper/hosted'
-import { maxSide } from '../project/artboards.ts'
+import { getPreset, maxSide, presets } from '../project/artboards.ts'
 import type { Artboard } from '../project/artboards.ts'
 import { getSelection } from '../project/edit.ts'
 import type { Project } from '../project/Project.ts'
@@ -241,16 +241,6 @@ const paints = [
 ] as const
 
 const boundsFields = { x: 'X', y: 'Y', width: 'W', height: 'H' } as const
-
-// The sizes of new artboards, in points:
-const presets: Record<string, [width: number, height: number]> = {
-  'A5': [420, 595],
-  'A4': [595, 842],
-  'A3': [842, 1191],
-  'Letter': [612, 792],
-  'Square 1080': [1080, 1080],
-  'HD 1920 × 1080': [1920, 1080]
-}
 
 const strokeCaps = ['butt', 'round', 'square']
 const strokeJoins = ['miter', 'round', 'bevel']
@@ -300,17 +290,7 @@ const opacity = computed(() => {
 })
 
 const artboard = computed(() => project.sheets.active)
-// The preset that the active artboard has the size of, also on its side:
-const preset = computed(() => {
-  const { width, height } = artboard.value.bounds
-  const isSize = (w: number, h: number) => w === width && h === height
-  return (
-    Object.keys(presets).find(name => {
-      const [w, h] = presets[name]
-      return isSize(w, h) || isSize(h, w)
-    }) ?? ''
-  )
-})
+const preset = computed(() => getPreset(artboard.value.bounds))
 
 const itemBounds = computed(() =>
   items.value.reduce(
