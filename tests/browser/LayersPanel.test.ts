@@ -113,6 +113,51 @@ describe('LayersPanel', () => {
     expect(root.querySelector('li.layer .selection.set')).not.toBeNull()
   })
 
+  it('reorders layers when a layer row is dragged onto another', async () => {
+    scope.activate()
+    const project = new Project(document.createElement('canvas'))
+    project.activeLayer.name = 'Bottom'
+    new Layer({ name: 'Middle' })
+    new Layer({ name: 'Top' })
+    project.commit('New Layers')
+    app = createApp(() => h(LayersPanel, { project }))
+    app.mount(root)
+    const [top, , bottom] = root.querySelectorAll('li.layer')
+    expect((bottom as HTMLElement).draggable).toBe(true)
+    bottom.dispatchEvent(new DragEvent('dragstart', { bubbles: true }))
+    const { top: topY } = top.getBoundingClientRect()
+    top.dispatchEvent(
+      new DragEvent('dragover', { bubbles: true, clientY: topY + 1 })
+    )
+    top.dispatchEvent(new DragEvent('drop', { bubbles: true }))
+    await nextTick()
+    expect(project.layers.map(layer => layer.name)).toEqual([
+      'Middle',
+      'Top',
+      'Bottom'
+    ])
+    // Drag back below Middle:
+    const [first, , last] = root.querySelectorAll('li.layer')
+    first.dispatchEvent(new DragEvent('dragstart', { bubbles: true }))
+    const { bottom: bottomY } = last.getBoundingClientRect()
+    last.dispatchEvent(
+      new DragEvent('dragover', { bubbles: true, clientY: bottomY - 1 })
+    )
+    last.dispatchEvent(new DragEvent('drop', { bubbles: true }))
+    await nextTick()
+    expect(project.layers.map(layer => layer.name)).toEqual([
+      'Bottom',
+      'Middle',
+      'Top'
+    ])
+    project.undo()
+    expect(project.layers.map(layer => layer.name)).toEqual([
+      'Middle',
+      'Top',
+      'Bottom'
+    ])
+  })
+
   it('drags all picked rows, in their order', async () => {
     scope.activate()
     const project = new Project(document.createElement('canvas'))

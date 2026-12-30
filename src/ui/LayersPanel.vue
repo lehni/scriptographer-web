@@ -26,7 +26,7 @@
             }
           ]"
           :style="{ '--selection': getSelectionColor(row.item) }"
-          :draggable="!(row.item instanceof Layer) && renaming !== row.item"
+          :draggable="renaming !== row.item"
           @click="onClick(row.item, $event)"
           @dragstart="dragged = getDragged(row.item)"
           @dragover.prevent="onDragOver(row.item, $event)"
@@ -314,7 +314,7 @@ function rename(item: Item, event: Event) {
 }
 
 // Items drop above or below others, and into layers and groups, at their
-// top:
+// top. Layers drop above or below other layers:
 function onDragOver(target: Item, event: DragEvent) {
   const items = dragged.value
   if (isSelectionDragged) {
@@ -330,22 +330,25 @@ function onDragOver(target: Item, event: DragEvent) {
       event.currentTarget as Element
     ).getBoundingClientRect()
     const y = (event.clientY - top) / height
-    // Into layers, and into open groups from their lower half, since below
-    // their row come their items:
-    const at =
-      (
-        target instanceof Layer ||
-        target instanceof Group && open.get(target.id) && y > 0.5
-      )
-        ? 'into'
-        : y < 0.5
-          ? 'above'
-          : 'below'
-    // Nothing goes into what is locked:
-    const container = at === 'into' ? target : target.parent!
-    if (!container.locked) {
+    if (items[0] instanceof Layer) {
+      dropAt.value = y < 0.5 ? 'above' : 'below'
+      dropTarget.value = target instanceof Layer ? target : null
+    } else {
+      // Into layers, and into open groups from their lower half, since below
+      // their row come their items:
+      const at =
+        (
+          target instanceof Layer ||
+          target instanceof Group && open.get(target.id) && y > 0.5
+        )
+          ? 'into'
+          : y < 0.5
+            ? 'above'
+            : 'below'
+      // Nothing goes into what is locked:
+      const container = at === 'into' ? target : target.parent!
       dropAt.value = at
-      dropTarget.value = target
+      dropTarget.value = container.locked ? null : target
     }
   }
 }
