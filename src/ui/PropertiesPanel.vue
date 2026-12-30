@@ -28,6 +28,7 @@
             <input
               type="number"
               min="0.01"
+              :disabled="!bounds.width"
               :value="round(bounds.width)"
               @change="resize('width', getNumber($event))"
             />
@@ -37,6 +38,7 @@
             <input
               type="number"
               min="0.01"
+              :disabled="!bounds.height"
               :value="round(bounds.height)"
               @change="resize('height', getNumber($event))"
             />
@@ -204,7 +206,6 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import { Rectangle } from 'paper/hosted'
 import type { Color, Item } from 'paper/hosted'
 import { getSelection } from '../project/edit.ts'
 import type { Project } from '../project/Project.ts'
@@ -315,12 +316,14 @@ function move(key: 'x' | 'y', value: number) {
 
 function resize(key: 'width' | 'height', value: number) {
   const from = bounds.value
-  const to = new Rectangle(from)
-  to[key] = value
-  for (const item of items.value) {
-    item.scale(to.width / from.width, to.height / from.height, from.topLeft)
+  if (from[key] > 0 && value > 0) {
+    const scaleX = key === 'width' ? value / from.width : 1
+    const scaleY = key === 'height' ? value / from.height : 1
+    for (const item of items.value) {
+      item.scale(scaleX, scaleY, from.topLeft)
+    }
+    project.commit('Resize')
   }
-  project.commit('Resize')
 }
 
 // While a color or a slider is dragged, its changes wait for one step:
@@ -476,7 +479,7 @@ function getNumber(event: Event) {
   font-variant-numeric: tabular-nums;
 }
 
-.stroke-options input:disabled {
+input:disabled {
   opacity: 0.4;
 }
 

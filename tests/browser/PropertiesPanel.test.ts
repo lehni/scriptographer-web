@@ -77,4 +77,25 @@ describe('PropertiesPanel', () => {
     expect(added.miterLimit).toBe(4)
     expect(added.strokeAlignment).toBe('inside')
   })
+
+  it('resizes a horizontal line without producing NaN', async () => {
+    scope.activate()
+    const project = new Project(document.createElement('canvas'))
+    const line = Path.line([10, 20], [110, 20])
+    line.selected = true
+    project.commit('Draw')
+    app = createApp(() => h(PropertiesPanel, { project }))
+    app.mount(root)
+    const [, , width, height] = root.querySelectorAll<HTMLInputElement>(
+      '.fields input[type="number"]'
+    )
+    expect(height.disabled).toBe(true)
+    width.value = '200'
+    width.dispatchEvent(new Event('change'))
+    await nextTick()
+    expect(line.bounds.x).toBe(10)
+    expect(line.bounds.y).toBe(20)
+    expect(line.bounds.width).toBe(200)
+    expect(line.bounds.height).toBe(0)
+  })
 })
