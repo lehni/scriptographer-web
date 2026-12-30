@@ -130,6 +130,35 @@ describe('Select.js', () => {
     expect(project.selectedItems).toEqual([copy])
   })
 
+  it('toggles Alt copy mid-drag in either direction', () => {
+    const view = project.view!
+    // Press Alt after the drag has begun (via keydown, then keyup):
+    runner.beginWork(true)
+    view.dispatchMouseEvent('mousedown', [10, 10], getOptions())
+    view.dispatchMouseEvent('mousemove', [10, 40], getOptions())
+    view.dispatchKeyEvent('keydown', 'alt', getOptions({ alt: true }))
+    expect(project.activeLayer.children!.length).toBe(3)
+    view.dispatchKeyEvent('keyup', 'alt', getOptions())
+    expect(project.activeLayer.children!.length).toBe(2)
+    view.dispatchMouseEvent('mousemove', [10, 60], getOptions({ alt: true }))
+    view.dispatchMouseEvent('mouseup', [10, 60], getOptions({ alt: true }))
+    runner.endWork()
+    const [copy] = project.selectedItems
+    expect(project.activeLayer.children!.length).toBe(3)
+    expect(a.position.toString()).toBe('{ x: 10, y: 10 }')
+    expect(copy.position.toString()).toBe('{ x: 10, y: 60 }')
+    // Start with Alt, then release it before mouseup:
+    runner.beginWork(true)
+    view.dispatchMouseEvent('mousedown', [50, 10], getOptions({ alt: true }))
+    view.dispatchMouseEvent('mousemove', [50, 40], getOptions({ alt: true }))
+    view.dispatchMouseEvent('mousemove', [50, 60], getOptions())
+    view.dispatchMouseEvent('mouseup', [50, 60], getOptions())
+    runner.endWork()
+    expect(project.activeLayer.children!.length).toBe(3)
+    expect(b.position.toString()).toBe('{ x: 50, y: 60 }')
+    expect(project.selectedItems).toEqual([b])
+  })
+
   it('selects with a rectangle, in every layer that is not locked', () => {
     const first = project.activeLayer
     const second = new Layer()

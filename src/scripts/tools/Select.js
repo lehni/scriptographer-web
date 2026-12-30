@@ -2,7 +2,7 @@
 // add or remove, drag to move the selection, with Shift held in line, with
 // Alt a copy of it. Drag on empty space to select with a rectangle.
 
-var mode, moved, clicked, marquee, origins, isCopy
+var mode, moved, clicked, marquee, origins, lastDelta
 
 function onMouseDown(event) {
   var hit = project.hitTest(event.point, { fill: true, stroke: true })
@@ -13,6 +13,8 @@ function onMouseDown(event) {
   }
   moved = false
   clicked = null
+  origins = null
+  lastDelta = null
   if (item) {
     if (event.modifiers.shift) {
       if (item.selected) {
@@ -27,8 +29,6 @@ function onMouseDown(event) {
       clicked = item
     }
     mode = 'move'
-    origins = null
-    isCopy = event.modifiers.alt
   } else {
     if (!event.modifiers.shift) {
       project.deselectAll()
@@ -46,26 +46,14 @@ function onMouseDrag(event) {
   }
   if (mode === 'move') {
     if (!origins) {
-      // The items as they were when the drag began, or their copies:
       origins = project.selectedItems.filter(function (item) {
         return item.parent instanceof Layer
       }).map(function (item) {
-        if (isCopy) {
-          var copy = item.clone()
-          // With all that is selected inside:
-          item.fullySelected = false
-          copy.selected = true
-          item = copy
-        }
-        return { item: item, position: item.position }
+        return { item: item, position: item.position.clone(), copy: null }
       })
     }
-    if (event.modifiers.shift) {
-      delta = lockToAxes(delta, 30)
-    }
-    origins.forEach(function (origin) {
-      origin.item.position = origin.position + delta
-    })
+    lastDelta = delta
+    updateMove(event.modifiers)
   } else {
     if (marquee) {
       marquee.remove()
@@ -85,12 +73,20 @@ function onMouseDrag(event) {
   }
 }
 
+function onKeyDown(event) {
+  if (origins && (event.key === 'alt' || event.key === 'shift')) {
+    updateMove(event.modifiers)
+  }
+}
+
+var onKeyUp = onKeyDown
+
 function onMouseUp(event) {
   if (clicked && !moved) {
     project.deselectAll()
     clicked.selected = true
   }
-  clicked = null
+  clicked = origins = lastDelta = mode = null
   if (marquee) {
     var area = marquee
     marquee.remove()
@@ -110,6 +106,29 @@ function onMouseUp(event) {
       }
     })
   }
+}
+
+function updateMove(modifiers) {
+  var delta = modifiers.shift ? lockToAxes(lastDelta, 30) : lastDelta
+  origins.forEach(function (origin) {
+    if (modifiers.alt) {
+      if (!origin.copy) {
+        origin.item.position = origin.position
+        origin.copy = origin.item.clone()
+        // With all that is selected inside:
+        origin.item.fullySelected = false
+        origin.copy.selected = true
+      }
+      origin.copy.position = origin.position + delta
+    } else {
+      if (origin.copy) {
+        origin.copy.remove()
+        origin.copy = null
+        origin.item.selected = true
+      }
+      origin.item.position = origin.position + delta
+    }
+  })
 }
 
 function touches(item, area) {
