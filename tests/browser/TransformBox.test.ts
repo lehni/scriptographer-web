@@ -141,6 +141,13 @@ describe('TransformBox', () => {
     expect(getRect()).toBe('0 100 100 100')
   })
 
+  it('keeps the flipped side when crossing just past the opposite edge', async () => {
+    mount()
+    await drag([300, 150], [99.9, 150])
+    expect(path.bounds.right).toBeCloseTo(100, 4)
+    expect(path.bounds.x).toBeLessThan(100)
+  })
+
   it('rotates from outside a corner about the centre', async () => {
     mount()
     // From outside the top right corner, a quarter turn around (200, 150):
