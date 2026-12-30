@@ -466,6 +466,16 @@ const panels = computed(() => [
   }))
 ])
 const isCommandPaletteOpen = ref(false)
+// Whether the app takes commands and files: not while the page waits for a
+// project, or a dialog or the commands are open.
+const isReady = computed(
+  () => (
+    isLoaded.value &&
+    !question.value &&
+    !newProject.value &&
+    !isCommandPaletteOpen.value
+  )
+)
 // Counts the project's changes, for what reads its history:
 const projectVersion = ref(0)
 // These read the project's version to update with its changes:
@@ -723,12 +733,16 @@ watchEffect(() => {
 // What is saved shows for a moment after the person asked for it:
 const isSaveShown = refAutoReset(false, 1500)
 
-async function save() {
-  // A field that is edited applies when it loses its focus:
+// A field that is edited applies when it loses its focus:
+function applyField() {
   const { activeElement } = document
   if (activeElement instanceof HTMLInputElement) {
     activeElement.blur()
   }
+}
+
+async function save() {
+  applyField()
   try {
     await Promise.all([scripts.flush(), view.value!.save()])
     isSaveShown.value = true
@@ -746,7 +760,10 @@ async function openFile(file: File) {
   try {
     const bytes = new Uint8Array(await file.arrayBuffer())
     checkFile(bytes)
-    await projects.add(file.name.slice(0, -projectExtension.length), bytes)
+    await projects.add(
+      file.name.replace(/\.scriptographer$/i, '') || 'Untitled',
+      bytes
+    )
   } catch (error) {
     alert(`Unable to open '${file.name}'. ${(error as Error).message}`)
   }
@@ -779,6 +796,7 @@ async function createProject() {
 }
 
 function saveAsFile() {
+  applyField()
   downloadFile(
     new Blob([serializeProject(project.value!) as Uint8Array<ArrayBuffer>], {
       type: 'application/json'
@@ -856,7 +874,8 @@ useEventListener(window, 'dragover', event => event.preventDefault())
 useEventListener(window, 'drop', async (event: DragEvent) => {
   event.preventDefault()
   // The list empties once the event is over:
-  for (const file of [...event.dataTransfer!.files]) {
+  const files = isReady.value ? [...event.dataTransfer!.files] : []
+  for (const file of files) {
     if (/\.svg$/i.test(file.name)) {
       view.value!.importSVG(file)
     } else if (/\.js$/i.test(file.name)) {
@@ -1104,7 +1123,7 @@ useEventListener(window, 'keydown', (event: KeyboardEvent) => {
     .find(({ keys }) => keys && isPressed(keys, event))
   if (command) {
     event.preventDefault()
-    if (isEnabled(command)) {
+    if (isReady.value && isEnabled(command)) {
       command.run()
     }
   }
@@ -1114,7 +1133,7 @@ onKeyStroke(
   event => (event.metaKey || event.ctrlKey) && event.key === 'k',
   event => {
     event.preventDefault()
-    isCommandPaletteOpen.value = !isCommandPaletteOpen.value
+    isCommandPaletteOpen.value = isReady.value
   }
 )
 

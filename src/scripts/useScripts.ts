@@ -61,12 +61,12 @@ export function useScripts(
   }
 
   // Takes over what is stored of a script or the ones that run at startup, as
-  // other tabs change them. What is typed here meanwhile wins, and is saved
-  // after it:
+  // other tabs change them. What happens here meanwhile wins:
   async function follow(key: string) {
     if (key.startsWith(directory)) {
+      const source = sources.get(key)
       const bytes = await storage.read(key)
-      if (!timers.has(key)) {
+      if (!timers.has(key) && sources.get(key) === source) {
         if (bytes) {
           sources.set(key, decoder.decode(bytes))
         } else {

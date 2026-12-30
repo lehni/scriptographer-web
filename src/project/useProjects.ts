@@ -69,9 +69,11 @@ export function useProjects({
     while (true) {
       const url = getFreeURL(projectsDirectory, name, url => taken.has(url))
       const releaseNew = await takeLock(url)
-      if (releaseNew) {
+      // Another tab may have stored it since, and left it:
+      if (releaseNew && !(await storage.read(url))) {
         return [url, releaseNew] as const
       }
+      releaseNew?.()
       taken.add(url)
     }
   }
@@ -84,23 +86,35 @@ export function useProjects({
 
   // Shows a project whose lock is taken, in place of the open one:
   async function show(to: string, releaseNew: () => void) {
-    file.value = (await storage.read(to)) ?? undefined
+    try {
+      file.value = (await storage.read(to)) ?? undefined
+    } catch (error) {
+      releaseNew()
+      throw error
+    }
     release = releaseNew
     setURL(to)
     key.value++
   }
 
   // Leaves the open project for one whose lock is taken, unless it can't be
-  // saved:
-  async function change(to: string, releaseNew: () => void) {
+  // saved. A new one is stored with `bytes` first:
+  async function change(
+    to: string,
+    releaseNew: () => void,
+    bytes?: Uint8Array
+  ) {
     const releaseOld = release
     try {
       await close()
-      await show(to, releaseNew)
+      if (bytes) {
+        await storage.write(to, bytes)
+      }
     } catch (error) {
       releaseNew()
       throw error
     }
+    await show(to, releaseNew)
     releaseOld()
   }
 
@@ -159,13 +173,7 @@ export function useProjects({
     add: (name: string, bytes: Uint8Array) =>
       runAlone(async () => {
         const [to, releaseNew] = await takeFree(name)
-        try {
-          await storage.write(to, bytes)
-        } catch (error) {
-          releaseNew()
-          throw error
-        }
-        await change(to, releaseNew)
+        await change(to, releaseNew, bytes)
       }),
 
     rename: (name: string) =>

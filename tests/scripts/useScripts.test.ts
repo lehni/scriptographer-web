@@ -189,6 +189,39 @@ describe('useScripts', () => {
     expect(scripts.startup.value).toEqual([`${directory}Mine.js`])
   })
 
+  it('keeps what happens here while it reads what another tab did', async () => {
+    const name = `test-${Math.random()}`
+    storage = new BrowserStorage(name)
+    const scripts = useScripts(storage)
+    await scripts.load()
+    const url = scripts.create()
+    scripts.write(url, 'before')
+    await scripts.flush()
+    // Saved here while the other tab's change is read:
+    let finishRead = () => {}
+    const { read } = storage
+    storage.read = async url => {
+      const bytes = await read.call(storage, url)
+      await new Promise<void>(resolve => (finishRead = () => resolve()))
+      return bytes
+    }
+    const other = new BrowserStorage(name)
+    await other.write(url, new TextEncoder().encode('there'))
+    await wait(50)
+    scripts.write(url, 'here')
+    await scripts.flush()
+    finishRead()
+    await wait(0)
+    expect(scripts.read(url)).toBe('here')
+    // Deleted here meanwhile, it doesn't come back:
+    await other.write(url, new TextEncoder().encode('there'))
+    await wait(50)
+    scripts.remove(url)
+    finishRead()
+    await wait(0)
+    expect(scripts.urls.value).toEqual([])
+  })
+
   it('follows what other tabs do with scripts', async () => {
     const name = `test-${Math.random()}`
     storage = new BrowserStorage(name)

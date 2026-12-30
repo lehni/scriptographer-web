@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { Path } from 'paper/hosted'
+import { AreaText, Path, PathText, PointText } from 'paper/hosted'
 import { checkFile } from '../../src/project/checkFile.ts'
 import { serializeProject } from '../../src/project/file.ts'
 import { Project } from '../../src/project/Project.ts'
@@ -46,10 +46,26 @@ describe('checkFile()', () => {
     expect(new Path().project).toBe(project)
   })
 
+  it('takes every kind of text', () => {
+    new PointText({ point: [0, 0], content: 'Point' })
+    new AreaText([0, 0, 100, 100]).content = 'Area'
+    new PathText(new Path([[0, 0], [100, 0]])).content = 'Path'
+    project.commit('Type')
+    checkFile(serializeProject(project))
+  })
+
   it('tells what is no project, or comes from a newer version', () => {
     const message = "It isn't a Scriptographer project."
     expect(() => checkFile(new Uint8Array([1, 2, 3]))).toThrow(message)
-    for (const file of [null, 1, {}, [], { version: 2, layers: [] }]) {
+    for (const file of [
+      null,
+      1,
+      {},
+      [],
+      { version: 2, layers: [] },
+      { version: 2, layers: [[123, []]] },
+      { version: 2, layers: [[{ 0: 'Layer' }, []]] }
+    ]) {
       expect(() => check(file)).toThrow(message)
     }
     expect(() => check({ ...parse(), version: 3 })).toThrow('newer version')
@@ -60,6 +76,12 @@ describe('checkFile()', () => {
     for (const type of ['Tool', 'Project', 'Layer', 'Unknown']) {
       const file = parse()
       file.layers[0][1].push([[type, {}], []])
+      expect(() => check(file)).toThrow("It isn't a Scriptographer project.")
+    }
+    // Paper.js makes instances of what is anywhere in the file:
+    for (const type of ['Tool', 'Project', 'PaperScope']) {
+      const file = parse()
+      file.layers[0][0][1].data = { deep: [[type]] }
       expect(() => check(file)).toThrow("It isn't a Scriptographer project.")
     }
     expect(scope.tool).toBe(tool)

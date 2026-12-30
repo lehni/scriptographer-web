@@ -21,7 +21,9 @@ export function readProjectHash(hash: string) {
 
 // Throws an error for a name that can't be one:
 export function createProjectURL(name: string) {
-  if (name.includes('/')) {
+  if (!name) {
+    throw new Error('Projects need a name.')
+  } else if (name.includes('/')) {
     throw new Error("The names of projects can't contain slashes.")
   } else {
     return `${directory}${name}`

@@ -160,9 +160,45 @@ it('adds a project under a free name', async () => {
   expect(tab.getName()).toBe('Poster 2')
   expect(tab.getContent()).toBe('added')
   await expect(tab.add('a/b', encoder.encode(''))).rejects.toThrow('slashes')
+  await expect(tab.add('', encoder.encode(''))).rejects.toThrow('a name')
   await tab.add('Poster', encoder.encode('again'))
   expect(tab.getName()).toBe('Poster 3')
   expect(await getStored()).toEqual(['Poster', 'Poster 2', 'Poster 3'])
+})
+
+it('leaves nothing behind where it stays', async () => {
+  await store('Card')
+  const tab = await load('#project=Poster', {
+    close: () => Promise.reject(new Error('Full'))
+  })
+  await expect(tab.add('New', encoder.encode('new'))).rejects.toThrow('Full')
+  expect(tab.getName()).toBe('Poster')
+  expect(await getStored()).toEqual(['Card'])
+})
+
+it('keeps what another tab stored under a name that seemed free', async () => {
+  const tab = await load('#project=Poster')
+  const list = storage.list.bind(storage)
+  // Stored right after the tab looked:
+  vi.spyOn(storage, 'list').mockImplementationOnce(async (...args) => {
+    const entries = await list(...args)
+    await store('Card', 'theirs')
+    return entries
+  })
+  await tab.add('Card', encoder.encode('ours'))
+  expect(tab.getName()).toBe('Card 2')
+  expect(await getStored()).toEqual(['Card', 'Card 2'])
+})
+
+it('lets go of a project that it can not read', async () => {
+  await store('Card')
+  const first = await load('#project=Poster')
+  vi.spyOn(storage, 'read').mockRejectedValueOnce(new Error('Broken'))
+  // Deleting opens the next one:
+  await expect(first.remove()).rejects.toThrow('Broken')
+  const second = await load('#project=Other')
+  await retry(() => second.open(`${directory}Card`))
+  expect(second.getName()).toBe('Card')
 })
 
 it('deletes, and opens one that is free', async () => {

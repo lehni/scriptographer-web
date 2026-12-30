@@ -250,6 +250,10 @@ it('saves a project as a file, and opens it again', async () => {
 })
 
 it('creates a project with a name and size', async () => {
+  const press = (key: string) =>
+    document.activeElement!.dispatchEvent(
+      new KeyboardEvent('keydown', { key, metaKey: true, bubbles: true })
+    )
   const create = async (fill: (form: HTMLFormElement) => void) => {
     await chooseInProjects('New Project')
     await waitFor(() => !!document.querySelector('form.dialog'))
@@ -275,6 +279,10 @@ it('creates a project with a name and size', async () => {
   await create(form => {
     const [nameField, width] = form.querySelectorAll('input')
     expect(document.activeElement).toBe(nameField)
+    // The keys of the app leave the dialog alone:
+    press('s')
+    press('k')
+    expect(document.activeElement).toBe(nameField)
     expect(nameField.value).toMatch(/^Untitled/)
     set(form.querySelector('select')!, 'A4')
     expect(form.checkValidity()).toBe(true)
@@ -283,6 +291,7 @@ it('creates a project with a name and size', async () => {
     set(form.querySelector('select')!, 'A5')
     set(nameField, name)
   })
+  expect(document.querySelector('.command-palette')).toBe(null)
   await waitFor(() => getProjectName() === name)
   await waitFor(() => getSize().join() === '420,595')
   // It is there at once, with its size, also after the page loads again:

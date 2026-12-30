@@ -9,7 +9,15 @@ const itemTypes = [
   'Shape',
   'Raster',
   'SymbolItem',
-  'PointText'
+  'PointText',
+  'AreaText',
+  'PathText'
+]
+
+// What Paper.js would also make of a file, wherever it is in it, and which
+// would take over the app:
+const appTypes = [
+  'PaperScope', 'Project', 'View', 'CanvasView', 'Tool', 'Tween'
 ]
 
 // Throws an error for a file that isn't one of a project or can't be loaded,
@@ -52,20 +60,28 @@ type File = { version?: unknown; layers?: unknown[] }
 
 function parse(bytes: Uint8Array): File & { version: number } {
   try {
-    return Object(JSON.parse(new TextDecoder().decode(bytes)))
+    return Object(
+      JSON.parse(new TextDecoder().decode(bytes), (key, value) => {
+        if (Array.isArray(value) && appTypes.includes(value[0])) {
+          throw new Error(`Invalid type: '${value[0]}'.`)
+        }
+        return value
+      })
+    )
   } catch {
     throw new Error("It isn't a Scriptographer project.")
   }
 }
 
 // Whether a node of the file, `[content, children]`, is an item of one of the
-// given types, down the tree: Paper.js would also make tools and views of it.
+// given types, down the tree.
 function isNode(node: unknown, types: string[]): boolean {
   const [content, children] = Array.isArray(node) ? node : []
   // Definitions come in a dictionary before the item:
-  const [type] = (Array.isArray(content?.[0]) ? content[1] : content) ?? []
+  const item = Array.isArray(content?.[0]) ? content[1] : content
   return (
-    types.includes(type) &&
+    Array.isArray(item) &&
+    types.includes(item[0]) &&
     Array.isArray(children) &&
     children.every(child => isNode(child, itemTypes))
   )
