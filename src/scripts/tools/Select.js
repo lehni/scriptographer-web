@@ -2,7 +2,7 @@
 // add or remove, drag to move the selection, with Shift held in line, with
 // Alt a copy of it. Drag on empty space to select with a rectangle.
 
-var mode, marquee, origins, isCopy
+var mode, moved, clicked, marquee, origins, isCopy
 
 function onMouseDown(event) {
   var hit = project.hitTest(event.point, { fill: true, stroke: true })
@@ -11,6 +11,8 @@ function onMouseDown(event) {
   while (item && !(item.parent instanceof Layer)) {
     item = item.parent
   }
+  moved = false
+  clicked = null
   if (item) {
     if (event.modifiers.shift) {
       if (item.selected) {
@@ -21,6 +23,8 @@ function onMouseDown(event) {
     } else if (!item.selected) {
       project.deselectAll()
       item.selected = true
+    } else {
+      clicked = item
     }
     mode = 'move'
     origins = null
@@ -34,6 +38,12 @@ function onMouseDown(event) {
 }
 
 function onMouseDrag(event) {
+  var delta = event.point - event.downPoint
+  // A press that barely moves is a click:
+  moved = moved || delta.length * view.zoom > 3
+  if (!moved) {
+    return
+  }
   if (mode === 'move') {
     if (!origins) {
       // The items as they were when the drag began, or their copies:
@@ -50,7 +60,6 @@ function onMouseDrag(event) {
         return { item: item, position: item.position }
       })
     }
-    var delta = event.point - event.downPoint
     if (event.modifiers.shift) {
       delta = lockToAxes(delta, 30)
     }
@@ -77,6 +86,11 @@ function onMouseDrag(event) {
 }
 
 function onMouseUp(event) {
+  if (clicked && !moved) {
+    project.deselectAll()
+    clicked.selected = true
+  }
+  clicked = null
   if (marquee) {
     var bounds = marquee.bounds
     marquee.remove()

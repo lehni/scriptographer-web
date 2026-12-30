@@ -107,6 +107,12 @@ describe('Select.js', () => {
     await run('Select.js', select)
   })
 
+  it('collapses a multi-selection when clicking one of its items', () => {
+    a.selected = b.selected = true
+    click([10, 10])
+    expect(project.selectedItems).toEqual([a])
+  })
+
   it('moves the selection in line with Shift', () => {
     drag([10, 10], [60, 15], { shift: true })
     expect(a.selected).toBe(true)
@@ -161,6 +167,10 @@ describe('Direct Select.js', () => {
   })
 
   it('selects points: one, more with Shift, all of a path with Alt', () => {
+    click([200, 0])
+    expect(getSelected(path)).toEqual([2])
+    click([200, 100], { shift: true })
+    expect(getSelected(path)).toEqual([2, 3])
     click([200, 0])
     expect(getSelected(path)).toEqual([2])
     click([200, 100], { shift: true })

@@ -8,7 +8,7 @@
 var pointReach = 8
 var curveReach = 4
 
-var mode, moved, marquee
+var mode, moved, clicked, marquee
 // What a drag changes, as it was when the drag began:
 var origins, handle, bend, copied
 
@@ -22,7 +22,7 @@ function onMouseDown(event) {
   var segment = hit && hit.segment
   // A curve is hit on its line, or anywhere on its stroke:
   var isCurve = hit && (hit.type === 'curve' || hit.type === 'stroke')
-  mode = moved = handle = bend = copied = null
+  mode = moved = clicked = handle = bend = copied = null
   if (!hit) {
     mode = 'marquee'
   } else if (hit.type === 'handle-in' || hit.type === 'handle-out') {
@@ -47,6 +47,8 @@ function onMouseDown(event) {
     } else if (!segment.point.selected) {
       project.deselectAll()
       segment.selected = true
+    } else {
+      clicked = segment
     }
   } else if (isCurve && !modifiers.alt) {
     // The curve alone: its path shows with the handles of the curve, and
@@ -127,6 +129,11 @@ function onMouseDrag(event) {
 
 function onMouseUp(event) {
   var modifiers = event.modifiers
+  if (clicked && !moved) {
+    project.deselectAll()
+    clicked.selected = true
+  }
+  clicked = null
   if (mode === 'marquee') {
     if (!modifiers.shift && !modifiers.alt) {
       project.deselectAll()
