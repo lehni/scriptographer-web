@@ -3,6 +3,7 @@
 import { shallowRef } from 'vue'
 import { useEventListener } from '@vueuse/core'
 import type { Point, Rectangle, View } from 'paper/hosted'
+import { isEditing } from './dom.ts'
 
 type PointLike = Point | [number, number]
 
@@ -158,6 +159,7 @@ export function useZoomPan(view: View, element: HTMLElement) {
 
   // Dragging pans with the space bar held, or with the middle button.
   let isSpaceDown = false
+  let isPointerDown = false
   let last: { x: number; y: number } | null = null
 
   function showCursor() {
@@ -166,16 +168,18 @@ export function useZoomPan(view: View, element: HTMLElement) {
 
   function release() {
     isSpaceDown = false
+    isPointerDown = false
     last = null
     showCursor()
   }
 
   useEventListener(document, 'keydown', (event: KeyboardEvent) => {
-    // In a field, the space bar types:
-    const target = event.target as Element | null
+    // In a field, or while a tool drags, space isn't ours:
     if (
       event.key === ' ' &&
-      !target?.closest?.('input, textarea, [contenteditable]')
+      !event.defaultPrevented &&
+      !isPointerDown &&
+      !isEditing(event.target)
     ) {
       event.preventDefault()
       isSpaceDown = true
@@ -185,7 +189,9 @@ export function useZoomPan(view: View, element: HTMLElement) {
 
   useEventListener(document, 'keyup', (event: KeyboardEvent) => {
     if (event.key === ' ') {
-      release()
+      isSpaceDown = false
+      last = null
+      showCursor()
     }
   })
 
@@ -203,6 +209,8 @@ export function useZoomPan(view: View, element: HTMLElement) {
         element.setPointerCapture(event.pointerId)
         last = { x: event.clientX, y: event.clientY }
         showCursor()
+      } else if (event.button === 0) {
+        isPointerDown = true
       }
     },
     { capture: true }
@@ -215,7 +223,8 @@ export function useZoomPan(view: View, element: HTMLElement) {
     }
   })
 
-  useEventListener(element, ['pointerup', 'pointercancel'], () => {
+  useEventListener(window, ['pointerup', 'pointercancel'], () => {
+    isPointerDown = false
     last = null
     showCursor()
   })
