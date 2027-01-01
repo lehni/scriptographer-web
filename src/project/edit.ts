@@ -1,5 +1,5 @@
 import { Group, Layer, Matrix, Path } from 'paper/hosted'
-import type { Curve, Item, Rectangle, Segment } from 'paper/hosted'
+import type { Curve, Item, Point, Rectangle, Segment } from 'paper/hosted'
 import { scope } from '../scope.ts'
 import type { Project } from './Project.ts'
 
@@ -182,6 +182,24 @@ function isEditable(item: Item): boolean {
     !item.locked &&
     (!item.parent || isEditable(item.parent))
   )
+}
+
+// Selects the item at the point, whole and below its layer, unless that or
+// what it is in is selected already:
+export function selectAt(project: Project, point: Point) {
+  const hit = project.hitTest(point, { fill: true, stroke: true })?.item
+  const isSelected = getSelection(project).some(
+    item => item === hit || hit?.isDescendant(item)
+  )
+  if (hit && !isSelected) {
+    let item = hit
+    while (!(item.parent instanceof Layer)) {
+      item = item.parent!
+    }
+    project.deselectAll()
+    item.selected = true
+    project.commit('Select')
+  }
 }
 
 function selectShown(project: Project, items: Item[]) {

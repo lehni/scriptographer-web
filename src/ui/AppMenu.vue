@@ -20,22 +20,12 @@
         >
           <span>{{ menu.title }}</span>
           <Icon name="chevron" :size="13" />
-          <div v-if="menu === shown" class="commands card">
-            <template v-for="(commands, index) in menu.groups" :key="index">
-              <hr v-if="index" />
-              <button
-                v-for="command in commands"
-                :key="command.label"
-                :disabled="!isEnabled(command)"
-                :data-history="command.isHistory || undefined"
-                @click.stop="choose(command)"
-              >
-                <Icon :name="command.icon" :size="14" />
-                <span>{{ command.label }}</span>
-                <kbd v-if="command.keys">{{ command.keys }}</kbd>
-              </button>
-            </template>
-          </div>
+          <CommandGroups
+            v-if="menu === shown"
+            class="card"
+            :groups="menu.groups"
+            @choose="close"
+          />
         </div>
       </div>
     </template>
@@ -43,7 +33,6 @@
 </template>
 
 <script lang="ts">
-import { isEnabled } from './CommandPalette.vue'
 import type { Command } from './CommandPalette.vue'
 
 // A menu of the app: its commands in groups, with a line between them.
@@ -53,6 +42,7 @@ export type Menu = { title: string; groups: Command[][] }
 <script setup lang="ts">
 import { useEventListener } from '@vueuse/core'
 import { nextTick, ref, shallowRef, useTemplateRef } from 'vue'
+import CommandGroups from './CommandGroups.vue'
 import Icon from './Icon.vue'
 
 const { menus } = defineProps<{ menus: Menu[] }>()
@@ -65,11 +55,6 @@ const list = useTemplateRef('list')
 function close() {
   isOpen.value = false
   shown.value = null
-}
-
-function choose(command: Command) {
-  close()
-  command.run()
 }
 
 // The keys go through the menus up and down, into one's commands on the
@@ -178,46 +163,29 @@ function handleKey(key: string) {
 .commands {
   top: -4px;
   left: calc(100% - 2px);
-  width: 230px;
-}
-
-.row,
-.commands button {
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
-  gap: 8px;
-  height: 29px;
 }
 
 .row {
   position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 29px;
   padding: 0 6px 0 10px;
   border-radius: var(--radius);
 }
 
-.row.open,
-.commands button:hover:enabled,
-.commands button:focus-visible {
+.row.open {
   background: var(--selected);
 }
 
-/* What is focused shows as open or as hovered: */
-.row:focus,
-.commands button:focus-visible {
+/* What is focused shows as open: */
+.row:focus {
   outline: none;
 }
 
-.row > span,
-.commands span {
+.row > span {
   flex: 1;
   text-align: left;
-}
-
-hr {
-  width: 100%;
-  margin: 4px 0;
-  border: none;
-  border-top: 1px solid var(--divider);
 }
 </style>

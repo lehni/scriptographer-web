@@ -19,7 +19,7 @@
         height: `${height}px`
       }"
     />
-    <canvas ref="canvas" />
+    <canvas ref="canvas" @contextmenu.prevent="openMenu" />
     <template v-if="artboards.length > 1">
       <span
         v-for="{ id, name, left, top, width } in artboards"
@@ -42,6 +42,7 @@
       :key="selectionKey"
       :box="selectionBox"
       :matrix="zoomPan.matrix.value"
+      @contextmenu.prevent="openMenu"
     />
     <nav
       v-if="taskBarStyle"
@@ -73,6 +74,9 @@
         <Icon name="lock" :size="15" />
       </button>
     </nav>
+    <ContextMenu v-if="menu" :x="menu.x" :y="menu.y" @close="menu = null">
+      <CommandGroups :groups="menuGroups" @choose="menu = null" />
+    </ContextMenu>
   </div>
 </template>
 
@@ -117,6 +121,7 @@ import {
   paste,
   resetBox,
   selectAll,
+  selectAt,
   showAll,
   ungroup,
   unlockAll
@@ -126,9 +131,11 @@ import { Project } from '../project/Project.ts'
 import type { Storage } from '../storage/Storage.ts'
 import { scope } from '../scope.ts'
 import { getFileName } from '../scripts/useScripts.ts'
-import { isPressed } from './CommandPalette.vue'
+import CommandGroups from './CommandGroups.vue'
+import { isEnabled, isPressed } from './CommandPalette.vue'
 import type { Command } from './CommandPalette.vue'
-import { downloadFile, isEditing } from './dom.ts'
+import ContextMenu from './ContextMenu.vue'
+import { downloadFile, isEditing, isMenuPress } from './dom.ts'
 import { getCursor } from './cursors.ts'
 import Icon from './Icon.vue'
 import TransformBox from './TransformBox.vue'
@@ -184,6 +191,18 @@ const version = shallowRef(0)
 // and while a tool works on the canvas, so is the box of the selection:
 const pressed = shallowRef<EventTarget | null>(null)
 const isCanvasPressed = computed(() => pressed.value === canvas.value)
+
+// Presses that open the context menu are not for the tools or the box:
+useEventListener(
+  container,
+  'pointerdown',
+  (event: PointerEvent) => {
+    if (isMenuPress(event)) {
+      event.stopPropagation()
+    }
+  },
+  { capture: true }
+)
 
 useEventListener(container, 'pointerdown', ({ target }: PointerEvent) => {
   // The task bar stays for its own buttons:
@@ -447,6 +466,35 @@ const menus = {
 } satisfies Record<string, Command[][]>
 
 const commands: Command[] = Object.values(menus).flat(2)
+
+// The context menu, at a point of the window:
+const menu = shallowRef<{ x: number; y: number } | null>(null)
+
+// What can be done with the selection, or with the view without one. Unlike
+// the app's menus, it leaves out what doesn't apply:
+const menuGroups = computed(() => {
+  version.value
+  const { edit, object, view } = menus
+  const [history, selection, items] = edit
+  const groups: Command[][] = hasSelection()
+    ? [history, items, ...object]
+    : [history, selection, ...object, ...view]
+  return groups
+    .map(commands => commands.filter(isEnabled))
+    .filter(commands => commands.length > 0)
+})
+
+function openMenu({ clientX, clientY }: MouseEvent) {
+  // Not in the middle of a drag:
+  if (!pressed.value) {
+    const { left, top } = canvas.value!.getBoundingClientRect()
+    selectAt(
+      project,
+      project.view!.viewToProject([clientX - left, clientY - top])
+    )
+    menu.value = { x: clientX, y: clientY }
+  }
+}
 
 // On the window, after the tool: a key that its handler claims, with
 // preventDefault(), is not the shell's.

@@ -63,7 +63,7 @@ onMounted(() => {
   z-index: 41;
   display: flex;
   flex-direction: column;
-  width: 180px;
+  min-width: 180px;
   padding: 4px;
   box-shadow: var(--shadow-raised);
 }

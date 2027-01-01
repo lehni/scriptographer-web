@@ -69,6 +69,90 @@ describe('ProjectView', () => {
     expect(project.history.undoLabel).toBe('Move')
   })
 
+  it('lists in its context menu what applies to what is right-clicked', async () => {
+    const project = await mount()
+    const canvas = root.querySelector('canvas')!
+    const rightClick = async (point: [number, number]) => {
+      const { left, top } = canvas.getBoundingClientRect()
+      const { x, y } = project.view!.projectToView(point)
+      const init = {
+        clientX: left + x,
+        clientY: top + y,
+        button: 2,
+        bubbles: true,
+        cancelable: true
+      }
+      const options = { ...init, isPrimary: true, pointerId: 1 }
+      canvas.dispatchEvent(
+        new PointerEvent('pointerdown', { ...options, buttons: 2 })
+      )
+      canvas.dispatchEvent(new PointerEvent('pointerup', options))
+      const event = new MouseEvent('contextmenu', init)
+      canvas.dispatchEvent(event)
+      await nextTick()
+      expect(event.defaultPrevented).toBe(true)
+    }
+    const getLabels = () =>
+      [...root.querySelectorAll('.menu button span')].map(
+        ({ textContent }) => textContent
+      )
+    const choose = async (label: string) => {
+      const index = getLabels().indexOf(label)
+      root
+        .querySelectorAll<HTMLElement>('.menu button')
+        [index].click()
+      await nextTick()
+      expect(getLabels()).toEqual([])
+    }
+    const a = Path.circle([50, 50], 20)
+    const b = Path.circle([120, 50], 20)
+    a.fillColor = b.fillColor = 'red'
+    b.selected = true
+    project.commit('Draw')
+    // No tool gets the press:
+    let presses = 0
+    project.view!.on('mousedown', () => presses++)
+    await rightClick([50, 50])
+    expect(presses).toBe(0)
+    expect(project.selectedItems).toEqual([a])
+    expect(getLabels()).toEqual([
+      'Undo',
+      'Delete',
+      'Duplicate',
+      'Group',
+      'Bring Forward',
+      'Bring to Front',
+      'Send Backward',
+      'Send to Back',
+      'Lock',
+      'Hide'
+    ])
+    await choose('Bring to Front')
+    expect(project.activeLayer.children).toEqual([b, a])
+    // What is selected stays so, as all of it is meant:
+    b.selected = true
+    project.commit('Select')
+    await rightClick([50, 50])
+    expect(getLabels()).toContain('Group')
+    await choose('Group')
+    await rightClick([120, 50])
+    expect(getLabels()).toContain('Ungroup')
+    await choose('Lock')
+    // Without a selection, it is about the project and the view:
+    await rightClick([120, 50])
+    expect(getLabels()).toEqual([
+      'Undo',
+      'Select All',
+      'Unlock All',
+      'Zoom to Fit',
+      'Fit All',
+      'Actual Size'
+    ])
+    press('Escape')
+    await nextTick()
+    expect(getLabels()).toEqual([])
+  })
+
   it('copies and pastes symbols as symbols, and as SVG', async () => {
     const project = await mount()
     const definition = new SymbolDefinition(Path.circle([0, 0], 10))

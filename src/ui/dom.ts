@@ -5,6 +5,14 @@ export function isEditing(target: EventTarget | null) {
   )
 }
 
+const isMac = navigator.platform.startsWith('Mac')
+
+// Whether the press opens the context menu, as the main button does on a Mac
+// with Control:
+export function isMenuPress({ button, ctrlKey }: PointerEvent) {
+  return button === 2 || isMac && button === 0 && ctrlKey
+}
+
 export function getText(event: Event) {
   return (event.target as HTMLInputElement).value
 }
