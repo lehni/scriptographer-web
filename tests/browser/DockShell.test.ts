@@ -38,9 +38,9 @@ describe('DockShell', () => {
     const header = side.querySelector('.tabs')!
     expect(side.clientWidth).toBe(400)
     // In whole pixels, also after a pointer that isn't:
-    layout.sides.left.size = 300.4
+    layout.sides.left.size = 350.4
     await nextTick()
-    expect(side.getBoundingClientRect().width).toBe(300)
+    expect(side.getBoundingClientRect().width).toBe(350)
     layout.sides.left.size = 60
     await nextTick()
     expect(side.clientWidth).toBeGreaterThan(160)
