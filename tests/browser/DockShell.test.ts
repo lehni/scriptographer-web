@@ -84,4 +84,80 @@ describe('DockShell', () => {
     // to hold than it has:
     expect(editor.offsetHeight).toBe(400 - scripts.offsetHeight)
   })
+
+  it('moves a tab out to float, and back to a place of its own', async () => {
+    const layout = reactive(
+      createLayout(
+        { left: [], right: [['layers', 'symbols']], bottom: [] },
+        { left: 200, right: 160, bottom: 200 }
+      )
+    )
+    app = createApp(() =>
+      h(DockShell, {
+        layout,
+        panels: [
+          { id: 'layers', title: 'Layers' },
+          { id: 'symbols', title: 'Symbols' }
+        ],
+        // Within the window of the test, for the drop to find its place:
+        style: { width: '400px', height: '400px' }
+      })
+    )
+    app.mount(root)
+    const shell = root.firstElementChild!.getBoundingClientRect()
+    const drag = async (x: number, y: number) => {
+      const tab = [...root.querySelectorAll<HTMLElement>('.tab')].find(
+        tab => tab.textContent!.trim() === 'Symbols'
+      )!
+      // Only a real pointer can be captured:
+      tab.setPointerCapture = () => {}
+      const { left, top } = tab.getBoundingClientRect()
+      const send = (type: string, x: number, y: number) =>
+        tab.dispatchEvent(
+          new PointerEvent(type, { clientX: x, clientY: y, bubbles: true })
+        )
+      send('pointerdown', left + 5, top + 5)
+      send('pointermove', shell.left + x, shell.top + y)
+      send('pointerup', shell.left + x, shell.top + y)
+      await nextTick()
+    }
+    await drag(60, 100)
+    expect(layout.floating.map(({ panels }) => panels)).toEqual([['symbols']])
+    expect(layout.sides.right.stacks.length).toBe(1)
+    await drag(390, 390)
+    expect(layout.floating).toEqual([])
+    expect(layout.sides.right.stacks.map(({ panels }) => panels)).toEqual([
+      ['layers'],
+      ['symbols']
+    ])
+  })
+
+  it('draws a line below the last stack only if all are folded', async () => {
+    const layout = reactive(
+      createLayout(
+        { left: [['scripts'], ['editor']], right: [], bottom: [] },
+        { left: 300, right: 200, bottom: 200 }
+      )
+    )
+    app = createApp(() =>
+      h(DockShell, {
+        layout,
+        panels: [
+          { id: 'scripts', title: 'Scripts' },
+          { id: 'editor', title: 'Editor' }
+        ]
+      })
+    )
+    app.mount(root)
+    const [first, last] = layout.sides.left.stacks
+    const getLine = () =>
+      getComputedStyle(root.querySelector('.dock-stack:last-child')!)
+        .borderBottomWidth
+    last.isCollapsed = true
+    await nextTick()
+    expect(getLine()).toBe('0px')
+    first.isCollapsed = true
+    await nextTick()
+    expect(getLine()).toBe('1px')
+  })
 })

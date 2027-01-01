@@ -2,16 +2,10 @@
   <section class="dock-stack" :class="{ collapsed: isCollapsed }">
     <header class="tabs">
       <button
-        class="icon"
-        :title="isCollapsed ? 'Expand' : 'Collapse'"
-        @click="emit('collapse', !isCollapsed)"
-      >
-        <Icon name="chevron" :size="12" :class="{ open: !isCollapsed }" />
-      </button>
-      <button
         v-for="panel in panels"
         :key="panel.id"
-        :class="{ active: panel.id === active, single: panels.length === 1 }"
+        class="tab"
+        :class="{ active: panel.id === active }"
         @pointerdown="emit('grab', panel.id, $event)"
         @click="emit('select', panel.id)"
       >
@@ -22,6 +16,13 @@
       <template v-if="!isCollapsed">
         <slot name="actions" :id="active" />
       </template>
+      <button
+        class="icon"
+        :title="isCollapsed ? 'Expand' : 'Collapse'"
+        @click="emit('collapse', !isCollapsed)"
+      >
+        <Icon name="chevron" :size="12" :class="{ open: !isCollapsed }" />
+      </button>
       <button
         v-if="canClose"
         class="icon"
@@ -62,6 +63,7 @@ const emit = defineEmits<{
 
 <style scoped>
 .dock-stack {
+  position: relative;
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -70,19 +72,12 @@ const emit = defineEmits<{
 }
 
 .tabs {
-  height: 30px;
-  gap: 0;
-  padding: 0 4px 0 2px;
   white-space: nowrap;
   touch-action: none;
 }
 
 svg.open {
   transform: rotate(90deg);
-}
-
-.tabs button.single {
-  background: none;
 }
 
 .grip {

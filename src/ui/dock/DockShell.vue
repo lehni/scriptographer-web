@@ -419,7 +419,9 @@ function getDrop(
   border-left: 1px solid var(--border);
 }
 
-.side:not(.bottom) > .dock-stack.collapsed:last-child {
+/* Only where all are folded is there room below the last: */
+.side:not(.bottom, :has(> .dock-stack:not(.collapsed)))
+  > .dock-stack:last-child {
   border-bottom: 1px solid var(--border);
 }
 
@@ -482,24 +484,32 @@ function getDrop(
   box-shadow: var(--shadow-raised);
 }
 
-/* Where the dragged panel would go: */
-.dock-stack.tab {
+/* Where the dragged panel would go, over all that the stack shows: */
+.dock-stack:is(.tab, .before, .after)::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.dock-stack.tab::after {
   box-shadow: inset 0 0 0 2px var(--accent);
 }
 
-.dock-stack.before {
+.dock-stack.before::after {
   box-shadow: inset 0 3px 0 var(--accent);
 }
 
-.dock-stack.after {
+.dock-stack.after::after {
   box-shadow: inset 0 -3px 0 var(--accent);
 }
 
-.bottom > .dock-stack.before {
+.bottom > .dock-stack.before::after {
   box-shadow: inset 3px 0 0 var(--accent);
 }
 
-.bottom > .dock-stack.after {
+.bottom > .dock-stack.after::after {
   box-shadow: inset -3px 0 0 var(--accent);
 }
 

@@ -71,7 +71,7 @@ Each colour is a pair, for the light and the dark. */
 
 #app .project-menu .name strong,
 #app button.primary,
-#app header.tabs button.active:not(.single) {
+#app header.tabs .tab.active {
   font-weight: 500;
 }
 
@@ -99,6 +99,7 @@ button {
 
 /* The one colour in the bars: what runs a script. */
 #app header.tabs button.primary {
+  height: 24px;
   border-color: light-dark(rgb(0 0 0 / 0.3), rgb(255 255 255 / 0.18));
   background: var(--green);
   color: light-dark(var(--text), #10190f);
@@ -221,39 +222,38 @@ input[type='color']::-webkit-color-swatch {
   border-radius: 2px;
 }
 
-/* Panel heads: a band of 32px with a rule below. The title of a panel that
-is alone in its stack is plain text; only tabs to choose from are framed. */
+/* Panel heads: a darker band of tabs, each up to a line on its right. The one
+in front is as light as its panel, and opens to it through the line below. */
 #app header.tabs {
-  gap: 4px;
-  height: 36px;
-  /* A button has the same air above, below and at either end: 6px. */
-  padding: 0 6px;
-  border-bottom: 1px solid var(--divider);
+  gap: 2px;
+  height: 32px;
+  padding: 0 4px 0 0;
+  background: var(--background);
+  box-shadow: inset 0 -1px var(--divider);
 }
 
-/* A folded head has the line to the next panel below it instead: */
-#app .collapsed > header.tabs {
-  border-bottom: none;
-}
-
-#app header.tabs > button.icon:first-child {
+#app header.tabs > .tab {
+  height: 100%;
   margin-right: -2px;
+  padding: 0 11px;
+  border: none;
+  border-right: 1px solid var(--divider);
+  border-radius: 0;
+  color: var(--muted);
 }
 
-#app header.tabs button.single {
-  padding: 0 2px;
-  border-color: transparent;
-  background: none;
+#app header.tabs > .tab.active {
+  background: var(--panel);
   color: var(--text);
 }
 
-#app header.tabs > button:not(.icon, .single, .active) {
-  height: 24px;
+/* A folded head has no panel to open to, and the line of what follows: */
+#app .collapsed > header.tabs {
+  box-shadow: none;
 }
 
-#app header.tabs button.active:not(.single) {
-  border-color: var(--line);
-  background: var(--field);
+#app .collapsed > header.tabs > .tab.active {
+  background: none;
 }
 
 /* Lists: rows of 26px, 6px inside the panel. */
