@@ -190,10 +190,6 @@ kbd {
   font-weight: 600;
 }
 
-.tabs button.primary {
-  color: var(--accent-text);
-}
-
 .section-title {
   display: flex;
   align-items: center;

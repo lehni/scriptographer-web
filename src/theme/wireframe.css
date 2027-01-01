@@ -65,7 +65,7 @@ Each colour is a pair, for the light and the dark. */
 #app strong,
 #app .section-title,
 #app .group .title,
-#app header.tabs button {
+#app header.tabs .tab {
   font-weight: 400;
 }
 
@@ -98,8 +98,7 @@ button {
 }
 
 /* The one colour in the bars: what runs a script. */
-#app header.tabs button.primary {
-  height: 24px;
+#app .dock-stack .actions button.primary {
   border-color: light-dark(rgb(0 0 0 / 0.3), rgb(255 255 255 / 0.18));
   background: var(--green);
   color: light-dark(var(--text), #10190f);
@@ -254,6 +253,18 @@ in front is as light as its panel, and opens to it through the line below. */
 
 #app .collapsed > header.tabs > .tab.active {
   background: none;
+}
+
+/* What a panel offers to do, in a band below it: */
+#app .dock-stack .actions {
+  gap: 2px;
+  height: 32px;
+  padding: 0 4px;
+  border-top: 1px solid var(--divider);
+}
+
+#app .dock-stack .actions > button {
+  height: 24px;
 }
 
 /* Lists: rows of 26px, 6px inside the panel. */

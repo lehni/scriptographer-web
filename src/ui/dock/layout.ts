@@ -20,10 +20,10 @@ export type Layout = {
   hidden: string[]
 }
 
-// Where a panel goes: into a stack as a tab, to a side as a stack of its
-// own, before another or at the end, or floating at a point.
+// Where a panel or stack goes: into a stack as tabs, to a side as a stack of
+// its own, each before another or at the end, or floating at a point.
 export type Place =
-  | { stack: Stack }
+  | { stack: Stack; before?: string }
   | { side: Side; before?: Stack }
   | { x: number; y: number }
 
@@ -68,34 +68,58 @@ export function findStack(layout: Layout, panel: string) {
 
 // Moves a panel to a place, or adds it there, and shows it in front.
 export function movePanel(layout: Layout, panel: string, place: Place) {
-  const isMoving = !('stack' in place && place.stack.panels.includes(panel))
-  if (isMoving) {
-    // Take it from where it is. The stacks this leaves empty stay until it
-    // has its new place, which may be before one of them.
-    for (const stack of getStacks(layout)) {
-      if (stack.panels.includes(panel)) {
-        stack.panels = stack.panels.filter(id => id !== panel)
-        stack.active =
-          stack.active === panel ? (stack.panels[0] ?? '') : stack.active
-      }
+  // Take it from where it is. The stacks this leaves empty stay until it has
+  // its new place, which may be in or before one of them.
+  for (const stack of getStacks(layout)) {
+    if (stack.panels.includes(panel)) {
+      stack.panels = stack.panels.filter(id => id !== panel)
+      stack.active =
+        stack.active === panel ? (stack.panels[0] ?? '') : stack.active
     }
-    const stack = { panels: [panel], active: panel, size: 1 }
-    if ('stack' in place) {
-      place.stack.panels.push(panel)
-    } else if ('side' in place) {
-      const { stacks } = layout.sides[place.side]
-      const index = place.before ? stacks.indexOf(place.before) : -1
-      stacks.splice(index < 0 ? stacks.length : index, 0, stack)
-    } else {
-      layout.floating.push({ ...stack, ...place })
+  }
+  moveStack(layout, { panels: [panel], active: panel, size: 1 }, place)
+  for (const stack of getStacks(layout)) {
+    if (!stack.panels.length) {
+      removeStack(layout, stack)
     }
-    const hasPanels = (stack: Stack) => stack.panels.length > 0
-    for (const side of sides) {
-      layout.sides[side].stacks = layout.sides[side].stacks.filter(hasPanels)
-    }
-    layout.floating = layout.floating.filter(hasPanels)
   }
   showInFront(findStack(layout, panel)!, panel)
+}
+
+// Moves a stack with all its panels, or adds it. It stays folded, unless its
+// panels join another one.
+export function moveStack(layout: Layout, stack: Stack, place: Place) {
+  const insert = <T>(list: T[], before: T | undefined, ...items: T[]) => {
+    const index = before ? list.indexOf(before) : -1
+    list.splice(index < 0 ? list.length : index, 0, ...items)
+  }
+  if ('stack' in place) {
+    if (place.stack !== stack) {
+      removeStack(layout, stack)
+      insert(place.stack.panels, place.before, ...stack.panels)
+      showInFront(place.stack, stack.active)
+    }
+  } else if ('side' in place) {
+    if (place.before !== stack) {
+      removeStack(layout, stack)
+      insert(layout.sides[place.side].stacks, place.before, stack)
+    }
+  } else {
+    removeStack(layout, stack)
+    layout.floating.push(Object.assign(stack, place))
+  }
+}
+
+function removeStack(layout: Layout, stack: Stack) {
+  for (const stacks of [
+    ...sides.map(side => layout.sides[side].stacks),
+    layout.floating as Stack[]
+  ]) {
+    const index = stacks.indexOf(stack)
+    if (index >= 0) {
+      stacks.splice(index, 1)
+    }
+  }
 }
 
 // Shows a panel of a stack, which opens a collapsed one:

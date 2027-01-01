@@ -5,17 +5,19 @@
         v-for="panel in panels"
         :key="panel.id"
         class="tab"
-        :class="{ active: panel.id === active }"
+        :class="{ active: panel.id === active, mark: panel.id === mark }"
+        :data-panel="panel.id"
         @pointerdown="emit('grab', panel.id, $event)"
         @click="emit('select', panel.id)"
       >
         {{ panel.title }}
       </button>
-      <!-- The rest of the header moves the panel in front: -->
-      <span class="grip" @pointerdown="emit('grab', active, $event)" />
-      <template v-if="!isCollapsed">
-        <slot name="actions" :id="active" />
-      </template>
+      <!-- The rest of the header moves the whole stack: -->
+      <span
+        class="grip"
+        :class="{ mark: mark === null }"
+        @pointerdown="emit('grab', null, $event)"
+      />
       <button
         class="icon"
         :title="isCollapsed ? 'Expand' : 'Collapse'"
@@ -35,7 +37,12 @@
     <!-- Kept while the stack folds, fading: -->
     <Transition>
       <div v-if="!isCollapsed" class="body">
-        <slot name="panel" :id="active" />
+        <div class="content">
+          <slot name="panel" :id="active" />
+        </div>
+        <div class="actions">
+          <slot name="actions" :id="active" />
+        </div>
       </div>
     </Transition>
   </section>
@@ -51,13 +58,15 @@ defineProps<{
   isCollapsed?: boolean
   // Whether the panel in front can be closed, not only collapsed:
   canClose?: boolean
+  // The tab before which a dragged one would go, or `null` after the last:
+  mark?: string | null
 }>()
 
 const emit = defineEmits<{
   select: [id: string]
   close: [id: string]
   collapse: [isCollapsed: boolean]
-  grab: [id: string, event: PointerEvent]
+  grab: [id: string | null, event: PointerEvent]
 }>()
 </script>
 
@@ -83,6 +92,12 @@ svg.open {
 .grip {
   flex: 1;
   align-self: stretch;
+  /* To hold on to, also in a full header: */
+  min-width: 16px;
+}
+
+.mark {
+  box-shadow: inset 2px 0 var(--accent);
 }
 
 .body {
@@ -90,7 +105,7 @@ svg.open {
   flex: 1;
   flex-direction: column;
   min-height: 0;
-  overflow: auto;
+  overflow: hidden;
   /* Only the header decides how narrow a stack can get: */
   contain: inline-size;
 }
@@ -105,8 +120,27 @@ svg.open {
   opacity: 0;
 }
 
-.body > :deep(*) {
+.content {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  overflow: auto;
+}
+
+.content > :deep(*) {
   flex: 1;
   min-height: 0;
+}
+
+.actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.actions:empty {
+  display: none;
 }
 </style>

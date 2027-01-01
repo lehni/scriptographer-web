@@ -23,11 +23,10 @@ describe('DockShell', () => {
         DockShell,
         {
           layout,
-          panels: [{ id: 'editor', title: 'Editor' }],
+          panels: [{ id: 'editor', title: 'A title that takes its room' }],
           style: { width: '800px', height: '400px' }
         },
         {
-          actions: () => h('button', 'An action that takes its room'),
           // What a panel holds doesn't count:
           panel: () => h('div', { style: { width: '600px' } })
         }
@@ -85,11 +84,11 @@ describe('DockShell', () => {
     expect(editor.offsetHeight).toBe(400 - scripts.offsetHeight)
   })
 
-  it('moves a tab out to float, and back to a place of its own', async () => {
+  it('moves tabs, and whole stacks by the rest of their header', async () => {
     const layout = reactive(
       createLayout(
         { left: [], right: [['layers', 'symbols']], bottom: [] },
-        { left: 200, right: 160, bottom: 200 }
+        { left: 200, right: 200, bottom: 200 }
       )
     )
     app = createApp(() =>
@@ -105,31 +104,63 @@ describe('DockShell', () => {
     )
     app.mount(root)
     const shell = root.firstElementChild!.getBoundingClientRect()
-    const drag = async (x: number, y: number) => {
-      const tab = [...root.querySelectorAll<HTMLElement>('.tab')].find(
-        tab => tab.textContent!.trim() === 'Symbols'
-      )!
+    const find = (selector: string) =>
+      root.querySelector<HTMLElement>(selector)!
+    const getOrder = () =>
+      [...root.querySelectorAll('.tab')].map(tab => tab.textContent!.trim())
+    const drag = async (
+      element: HTMLElement,
+      x: number,
+      y: number,
+      onMove?: () => void
+    ) => {
       // Only a real pointer can be captured:
-      tab.setPointerCapture = () => {}
-      const { left, top } = tab.getBoundingClientRect()
+      element.setPointerCapture = () => {}
+      const { left, top } = element.getBoundingClientRect()
       const send = (type: string, x: number, y: number) =>
-        tab.dispatchEvent(
+        element.dispatchEvent(
           new PointerEvent(type, { clientX: x, clientY: y, bubbles: true })
         )
       send('pointerdown', left + 5, top + 5)
       send('pointermove', shell.left + x, shell.top + y)
+      await nextTick()
+      onMove?.()
       send('pointerup', shell.left + x, shell.top + y)
       await nextTick()
     }
-    await drag(60, 100)
+    const getSymbols = () => find('[data-panel="symbols"]')
+    const content = find('.dock-stack')
+    await drag(getSymbols(), 205, 10, () =>
+      expect(find('.tab.mark').textContent!.trim()).toBe('Layers')
+    )
+    expect(getOrder()).toEqual(['Symbols', 'Layers'])
+    await drag(getSymbols(), 380, 10, () =>
+      expect(find('.grip.mark')).not.toBeNull()
+    )
+    expect(getOrder()).toEqual(['Layers', 'Symbols'])
+    // It is still the same stack:
+    expect(find('.dock-stack')).toBe(content)
+    await drag(getSymbols(), 60, 100)
     expect(layout.floating.map(({ panels }) => panels)).toEqual([['symbols']])
     expect(layout.sides.right.stacks.length).toBe(1)
-    await drag(390, 390)
+    await drag(getSymbols(), 390, 390)
     expect(layout.floating).toEqual([])
-    expect(layout.sides.right.stacks.map(({ panels }) => panels)).toEqual([
+    const { stacks } = layout.sides.right
+    expect(stacks.map(({ panels }) => panels)).toEqual([
       ['layers'],
       ['symbols']
     ])
+    await drag(getSymbols(), 390, 10)
+    expect(stacks.map(({ panels }) => panels)).toEqual([['layers', 'symbols']])
+    await drag(find('.grip'), 150, 100)
+    expect(layout.floating.map(({ panels }) => panels)).toEqual([
+      ['layers', 'symbols']
+    ])
+    // Over itself it moves too:
+    const { x } = layout.floating[0]
+    const { left } = find('.grip').getBoundingClientRect()
+    await drag(find('.grip'), left - shell.left + 25, 105)
+    expect(layout.floating[0].x).toBe(x + 20)
   })
 
   it('draws a line below the last stack only if all are folded', async () => {

@@ -31,7 +31,7 @@
               @select="showInFront(entry.stack, $event)"
               @collapse="entry.stack.isCollapsed = $event"
               @close="emit('close', $event)"
-              @grab="grab"
+              @grab="(id, event) => grab(entry.stack, id, event)"
             >
               <template #actions="{ id }">
                 <slot name="actions" :id="id" />
@@ -60,7 +60,7 @@
       @select="showInFront(entry.stack, $event)"
       @collapse="entry.stack.isCollapsed = $event"
       @close="emit('close', $event)"
-      @grab="grab"
+      @grab="(id, event) => grab(entry.stack, id, event)"
     >
       <template #actions="{ id }">
         <slot name="actions" :id="id" />
@@ -74,21 +74,27 @@
       class="ghost"
       :style="{ left: `${dragged.x}px`, top: `${dragged.y}px` }"
     >
-      {{ byId[dragged.panel].title }}
+      {{ dragged.title }}
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, shallowRef, useTemplateRef } from 'vue'
+import { computed, shallowRef, toRaw, useTemplateRef } from 'vue'
 import DockStack from './DockStack.vue'
-import { getShown, movePanel, showInFront, sides } from './layout.ts'
+import {
+  getShown,
+  movePanel,
+  moveStack,
+  showInFront,
+  sides
+} from './layout.ts'
 import type { Layout, Place, Side, Stack } from './layout.ts'
 
 // The stage with the panels docked along its sides and floating over it.
-// Panels move by their tabs: onto a stack's header to join it as a tab, onto
-// its body to sit before or after it, to the edge of an empty side, or
-// anywhere else to float.
+// Panels move by their tabs, and whole stacks by the rest of their header:
+// among the tabs of a stack to join it there, onto its body to sit before or
+// after it, to the edge of an empty side, or anywhere else to float.
 
 // Panels collapse, and those that can be closed also end that way:
 type Panel = { id: string; title: string; canClose?: boolean }
@@ -100,7 +106,13 @@ type Entry<T extends Stack = Stack> = {
   active: string
 }
 // Where the dragged panel would go, and what shows it:
-type Drop = { place: Place; side?: Side; stack?: Stack; at?: string }
+type Drop = {
+  place: Place
+  side?: Side
+  stack?: Stack
+  at?: string
+  mark?: string | null
+}
 
 const { layout, panels } = defineProps<{
   // Changed in place as panels move and resize:
@@ -113,12 +125,16 @@ const emit = defineEmits<{ close: [id: string] }>()
 
 const minSize = 160
 const shell = useTemplateRef('shell')
-const dragged = shallowRef<{ panel: string; x: number; y: number } | null>(
+const dragged = shallowRef<{ title: string; x: number; y: number } | null>(
   null
 )
 const drop = shallowRef<Drop | null>(null)
 // Stacks follow the pointer that resizes them, without their transition:
 const isResizing = shallowRef(false)
+
+// Stacks keep their keys as their panels come, go and change their order:
+const keys = new WeakMap<Stack, string>()
+let count = 0
 
 const byId = computed(() =>
   Object.fromEntries(panels.map(panel => [panel.id, panel]))
@@ -134,7 +150,7 @@ const shown = computed(() => {
       return active
         ? [
             {
-              key: panels[0],
+              key: getKey(stack),
               stack,
               panels: panels.map(id => byId.value[id]),
               active
@@ -173,6 +189,13 @@ const gridTemplate = computed(() => {
   ].join(' ')
 })
 
+function getKey(stack: Stack) {
+  const raw = toRaw(stack)
+  const key = keys.get(raw) ?? `stack-${count++}`
+  keys.set(raw, key)
+  return key
+}
+
 function getStackProps({ stack, panels, active }: Entry) {
   return {
     panels,
@@ -180,6 +203,7 @@ function getStackProps({ stack, panels, active }: Entry) {
     'isCollapsed': stack.isCollapsed,
     'canClose': byId.value[active].canClose,
     'class': drop.value?.stack === stack ? drop.value.at : undefined,
+    'mark': drop.value?.stack === stack ? drop.value.mark : undefined,
     'data-stack': getStacks().indexOf(stack)
   }
 }
@@ -276,10 +300,15 @@ function resizeStacks(entries: Entry[], index: number, down: PointerEvent) {
   )
 }
 
-// A panel's tab starts to move it once the pointer has left its place.
-function grab(panel: string, down: PointerEvent) {
-  const header = (down.currentTarget as HTMLElement).closest('header')!
-  const { left, top } = header.getBoundingClientRect()
+// Moves a panel of the stack, or all of it, once the pointer has left its
+// place.
+function grab(stack: Stack, id: string | null, down: PointerEvent) {
+  const panel = stack.panels.length > 1 ? id : null
+  const title = (panel ? [panel] : stack.panels)
+    .flatMap(id => byId.value[id]?.title ?? [])
+    .join(', ')
+  const element = (down.currentTarget as HTMLElement).closest('.dock-stack')!
+  const { left, top } = element.getBoundingClientRect()
   const offset = { x: down.clientX - left, y: down.clientY - top }
   track(
     down,
@@ -287,8 +316,8 @@ function grab(panel: string, down: PointerEvent) {
       const { clientX: x, clientY: y } = event
       if (dragged.value || Math.hypot(x - down.clientX, y - down.clientY) > 4) {
         const bounds = shell.value!.getBoundingClientRect()
-        dragged.value = { panel, x: x - bounds.left, y: y - bounds.top }
-        drop.value = getDrop(panel, x, y, {
+        dragged.value = { title, x: x - bounds.left, y: y - bounds.top }
+        drop.value = getDrop(stack, panel, x, y, {
           x: Math.max(0, x - bounds.left - offset.x),
           y: Math.max(0, y - bounds.top - offset.y)
         })
@@ -296,17 +325,22 @@ function grab(panel: string, down: PointerEvent) {
     },
     () => {
       if (drop.value) {
-        movePanel(layout, panel, drop.value.place)
+        if (panel) {
+          movePanel(layout, panel, drop.value.place)
+        } else {
+          moveStack(layout, stack, drop.value.place)
+        }
       }
       dragged.value = drop.value = null
     }
   )
 }
 
-// Where the panel dragged to a point of the window would go, or to
-// `floating` over the stage.
+// Where the panel of the stack, or all of it, would go if dropped at a point of
+// the window, or to `floating` over the stage.
 function getDrop(
-  panel: string,
+  dragged: Stack,
+  panel: string | null,
   x: number,
   y: number,
   floating: { x: number; y: number }
@@ -320,9 +354,24 @@ function getDrop(
     return { place: { side }, side }
   } else if (stack && target) {
     const side = sides.find(side => layout.sides[side].stacks.includes(stack))
-    if (!side || element!.closest('header')) {
+    const isOwn = stack === dragged
+    if (isOwn && !panel) {
+      // Floating ones can move by less than their size, docked ones stay:
+      return { place: side ? { stack } : floating }
+    } else if (!side || element!.closest('header')) {
       // Floating stacks take panels as tabs only:
-      return { place: { stack }, stack, at: 'tab' }
+      const before = [...target.querySelectorAll<HTMLElement>('.tab')].find(
+        tab => {
+          const { left, width } = tab.getBoundingClientRect()
+          return tab.dataset.panel !== panel && x < left + width / 2
+        }
+      )?.dataset.panel
+      return {
+        place: { stack, before },
+        stack,
+        at: isOwn ? undefined : 'tab',
+        mark: before ?? null
+      }
     } else {
       const { left, top, width, height } = target.getBoundingClientRect()
       const isBefore =
