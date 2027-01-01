@@ -206,7 +206,7 @@ function getAction(event) {
     return isPlain && getEdit(path, point, distance) || { type: 'add' }
   } else {
     // From the top:
-    var paths = project.getItems({
+    var paths = (project.focusedGroup || project).getItems({
       class: Path,
       match: function (path) {
         return path.visible && !path.locked && !path.guide

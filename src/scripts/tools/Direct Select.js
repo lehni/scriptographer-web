@@ -201,7 +201,7 @@ function select(path, isAdded) {
 }
 
 function getPaths() {
-  return project.getItems({
+  return (project.focusedGroup || project).getItems({
     class: Path,
     match: function (path) {
       return path.visible && !path.locked && !path.guide

@@ -6,6 +6,7 @@ import {
   SymbolDefinition,
   exportJson
 } from 'paper/hosted'
+import type { Item } from 'paper/hosted'
 import type { Project } from './Project.ts'
 
 export type ProjectChange = NonNullable<
@@ -240,7 +241,17 @@ export function getDefinition({ $definitions, $root }: DefinitionJson) {
 // The JSON of the whole definition. Those with a key export as a reference to
 // it, but not their copies.
 function getContent(definition: Definition) {
-  const copy = definition.clone()
+  return exportCopy(definition.clone())
+}
+
+// The JSON of the item as the content of a symbol, which also tells the styles
+// that it sets to none or to their defaults, and so doesn't take from where the
+// symbol is placed.
+export function exportSymbolItem(item: Item) {
+  return exportCopy(new SymbolDefinition(item.clone(false)))
+}
+
+function exportCopy(copy: Definition) {
   const content = exportJson(copy)
   if ('item' in copy) {
     // The symbols that it places keep a list of where they are placed, which

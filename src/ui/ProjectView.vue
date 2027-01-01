@@ -19,7 +19,11 @@
         height: `${height}px`
       }"
     />
-    <canvas ref="canvas" @contextmenu.prevent="openMenu" />
+    <canvas
+      ref="canvas"
+      @dblclick="onDoubleClick"
+      @contextmenu.prevent="openMenu"
+    />
     <template v-if="artboards.length > 1">
       <span
         v-for="{ id, name, left, top, width } in artboards"
@@ -37,12 +41,17 @@
       </span>
     </template>
     <TransformBox
-      v-if="hasTransformBox && selectionBox && zoomPan && !isCanvasPressed"
+      v-if="selectsItems && selectionBox && zoomPan && !isCanvasPressed"
       :project="project"
       :key="selectionKey"
       :box="selectionBox"
       :matrix="zoomPan.matrix.value"
       @contextmenu.prevent="openMenu"
+    />
+    <FocusBar
+      v-if="focusedPath.length"
+      :project="project"
+      :path="focusedPath"
     />
     <nav
       v-if="taskBarStyle"
@@ -96,6 +105,7 @@ import {
   useResizeObserver
 } from '@vueuse/core'
 import { Group, Matrix, Rectangle } from 'paper/hosted'
+import type { Item } from 'paper/hosted'
 import { Artboards, maxSide } from '../project/artboards.ts'
 import { addDefaultSwatches } from '../project/swatches.ts'
 import { placeSymbol, symbolType } from '../project/symbols.ts'
@@ -105,6 +115,13 @@ import {
   pasteItems
 } from '../project/clipboard.ts'
 import {
+  canEnter,
+  checkFocus,
+  enter,
+  getFocusedPath,
+  leave
+} from '../project/focus.ts'
+import {
   arrange,
   canGroup,
   copy,
@@ -112,6 +129,7 @@ import {
   duplicate,
   getBox,
   getSelection,
+  getTarget,
   group,
   hasHidden,
   hasLocked,
@@ -131,6 +149,7 @@ import { Project } from '../project/Project.ts'
 import type { Storage } from '../storage/Storage.ts'
 import { scope } from '../scope.ts'
 import { getFileName } from '../scripts/useScripts.ts'
+import FocusBar from './FocusBar.vue'
 import CommandGroups from './CommandGroups.vue'
 import { isEnabled, isPressed } from './CommandPalette.vue'
 import type { Command } from './CommandPalette.vue'
@@ -146,7 +165,7 @@ const {
   url,
   storage,
   cursor = null,
-  hasTransformBox = false,
+  selectsItems = false,
   selectsPoints = false
 } = defineProps<{
   // The project's file, if it has one yet:
@@ -155,8 +174,9 @@ const {
   storage: Storage
   // The cursor that the picked tool asks for:
   cursor?: string | null
-  // Whether the selection shows its box, which scales and rotates it:
-  hasTransformBox?: boolean
+  // Whether the picked tool works on whole items, whose selection then shows
+  // its box, to scale and rotate it, and which a double-click goes into:
+  selectsItems?: boolean
   // Whether the picked tool works on points, for Select All to select them:
   selectsPoints?: boolean
 }>()
@@ -221,6 +241,12 @@ const selection = computed(() => {
   return project ? getSelection(project) : []
 })
 
+// The group or symbol being edited, after those around it:
+const focusedPath = computed(() => {
+  version.value
+  return project ? getFocusedPath(project) : []
+})
+
 // The box of the selection, which keeps how it was rotated:
 const selectionBox = computed(() => getBox(selection.value))
 
@@ -278,7 +304,10 @@ onMounted(() => {
     { immediate: true }
   )
   project.on('commit', saveLater)
-  project.on('commit', () => version.value++)
+  project.on('commit', () => {
+    version.value++
+    checkFocus(project)
+  })
   zoomPan.value = useZoomPan(project.view!, canvas.value!)
   // Before the tools get the press, and after the pan, which claims its own:
   useEventListener(
@@ -311,6 +340,22 @@ useResizeObserver(container, ([{ contentRect }]) => {
 // them, see isPressed():
 // Most commands need a selection to work on:
 const hasSelection = () => getSelection(project).length > 0
+
+// The group or placed symbol that is selected alone, if it can be entered:
+function getEnterable() {
+  const [item, ...others] = getSelection(project)
+  return item && !others.length && canEnter(item) ? item : null
+}
+
+// The tool has selected what was clicked, or nothing outside of all items:
+function onDoubleClick({ shiftKey }: MouseEvent) {
+  if (selectsItems && !shiftKey) {
+    const item = getEnterable()
+    if (item || project.focusedGroup && !getSelection(project).length) {
+      enter(project, item)
+    }
+  }
+}
 
 const menus = {
   edit: [
@@ -383,6 +428,19 @@ const menus = {
         isEnabled: () =>
           getSelection(project).some(item => item instanceof Group),
         run: () => ungroup(project)
+      },
+      {
+        label: 'Edit Contents',
+        icon: 'pen',
+        isEnabled: () => !!getEnterable(),
+        run: () => enter(project, getEnterable())
+      },
+      {
+        label: 'Stop Editing Contents',
+        icon: 'close',
+        keys: '⎋',
+        isEnabled: () => !!project.focusedGroup,
+        run: () => leave(project)
       }
     ],
     [
@@ -509,9 +567,14 @@ useEventListener(window, 'keydown', (event: KeyboardEvent) => {
       ArrowUp: [0, -step],
       ArrowDown: [0, step]
     }
-    // Not all commands have keys:
-    const command = commands.find(
+    // Not all commands have keys. Escape has two: inside a group it leaves
+    // that, which also deselects.
+    const pressed = commands.filter(
       ({ keys }) => keys && isPressed(keys, event)
+    )
+    const command = (
+      pressed.findLast(({ isEnabled }) => isEnabled?.()) ??
+      pressed[0]
     )
     if (command) {
       event.preventDefault()
@@ -677,14 +740,16 @@ function zoomStep(direction: 1 | -1) {
 
 async function importSVG(file: File) {
   scope.activate()
-  project.importSvg(await file.text())
+  getTarget(project).addChild(
+    project.importSvg(await file.text(), { insert: false }) as Item
+  )
   project.commit('Import SVG')
 }
 
 // Both show the active artboard, unless another part of the project is asked
 // for:
 function getSVG(bounds = artboard.value) {
-  return project.exportSvg({ asString: true, bounds }) as string
+  return project.exportDocument({ asString: true, bounds }) as string
 }
 
 // With several artboards, files are named after the one that they show, too:

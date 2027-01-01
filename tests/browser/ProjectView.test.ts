@@ -27,7 +27,7 @@ describe('ProjectView', () => {
           storage: new BrowserStorage(`test-${Math.random()}`),
           file,
           onLoad: resolve,
-          hasTransformBox: !selectsPoints,
+          selectsItems: !selectsPoints,
           selectsPoints,
           style: 'width: 100%; height: 100%'
         })
@@ -559,7 +559,9 @@ describe('ProjectView', () => {
     press('g', { metaKey: true })
     // A group on its own is grouped already:
     expect(getEnabled()).toEqual(
-      selected.map(label => (label === 'Group' ? 'Ungroup' : label))
+      selected.flatMap(label =>
+        label === 'Group' ? ['Ungroup', 'Edit Contents'] : label
+      )
     )
     project.undo()
     expect(getEnabled()).toContain('Redo')
@@ -586,6 +588,72 @@ describe('ProjectView', () => {
     expect(a.parent).toBe(project.activeLayer)
     expect(b.parent).toBe(project.activeLayer)
     expect(project.history.undoLabel).toBe('Ungroup')
+  })
+
+  it('goes into groups with double-clicks, and out with Escape and the bar', async () => {
+    const project = await mount()
+    const canvas = root.querySelector('canvas')!
+    const doubleClick = async () => {
+      canvas.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))
+      await nextTick()
+    }
+    const getNames = () =>
+      [
+        ...root.querySelectorAll(
+          '.focus-bar > :is(button:not(.icon), span)'
+        )
+      ].map(element => element.textContent.trim())
+    const inner = new Group([Path.circle([50, 50], 10)])
+    const outer = new Group([inner])
+    outer.name = 'Tree'
+    outer.selected = true
+    project.commit('Draw')
+    // As the tool selects what is clicked:
+    await doubleClick()
+    expect(project.focusedGroup).toBe(outer)
+    inner.selected = true
+    project.commit('Select')
+    await doubleClick()
+    expect(getNames()).toEqual(['Layer', 'Tree', 'Group'])
+    press('Escape')
+    await nextTick()
+    expect(project.focusedGroup).toBe(outer)
+    expect(getNames()).toEqual(['Layer', 'Tree'])
+    project.deselectAll()
+    project.commit('Deselect')
+    await doubleClick()
+    expect(project.focusedGroup).toBe(null)
+    expect(getNames()).toEqual([])
+    await doubleClick()
+    root
+      .querySelector<HTMLElement>('.focus-bar button:not(.icon)')!
+      .click()
+    expect(project.focusedGroup).toBe(null)
+    expect(project.history.undoLabel).toBe('Draw')
+  })
+
+  it('opens a placed symbol with a double-click, in place of it', async () => {
+    const project = await mount()
+    const symbol = new SymbolDefinition(Path.circle([0, 0], 10), {
+      name: 'Leaf'
+    })
+    const placed = symbol.place([50, 50])
+    placed.scale(2)
+    placed.selected = true
+    project.commit('Draw')
+    root
+      .querySelector('canvas')!
+      .dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))
+    await nextTick()
+    const { group } = project.openSymbol!
+    expect(project.focusedGroup).toBe(group)
+    expect(group.bounds.width).toBeCloseTo(40, 3)
+    const current = root.querySelector('.focus-bar .current')!
+    expect(current.textContent.trim()).toBe('Leaf')
+    press('Escape')
+    await nextTick()
+    expect(project.openSymbol).toBe(null)
+    expect(project.selectedItems).toEqual([placed])
   })
 
   it('zooms with ⌘+, ⌘- and ⌘0 while keeping ⇧1, ⇧0, + and -', async () => {

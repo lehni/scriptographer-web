@@ -6,9 +6,9 @@ var mode, moved, clicked, marquee, origins, lastDelta
 
 function onMouseDown(event) {
   var hit = project.hitTest(event.point, { fill: true, stroke: true })
-  // The item at the top, below its layer:
+  // The item at the top, below its layer or the group being edited:
   var item = hit && hit.item
-  while (item && !(item.parent instanceof Layer)) {
+  while (item && !isTopItem(item)) {
     item = item.parent
   }
   moved = false
@@ -46,9 +46,7 @@ function onMouseDrag(event) {
   }
   if (mode === 'move') {
     if (!origins) {
-      origins = project.selectedItems.filter(function (item) {
-        return item.parent instanceof Layer
-      }).map(function (item) {
+      origins = project.selectedItems.filter(isTopItem).map(function (item) {
         return { item: item, position: item.position.clone(), copy: null }
       })
     }
@@ -91,10 +89,13 @@ function onMouseUp(event) {
     var area = marquee
     marquee.remove()
     marquee = null
-    // In every layer that can be changed, as clicks select there too:
-    project.layers.forEach(function (layer) {
-      if (layer.visible && !layer.locked) {
-        layer.children.forEach(function (item) {
+    // In every layer that can be changed, as clicks select there too, or in
+    // the group being edited:
+    var group = project.focusedGroup
+    var containers = group ? [group] : project.layers
+    containers.forEach(function (container) {
+      if (container.visible && !container.locked) {
+        container.children.forEach(function (item) {
           if (item.visible && !item.locked && touches(item, area)) {
             if (event.modifiers.shift && item.selected) {
               item.fullySelected = false
@@ -106,6 +107,11 @@ function onMouseUp(event) {
       }
     })
   }
+}
+
+function isTopItem(item) {
+  var group = project.focusedGroup
+  return group ? item.parent === group : item.parent instanceof Layer
 }
 
 function updateMove(modifiers) {

@@ -28,6 +28,7 @@
               picked: picked.has(row.item),
               hidden: isHidden(row.item),
               locked: isLocked(row.item),
+              outside: isOutside(row.item),
               [`drop-${dropAt}`]: row === dropRow
             }
           ]"
@@ -77,7 +78,7 @@
           <input
             v-if="renaming === row.item"
             class="name"
-            :value="getName(row.item)"
+            :value="getItemName(row.item)"
             @vue:mounted="({ el }: { el: HTMLInputElement }) => el.select()"
             @click.stop
             @keydown.enter="($event.target as HTMLInputElement).blur()"
@@ -90,7 +91,7 @@
             :class="{ given: row.item.name }"
             @dblclick.stop="renaming = row.item"
           >
-            {{ getName(row.item) }}
+            {{ getItemName(row.item) }}
           </span>
           <!-- What is selected on the artboard, in its layer's color. A click
           selects there, and dragged to another layer, it moves the item
@@ -128,17 +129,10 @@ import type { Project } from '../project/Project.ts'
 import Icon from './Icon.vue'
 import ItemPreview from './ItemPreview.vue'
 import type { Name } from './Icon.vue'
+import { getItemName } from './itemNames.ts'
 import { useProjectState } from './useProjectState.ts'
 
 const { project } = defineProps<{ project: Project }>()
-
-// What people call the kinds of items:
-const names: Record<string, string> = {
-  PointText: 'Text',
-  CompoundPath: 'Compound Path',
-  Raster: 'Image',
-  SymbolItem: 'Symbol'
-}
 
 // A row of an item, or of how many more items its container holds:
 type Row = {
@@ -182,15 +176,22 @@ const rows = computed(() => {
       (item instanceof Layer || item instanceof Group) &&
       item.children!.length > 0
     )
-    const isOpen = canOpen && (open.get(item.id) ?? item instanceof Layer)
+    // The group being edited shows its items too, as do those around it:
+    const isOpen = (
+      canOpen &&
+      (open.get(item.id) ?? (item instanceof Layer || isAroundActive(item)))
+    )
     rows.push({ item, depth, canOpen, isOpen })
     if (isOpen) {
-      const { children } = item
-      for (const child of [...children!].reverse().slice(0, maxItems)) {
+      // The art of the open symbol shows in place of that:
+      const children = item.children!.filter(
+        child => child !== project.openSymbol?.placed
+      )
+      for (const child of children.toReversed().slice(0, maxItems)) {
         add(child, depth + 1)
       }
-      if (children!.length > maxItems) {
-        rows.push({ item, depth: depth + 1, more: children!.length - maxItems })
+      if (children.length > maxItems) {
+        rows.push({ item, depth: depth + 1, more: children.length - maxItems })
       }
     }
   }
@@ -246,10 +247,6 @@ function remove() {
 }
 
 defineExpose({ canDelete, remove })
-
-function getName(item: Item) {
-  return item.name || names[item.className] || item.className
-}
 
 function getIcon(item: Item): Name {
   return (
@@ -358,6 +355,26 @@ function onDragSelection(item: Item, event: DragEvent) {
   isSelectionDragged = true
 }
 
+function isAroundActive(item: Item) {
+  const { focusedGroup } = project
+  return (
+    !!focusedGroup && (
+      item === focusedGroup ||
+      focusedGroup.isDescendant(item)
+    )
+  )
+}
+
+// What can't be edited while a group is, which the artboard dims as well:
+function isOutside(item: Item) {
+  const { focusedGroup } = project
+  return (
+    !!focusedGroup &&
+    !isAroundActive(item) &&
+    !item.isDescendant(focusedGroup)
+  )
+}
+
 // Items are hidden or locked by their layers and groups as well:
 function isHidden(item: Item): boolean {
   return !item.visible || !!item.parent && isHidden(item.parent)
@@ -371,8 +388,13 @@ function rename(item: Item, event: Event) {
   if (renaming.value === item) {
     renaming.value = null
     const name = (event.target as HTMLInputElement).value.trim()
-    if (name !== getName(item)) {
-      item.name = name || null
+    if (name !== getItemName(item)) {
+      const { openSymbol, library } = project
+      if (openSymbol?.group === item) {
+        library.rename(openSymbol.symbol.key!, name)
+      } else {
+        item.name = name || null
+      }
       project.commit('Rename')
     }
   }
@@ -579,7 +601,7 @@ li:hover .selection:not(:disabled),
   white-space: nowrap;
 }
 
-li:is(.hidden, .locked) > :is(.item-preview, .name) {
+li:is(.hidden, .locked, .outside) > :is(.item-preview, .name) {
   opacity: 0.5;
 }
 

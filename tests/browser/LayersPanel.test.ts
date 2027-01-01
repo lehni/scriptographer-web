@@ -2,7 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { userEvent } from 'vitest/browser'
 import { createApp, h, nextTick } from 'vue'
 import type { App } from 'vue'
-import { Group, Layer, Path } from 'paper/hosted'
+import { Group, Layer, Path, SymbolDefinition } from 'paper/hosted'
+import { enter } from '../../src/project/focus.ts'
 import { Project } from '../../src/project/Project.ts'
 import { scope } from '../../src/scope.ts'
 import LayersPanel from '../../src/ui/LayersPanel.vue'
@@ -461,6 +462,56 @@ describe('LayersPanel', () => {
       true
     ])
     expect(getOpacities().every(opacity => opacity < 1)).toBe(true)
+  })
+
+  it('opens the focused group, and dims what is outside of it', async () => {
+    scope.activate()
+    const project = new Project(document.createElement('canvas'))
+    const outside = Path.circle([10, 10], 5)
+    const group = new Group([Path.circle([30, 10], 5)])
+    project.commit('Draw')
+    app = createApp(() => h(LayersPanel, { project }))
+    app.mount(root)
+    enter(project, group)
+    await nextTick()
+    const rows = [...root.querySelectorAll('li')]
+    expect(rows.map(row => row.classList.contains('outside'))).toEqual([
+      false,
+      false,
+      false,
+      true
+    ])
+    rows.at(-1)!.querySelector<HTMLElement>('.selection')!.click()
+    expect(outside.selected).toBe(true)
+  })
+
+  it('shows the art of the open symbol in place of it, and renames it', async () => {
+    scope.activate()
+    const project = new Project(document.createElement('canvas'))
+    const symbol = new SymbolDefinition(Path.circle([0, 0], 10), {
+      name: 'Leaf'
+    })
+    const placed = symbol.place([50, 50])
+    project.commit('Draw')
+    app = createApp(() => h(LayersPanel, { project }))
+    app.mount(root)
+    enter(project, placed)
+    await nextTick()
+    const getNames = () =>
+      [...root.querySelectorAll('li .name')].map(name =>
+        name.textContent!.trim()
+      )
+    expect(getNames()).toEqual(['Layer', 'Leaf', 'Path'])
+    const name = root.querySelectorAll('li .name')[1]
+    name.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))
+    await nextTick()
+    const input = root.querySelector<HTMLInputElement>('li input.name')!
+    input.value = 'Blossom'
+    input.dispatchEvent(new FocusEvent('blur'))
+    await nextTick()
+    expect(symbol.name).toBe('Blossom')
+    expect(getNames()).toEqual(['Layer', 'Blossom', 'Path'])
+    expect(project.openSymbol).not.toBe(null)
   })
 
   it('tells given names from those of the kinds of items', () => {

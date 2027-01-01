@@ -182,6 +182,24 @@ describe('Select.js', () => {
     expect(first.children!.length + second.children!.length).toBe(3)
   })
 
+  it('picks, moves and frames only what is in the focused group', () => {
+    const inner = new Group([b])
+    const group = new Group([a, inner])
+    const outside = Path.rectangle([80, 0], [20, 20])
+    project.focusedGroup = group
+    click([50, 10])
+    expect(project.selectedItems).toEqual([inner])
+    click([90, 10])
+    expect(project.selectedItems).toEqual([])
+    drag([10, 10], [10, 60])
+    expect([a, inner, outside].map(({ position }) => position.y)).toEqual([
+      60, 10, 10
+    ])
+    drag([-5, -5], [120, 90])
+    expect(project.selectedItems).toEqual([a, inner])
+    expect(group.children).toEqual([a, inner])
+  })
+
   it('marquee checks actual item geometry rather than bounding boxes', () => {
     const diagonal = Path.line([0, 100], [100, 200])
     const grouped = new Group([

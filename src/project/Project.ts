@@ -13,6 +13,7 @@ import type { Artboard } from './artboards.ts'
 import { History, Step, isSameList } from './history.ts'
 import type { Owner } from './history.ts'
 import { Library } from './library.ts'
+import type { OpenSymbol } from './OpenSymbol.ts'
 import type { DefinitionType, Entry, ProjectChange } from './library.ts'
 import { styleKeys } from './style.ts'
 import type { PaintKey } from './style.ts'
@@ -56,6 +57,7 @@ export class Project extends PaperProject {
   // does, no unit of work ends: all becomes the step of the first commit()
   // after it.
   isHeld = false
+  #openSymbol: OpenSymbol | null = null
 
   constructor(...args: ConstructorParameters<typeof PaperProject>) {
     super(...args)
@@ -71,6 +73,45 @@ export class Project extends PaperProject {
     this.addLayer(new Layer({ insert: false }))
     this.colorLayers()
     this.adopt()
+  }
+
+  // The symbol that is being edited, whose group isn't part of the document:
+  get openSymbol() {
+    return this.#openSymbol
+  }
+
+  // Focuses the group, which is or is inside that of the symbol if it has to
+  // stay open. Neither is a change of the document.
+  enterGroup(group: Group | null, openSymbol: OpenSymbol | null = null) {
+    this.#change(() => {
+      if (openSymbol !== this.#openSymbol) {
+        this.#openSymbol?.close()
+        this.#openSymbol = openSymbol
+        openSymbol?.open()
+      }
+      this.focusedGroup = group
+    })
+  }
+
+  // Exports the document, in which the open symbol is as it is placed.
+  exportDocument(options?: Parameters<PaperProject['exportSvg']>[0]) {
+    const open = this.#openSymbol
+    const { focusedGroup } = this
+    let svg!: ReturnType<PaperProject['exportSvg']>
+    this.#change(() => {
+      open?.group.remove()
+      svg = this.exportSvg(options)
+      open?.show()
+      this.focusedGroup = focusedGroup
+    })
+    return svg
+  }
+
+  // Changes what isn't part of the document, which is no content for a step.
+  #change(callback: () => void) {
+    this.#hasPendingContent ||= takeContentChange(this)
+    callback()
+    takeContentChange(this)
   }
 
   // The committed content of an item and children of an owner, or null for
@@ -122,16 +163,30 @@ export class Project extends PaperProject {
     this.colorLayers()
     // The changed items, with all that the inserted ones hold, which the
     // changes don't list:
+    const open = this.#openSymbol
     const items = new Set<Item>()
     const add = (item: Item, isDeep: boolean) => {
-      items.add(item)
-      if (isDeep && item instanceof Group) {
-        for (const child of item.children!) {
-          add(child, true)
+      if (!open?.holds(item)) {
+        items.add(item)
+        if (isDeep && item instanceof Group) {
+          for (const child of item.children!) {
+            add(child, true)
+          }
         }
       }
     }
     const changes = this.#pending.concat(this.takeChanges()!)
+    const isInSymbol = (
+      !!open && changes.some(
+        ({ item }) => item && open.holds(item)
+      )
+    )
+    const isContentChange = takeContentChange(this) || this.#hasPendingContent
+    if (isInSymbol) {
+      // Changes the symbol in place of the items, which makes a step by itself:
+      this.#change(() => open.write())
+      changes.push(...this.takeChanges()!)
+    }
     // Before the items are exported, which refer to them by their keys:
     this.library.take(changes)
     for (const { item, flags } of changes) {
@@ -143,7 +198,6 @@ export class Project extends PaperProject {
         }
       }
     }
-    const isContentChange = takeContentChange(this) || this.#hasPendingContent
     this.#pending = []
     this.#hasPendingContent = false
     const step = new Step(label)
@@ -198,7 +252,7 @@ export class Project extends PaperProject {
         }
       }
     }
-    if (!step.isEmpty) {
+    if (!step.isEmpty || isInSymbol) {
       // The selection's style becomes the one of new items, except for that of
       // symbols, whose content has its own:
       const [selected] = this.selectedItems
@@ -234,6 +288,11 @@ export class Project extends PaperProject {
       // its commit:
       const pending = this.takeChanges()!
       this.#hasPendingContent ||= takeContentChange(this)
+      // Out of the way of the items' places. Without it, the group in it that is
+      // active would be left:
+      const open = this.#openSymbol
+      const focusedPath = open ? getPath(open.group, this.focusedGroup) : []
+      open?.group.remove()
       // Before the items that refer to them:
       if (step.definitions) {
         // The library learns what they are at now, to bring them back from it.
@@ -264,6 +323,16 @@ export class Project extends PaperProject {
       // As with the definitions:
       if (step.artboards) {
         this.sheets.list = this.#artboards = step.artboards[side]
+      }
+      if (open?.isValid) {
+        const getEntry = (list?: readonly Entry[]) =>
+          list?.find(({ key }) => key === open.symbol.key)
+        const { before, after } = step.definitions ?? {}
+        if (getEntry(before) !== getEntry(after)) {
+          open.read()
+        }
+        open.show()
+        this.focusedGroup = getGroup(open.group, focusedPath)
       }
       this.#dropChanges()
       // Except in the items that the step took out of the document:
@@ -327,8 +396,8 @@ export class Project extends PaperProject {
 
   #setList(step: Step, owner: Owner, children: readonly Item[]) {
     const list = this.#lists.get(owner) ?? []
-    if (!isSameList(list, children)) {
-      const after = [...children]
+    const after = children.filter(child => child !== this.#openSymbol?.group)
+    if (!isSameList(list, after)) {
       step.setList(owner, list, after)
       this.#lists.set(owner, after)
     }
@@ -360,6 +429,19 @@ function takeContentChange(project: PaperProject) {
 function getDocumentItem(item: Item): Item {
   const { parent } = item
   return parent && !(parent instanceof Group) ? getDocumentItem(parent) : item
+}
+
+// Where the item is in the group, as the index on each level:
+function getPath(group: Group, item: Item | null): number[] {
+  return item && item !== group
+    ? [...getPath(group, item.parent), item.index!]
+    : []
+}
+
+// Returns the group at the path, or the last one on the way to it.
+function getGroup(group: Group, [index, ...path]: number[]): Group {
+  const child = group.children![index]
+  return child instanceof Group ? getGroup(child, path) : group
 }
 
 // Brings the item to the given place among the children of an owner, unless

@@ -1,7 +1,7 @@
 import { CompoundPath, Group, SymbolDefinition, SymbolItem } from 'paper/hosted'
 import type { Item, Point } from 'paper/hosted'
 import { scope } from '../scope.ts'
-import { getSelection } from './edit.ts'
+import { getSelection, getTarget } from './edit.ts'
 import type { Project } from './Project.ts'
 import { styleKeys } from './style.ts'
 
@@ -32,13 +32,14 @@ export function createSymbol(project: Project) {
 }
 
 // Whether the selection can become the content of the symbol, which can't
-// hold itself, also not through others.
+// hold itself, also not through others, nor be replaced while it is edited.
 export function canRedefine(project: Project, { key }: SymbolDefinition) {
   const items = getArt(project)
+  const isOpen = project.openSymbol?.symbol.key === key
   const used = project.library.getUsed(
     items.map(item => item.exportJson()).join()
   )
-  return items.length > 0 && !used.some(entry => entry.key === key)
+  return items.length > 0 && !isOpen && !used.some(entry => entry.key === key)
 }
 
 // Gives the symbol the selection as its content, in the middle of what it held
@@ -63,7 +64,7 @@ export function placeSymbol(
 ) {
   scope.activate()
   const item = createPlacement(symbol, point)
-  project.activeLayer.addChild(item)
+  getTarget(project).addChild(item)
   project.deselectAll()
   item.selected = true
   project.commit('Place Symbol')

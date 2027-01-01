@@ -6,24 +6,31 @@ import type { Project } from './Project.ts'
 // The editing commands of the shell, as a drawing app's host gives them to
 // all tools: each works on the selection and is a step of its own.
 
+// Where new items go, unless they have a place:
+export function getTarget({ focusedGroup, activeLayer }: Project) {
+  return focusedGroup ?? activeLayer
+}
+
 // Selects all items, with `points` also the points and handles of all paths,
 // inside groups too, as the white arrow works on them.
 export function selectAll(project: Project, { points = false } = {}) {
+  const { focusedGroup } = project
   const select = (item: Item) => {
     if (item.visible && !item.locked) {
-      const isLayer = item instanceof Layer
+      const isContainer = item instanceof Layer || item === focusedGroup
       if (points && item instanceof Path) {
         item.fullySelected = true
-      } else if (!isLayer) {
+      } else if (!isContainer) {
         // Groups stay selected as a whole, for the commands to keep them:
         item.selected = true
       }
-      if (isLayer || points) {
+      if (isContainer || points) {
         item.children?.forEach(select)
       }
     }
   }
-  project.layers.forEach(select)
+  const containers = focusedGroup ? [focusedGroup] : project.layers
+  containers.forEach(select)
   project.commit('Select All')
 }
 
@@ -168,7 +175,7 @@ export function showAll(project: Project) {
 }
 
 function getItemsWith(project: Project, state: 'hidden' | 'locked') {
-  return project.getItems({
+  return (project.focusedGroup ?? project).getItems({
     match: (item: Item) => (
       !(item instanceof Layer) &&
       (state === 'locked' ? item.locked : !item.visible)
@@ -176,7 +183,7 @@ function getItemsWith(project: Project, state: 'hidden' | 'locked') {
   })
 }
 
-function isEditable(item: Item): boolean {
+export function isEditable(item: Item): boolean {
   return (
     item.visible &&
     !item.locked &&
@@ -184,8 +191,8 @@ function isEditable(item: Item): boolean {
   )
 }
 
-// Selects the item at the point, whole and below its layer, unless that or
-// what it is in is selected already:
+// Selects the item at the point, whole and below its layer or the active
+// group, unless that or what it is in is selected already:
 export function selectAt(project: Project, point: Point) {
   const hit = project.hitTest(point, { fill: true, stroke: true })?.item
   const isSelected = getSelection(project).some(
@@ -193,7 +200,10 @@ export function selectAt(project: Project, point: Point) {
   )
   if (hit && !isSelected) {
     let item = hit
-    while (!(item.parent instanceof Layer)) {
+    while (
+      item.parent !== project.focusedGroup &&
+      !(item.parent instanceof Layer)
+    ) {
       item = item.parent!
     }
     project.deselectAll()
@@ -257,7 +267,7 @@ export function copy(project: Project) {
     : null
 }
 
-// Adds what SVG holds to the active layer, selected:
+// Adds what SVG holds to the focused group or layer, selected:
 export function paste(project: Project, svg: string) {
   scope.activate()
   // An <svg> comes as a group, whose children we take:
@@ -265,7 +275,7 @@ export function paste(project: Project, svg: string) {
   const items =
     imported instanceof Group ? imported.removeChildren()! : [imported]
   project.deselectAll()
-  project.activeLayer.addChildren(items)
+  getTarget(project).addChildren(items)
   for (const item of items) {
     item.selected = true
   }

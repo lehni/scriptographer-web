@@ -2,7 +2,7 @@ import { Group } from 'paper/hosted'
 import type { Item } from 'paper/hosted'
 import { scope } from '../scope.ts'
 import { checkFile } from './checkFile.ts'
-import { getSelection } from './edit.ts'
+import { getSelection, getTarget } from './edit.ts'
 import {
   fileVersion,
   getEntries,
@@ -30,7 +30,7 @@ export function copyItems(project: Project) {
   }]]]}`
 }
 
-// Adds the items to the active layer, selected, and the definitions that the
+// Adds the items to the focused group or layer, selected, and the definitions that the
 // project doesn't have yet. Throws an error for what isn't from a project, as
 // other pages can write to the clipboard too.
 export function pasteItems(project: Project, json: string) {
@@ -40,7 +40,7 @@ export function pasteItems(project: Project, json: string) {
   project.library.add(getEntries(file))
   project.deselectAll()
   const [[, nodes]] = file.layers
-  for (const item of loadNodes(project, nodes, project.activeLayer)) {
+  for (const item of loadNodes(project, nodes, getTarget(project))) {
     // What was selected inside of it was copied too:
     item.fullySelected = false
     item.selected = true

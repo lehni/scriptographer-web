@@ -37,6 +37,7 @@
     <p v-else class="empty">Select art and press + to make a symbol of it.</p>
     <ContextMenu v-if="menu" :x="menu.x" :y="menu.y" @close="menu = null">
       <template v-if="menu.symbol">
+        <button @click="enterSymbol(project, menu.symbol)">Edit Symbol</button>
         <button @click="place(menu.symbol)">Place</button>
         <button
           title="Replace its content with the selection"
@@ -64,6 +65,7 @@
 <script setup lang="ts">
 import { computed, shallowRef } from 'vue'
 import type { SymbolDefinition } from 'paper/hosted'
+import { enterSymbol } from '../project/focus.ts'
 import type { Project } from '../project/Project.ts'
 import {
   canRedefine,
