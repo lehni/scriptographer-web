@@ -217,11 +217,16 @@ export function nudge(project: Project, delta: [number, number]) {
 
 // The selection as SVG, for the clipboard and other apps, or null. Items with
 // definitions export as an <svg> holding them, which we unwrap, with ids of
-// their own, so that the definitions of several items don't collide:
+// their own, so that the definitions of several items don't collide. Symbols
+// link to theirs, which has a namespace of its own:
 export function copy(project: Project) {
   const items = getSelection(project)
+  const namespaces = (
+    'xmlns="http://www.w3.org/2000/svg" ' +
+    'xmlns:xlink="http://www.w3.org/1999/xlink"'
+  )
   return items.length
-    ? `<svg xmlns="http://www.w3.org/2000/svg">${
+    ? `<svg ${namespaces}>${
         items
           .map((item, index) => {
             const node = item.exportSvg({

@@ -117,6 +117,32 @@ export class Library {
     this.#list.value = [...this.list, { key, content }]
   }
 
+  // Adds definitions of another project. Of those that are here already, this
+  // project's stay.
+  add(entries: Entry[]) {
+    const keys = new Set(this.list.map(({ key }) => key))
+    const added = entries.filter(({ key }) => !keys.has(key))
+    if (added.length) {
+      this.list = [...this.list, ...added]
+    }
+  }
+
+  // The definitions that the given content uses, also through others, in their
+  // order in the list.
+  getUsed(content: string) {
+    const used = new Set<string>()
+    const use = (content: string) => {
+      for (const key of getReferences(content)) {
+        if (!used.has(key)) {
+          used.add(key)
+          use(this.#contents.get(key) ?? '')
+        }
+      }
+    }
+    use(content)
+    return this.list.filter(({ key }) => used.has(key))
+  }
+
   // Brings back the definitions that the given content refers to and that left
   // the list, as when a script goes on with one whose making was undone.
   bringBack(content: string) {

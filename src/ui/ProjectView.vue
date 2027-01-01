@@ -93,6 +93,11 @@ import {
 import { Group, Matrix, Rectangle } from 'paper/hosted'
 import { Artboards, maxSide } from '../project/artboards.ts'
 import {
+  clipboardType,
+  copyItems,
+  pasteItems
+} from '../project/clipboard.ts'
+import {
   arrange,
   canGroup,
   copy,
@@ -482,7 +487,7 @@ useEventListener(window, 'keydown', (event: KeyboardEvent) => {
   }
 })
 
-// The clipboard holds the selection as SVG, also for other apps:
+// The clipboard holds the selection as it is, and as SVG for other apps:
 useEventListener(document, 'copy', (event: ClipboardEvent) => onCopy(event))
 useEventListener(document, 'cut', (event: ClipboardEvent) => {
   if (onCopy(event)) {
@@ -490,10 +495,19 @@ useEventListener(document, 'cut', (event: ClipboardEvent) => {
   }
 })
 useEventListener(document, 'paste', (event: ClipboardEvent) => {
+  const items = event.clipboardData!.getData(clipboardType)
   const text = event.clipboardData!.getData('text/plain')
-  if (!isEditing(event.target) && /^\s*<svg[\s>]/.test(text)) {
+  const isSVG = /^\s*<svg[\s>]/.test(text)
+  if (!isEditing(event.target) && (items || isSVG)) {
     event.preventDefault()
-    paste(project, text)
+    try {
+      pasteItems(project, items)
+    } catch {
+      // From another app, or a tab with a newer version of this one:
+      if (isSVG) {
+        paste(project, text)
+      }
+    }
   }
 })
 
@@ -508,6 +522,7 @@ function onCopy(event: ClipboardEvent) {
     event.preventDefault()
     event.clipboardData!.setData('text/plain', svg)
     event.clipboardData!.setData('image/svg+xml', svg)
+    event.clipboardData!.setData(clipboardType, copyItems(project))
   }
   return !!svg
 }

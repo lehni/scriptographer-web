@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { createApp, h, nextTick, shallowRef } from 'vue'
 import type { App } from 'vue'
-import { Group, Path, Rectangle } from 'paper/hosted'
+import { Group, Path, Rectangle, SymbolDefinition } from 'paper/hosted'
+import type { SymbolItem } from 'paper/hosted'
+import { clipboardType } from '../../src/project/clipboard.ts'
 import { serializeProject } from '../../src/project/file.ts'
 import type { Project } from '../../src/project/Project.ts'
 import { BrowserStorage } from '../../src/storage/BrowserStorage.ts'
@@ -64,6 +66,42 @@ describe('ProjectView', () => {
     press('ArrowDown', { shiftKey: true })
     expect(path.bounds.point.toString()).toBe('{ x: 1, y: 10 }')
     expect(project.history.undoLabel).toBe('Move')
+  })
+
+  it('copies and pastes symbols as symbols, and as SVG', async () => {
+    const project = await mount()
+    const definition = new SymbolDefinition(Path.circle([0, 0], 10))
+    definition.place([50, 50]).selected = true
+    project.commit('Draw')
+    const copied = new DataTransfer()
+    const dispatch = (type: string, clipboardData: DataTransfer) =>
+      document.body.dispatchEvent(
+        new ClipboardEvent(type, {
+          clipboardData,
+          bubbles: true,
+          cancelable: true
+        })
+      )
+    dispatch('copy', copied)
+    dispatch('paste', copied)
+    const [layer] = project.layers
+    expect(layer.children!.length).toBe(2)
+    expect((layer.lastChild as SymbolItem).definition).toBe(definition)
+    // What can't be read, as from a newer version, comes as SVG:
+    const newer = new DataTransfer()
+    newer.setData('text/plain', copied.getData('text/plain'))
+    newer.setData(clipboardType, '{"version":1000}')
+    dispatch('paste', newer)
+    expect(layer.children!.length).toBe(3)
+    const [width, pastedWidth] = [layer.firstChild!, layer.lastChild!].map(
+      item => item.bounds.width
+    )
+    expect(pastedWidth).toBeCloseTo(width, 3)
+    // Without that, all stays as it is:
+    newer.setData('text/plain', 'Text')
+    dispatch('paste', newer)
+    expect(layer.children!.length).toBe(3)
+    expect(layer.lastChild!.selected).toBe(true)
   })
 
   it('shows the task bar below the box, also when it is turned', async () => {
