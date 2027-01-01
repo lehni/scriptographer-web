@@ -70,6 +70,10 @@ export class Library {
     return this.#contents.get(key) ?? null
   }
 
+  has(key: string) {
+    return this.list.some(entry => entry.key === key)
+  }
+
   getKeys(type: DefinitionType) {
     return this.list
       .map(({ key }) => key)
@@ -88,7 +92,9 @@ export class Library {
     // The new ones first, for the others to refer to them by their keys:
     for (const definition of new Set([...added, ...definitions])) {
       const content = getContent(definition)
-      this.bringBack(content)
+      if (definition.key == null || this.has(definition.key)) {
+        this.bringBack(content)
+      }
       if (definition.key == null) {
         // The content starts with the type:
         const equal = isUniting
@@ -115,6 +121,11 @@ export class Library {
   #append(key: string, content: string) {
     this.#contents.set(key, content)
     this.#list.value = [...this.list, { key, content }]
+  }
+
+  // Adds a new definition, also if nothing uses it yet:
+  create(definition: Definition) {
+    this.take([{ definition } as ProjectChange])
   }
 
   // Adds definitions of another project. Of those that are here already, this
@@ -161,12 +172,30 @@ export class Library {
     return this.list.filter(({ key }) => used.has(key))
   }
 
-  // The keys of the definitions that no item uses, also not through others.
-  getUnused(type: DefinitionType) {
+  // Whether an item or another definition uses it, which may be unused itself.
+  isUsed(key: string) {
+    return [
+      this.#project.exportJson(),
+      ...this.list.map(entry => (entry.key === key ? '' : entry.content))
+    ].some(content => getReferences(content).includes(key))
+  }
+
+  // The keys of the definitions of these types that no item uses and none of
+  // another type, also not through others.
+  getUnused(...types: DefinitionType[]) {
+    const isOfTypes = ({ key }: Entry) => types.includes(getType(key)!)
+    const users = this.list.filter(entry => !isOfTypes(entry))
     const used = new Set(
-      this.getUsed(this.#project.exportJson()).map(({ key }) => key)
+      this.getUsed(
+        [
+          this.#project.exportJson(),
+          ...users.map(({ content }) => content)
+        ].join()
+      )
     )
-    return this.getKeys(type).filter(key => !used.has(key))
+    return this.list
+      .filter(entry => isOfTypes(entry) && !used.has(entry))
+      .map(({ key }) => key)
   }
 
   // Brings back the definitions that the given content refers to and that left
@@ -174,7 +203,7 @@ export class Library {
   bringBack(content: string) {
     for (const key of getReferences(content)) {
       const known = this.#contents.get(key)
-      if (known && !this.list.some(entry => entry.key === key)) {
+      if (known && !this.has(key)) {
         this.bringBack(known)
         this.#append(key, known)
       }

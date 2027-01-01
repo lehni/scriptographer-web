@@ -148,11 +148,9 @@
           </label>
           <input
             class="hex"
-            :value="
-              style[paint.key] === mixed
-                ? ''
-                : toHex(style[paint.key]).slice(1).toUpperCase()
-            "
+            :class="{ named: getLinkedPaint(style[paint.key]) }"
+            :title="`${paint.label} color`"
+            :value="getPaintText(style[paint.key])"
             :placeholder="style[paint.key] === mixed ? '—' : ''"
             @change="setHex(paint.key, $event, paint.label)"
           />
@@ -172,6 +170,31 @@
               "
             />
           </template>
+        </div>
+        <!-- Of a swatch: typing another color unlinks it too. -->
+        <div v-if="getSwatch(paint.key)" class="row link">
+          <label v-if="getSwatch(paint.key)!.color" class="field">
+            <span>%</span>
+            <input
+              type="number"
+              min="0"
+              max="100"
+              title="Tint"
+              :value="getTint(paint.key)"
+              @change="
+                onNumber($event, getTint(paint.key), v =>
+                  setTint(paint.key, Math.min(Math.max(v, 0), 100) / 100)
+                )
+              "
+            />
+          </label>
+          <button
+            class="unlink"
+            title="Keep the color, but not the link to its swatch"
+            @click="unlinkPaint(project, paint.key)"
+          >
+            Unlink
+          </button>
         </div>
         <div v-if="paint.key === 'strokeColor'" class="fields stroke-options">
           <div class="label">Cap</div>
@@ -246,8 +269,8 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import { SymbolItem } from 'paper/hosted'
-import type { Color, Item } from 'paper/hosted'
+import { Color, SymbolItem } from 'paper/hosted'
+import type { Item } from 'paper/hosted'
 import { getPreset, maxSide, presets } from '../project/artboards.ts'
 import type { Artboard } from '../project/artboards.ts'
 import { getSelection } from '../project/edit.ts'
@@ -260,13 +283,20 @@ import {
   mixed,
   styleKeys
 } from '../project/style.ts'
-import type { StyleKey } from '../project/style.ts'
+import type { PaintKey, StyleKey } from '../project/style.ts'
+import {
+  getLinkedPaint,
+  getPaintName,
+  unlinkPaint
+} from '../project/swatches.ts'
 import {
   breakLinks,
   getSelectedSymbols,
   swapSymbols
 } from '../project/symbols.ts'
+import { getText } from './dom.ts'
 import Icon from './Icon.vue'
+import { parseHex } from './paints.ts'
 import { useProjectState } from './useProjectState.ts'
 
 const { project } = defineProps<{ project: Project }>()
@@ -458,18 +488,35 @@ function set(key: keyof Item, value: unknown, label: string) {
   commitStyle(project, label)
 }
 
-function setHex(key: 'fillColor' | 'strokeColor', event: Event, label: string) {
-  const input = event.target as HTMLInputElement
-  const raw = input.value.trim().replace(/^#/, '')
-  if (/^([0-9a-f]{3}|[0-9a-f]{6})$/i.test(raw)) {
-    set(key, `#${raw}`, label)
+function setHex(key: PaintKey, event: Event, label: string) {
+  const color = parseHex(getText(event))
+  if (color) {
+    set(key, color, label)
   }
-  const color = style.value[key]
-  input.value = color === mixed ? '' : toHex(color).slice(1).toUpperCase()
+  ;(event.target as HTMLInputElement).value = getPaintText(style.value[key])
 }
 
-function getText(event: Event) {
-  return (event.target as HTMLInputElement).value
+// The name of a swatch or pattern, or the code of a color:
+function getPaintText(color: Color | null | symbol) {
+  const paint = getLinkedPaint(color)
+  return paint
+    ? getPaintName(paint)
+    : color === mixed
+      ? ''
+      : toHex(color).slice(1).toUpperCase()
+}
+
+function getSwatch(key: PaintKey) {
+  const color = style.value[key]
+  return color && color !== mixed ? color.swatch : null
+}
+
+function getTint(key: PaintKey) {
+  return Math.round((style.value[key] as Color).tint * 100)
+}
+
+function setTint(key: PaintKey, tint: number) {
+  set(key, new Color({ swatch: getSwatch(key)!, tint }), 'Tint')
 }
 
 function onNumber(
@@ -591,8 +638,24 @@ function onNumber(
 .hex {
   flex: 1;
   min-width: 0;
+}
+
+.hex:not(.named) {
   font-family: var(--mono);
   font-size: 11px;
+}
+
+.link {
+  margin-top: 6px;
+}
+
+.link .field {
+  width: 64px;
+}
+
+.unlink {
+  height: 26px;
+  background: var(--control);
 }
 
 .width {

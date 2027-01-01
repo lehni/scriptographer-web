@@ -33,7 +33,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
 import { onKeyStroke } from '@vueuse/core'
 import { Color, Group } from 'paper/hosted'
 import type { Item, Style } from 'paper/hosted'
@@ -46,15 +46,13 @@ import {
   mixed
 } from '../project/style.ts'
 import { isEditing } from './dom.ts'
+import { getBackground } from './paints.ts'
 import { useProjectState } from './useProjectState.ts'
 
 const { project } = defineProps<{ project: Project }>()
 
-const checkerboard =
-  'repeating-conic-gradient(var(--control) 0 25%, white 0 50%) 0 0 / 6px 6px'
-
 const version = useProjectState(project)
-const active = ref<'fillColor' | 'strokeColor'>('fillColor')
+const active = project.paintKey
 
 const hasSelection = computed(() => {
   version.value
@@ -140,27 +138,10 @@ function show(color: Color | null | typeof mixed) {
   } else if (!color) {
     return { isMixed: false, isNone: true, background: '', text: '' }
   } else {
-    const { gradient } = color
-    let paint: string
-    if (gradient) {
-      const list = gradient.stops
-        .map(stop =>
-          stop.offset != null
-            ? `${stop.color.toCss()} ${Math.round(stop.offset * 100)}%`
-            : stop.color.toCss()
-        )
-        .join(', ')
-      paint = gradient.radial
-        ? `radial-gradient(circle, ${list})`
-        : `linear-gradient(90deg, ${list})`
-    } else {
-      const css = color.toCss()
-      paint = `linear-gradient(${css}, ${css})`
-    }
     return {
       isMixed: false,
       isNone: false,
-      background: `${paint}, ${checkerboard}`,
+      background: getBackground(color),
       text: ''
     }
   }

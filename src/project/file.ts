@@ -65,6 +65,10 @@ export function loadProject(project: Project, bytes: Uint8Array) {
   const isUnited = project.library.take(project.takeChanges()!, {
     isUniting: true
   })
+  // Definitions load once something asks for them. The ones that no item uses
+  // need to be there too, as they use swatches that may be deleted:
+  void project.definitions.symbols
+  void project.definitions.patterns
   project.adopt(contents)
   if (isUnited) {
     loadProject(project, serializeProject(project))

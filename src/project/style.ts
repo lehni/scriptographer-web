@@ -15,6 +15,7 @@ export const styleKeys = [
 ] as const
 
 export type StyleKey = (typeof styleKeys)[number]
+export type PaintKey = 'fillColor' | 'strokeColor'
 
 // The value that all the given ones share, or `mixed`:
 export function getShared<T>(values: T[]): T | typeof mixed {

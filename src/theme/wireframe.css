@@ -411,7 +411,7 @@ split in two tones in place of a question mark. */
   color: transparent;
 }
 
-#app .group .hex,
+#app .group .hex:not(.named),
 #app .group .width {
   font-family: var(--mono);
   font-size: 11.5px;

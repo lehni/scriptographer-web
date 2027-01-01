@@ -1,3 +1,4 @@
+import { shallowRef } from 'vue'
 import {
   ChangeFlag,
   Group,
@@ -14,6 +15,7 @@ import type { Owner } from './history.ts'
 import { Library } from './library.ts'
 import type { DefinitionType, Entry, ProjectChange } from './library.ts'
 import { styleKeys } from './style.ts'
+import type { PaintKey } from './style.ts'
 
 // The colors in which layers show their selection, starting with Paper.js's
 // own:
@@ -40,6 +42,8 @@ export class Project extends PaperProject {
   // Nor `definitions`, where Paper.js lists them for scripts:
   library = new Library(this)
   history = new History()
+  // The paint in front, which swatches and the color keys work on:
+  paintKey = shallowRef<PaintKey>('fillColor')
   // The committed state, for the items that the document holds or held:
   #contents = new WeakMap<Item, string>()
   #lists = new WeakMap<Owner, readonly Item[]>()
@@ -177,6 +181,7 @@ export class Project extends PaperProject {
     if (this.#definitions !== definitions) {
       step.definitions = { before: this.#definitions, after: definitions }
       this.#definitions = definitions
+      this.#cleanStyle()
     }
     const isStep = (
       !step.isEmpty &&
@@ -236,6 +241,7 @@ export class Project extends PaperProject {
         // items:
         this.library.take(pending)
         this.library.list = this.#definitions = step.definitions[side]
+        this.#cleanStyle()
       }
       // All leave before any enters, so that items can swap their places:
       const other = side === 'before' ? 'after' : 'before'
@@ -268,6 +274,25 @@ export class Project extends PaperProject {
       this.emit('commit')
     }
     return !!step
+  }
+
+  // Takes the swatches and patterns that left the library out of the style of
+  // new items, which would bring them back:
+  #cleanStyle() {
+    const style = this.currentStyle
+    for (const key of ['fillColor', 'strokeColor'] as const) {
+      const color = style[key]
+      const paint = color?.swatch ?? color?.pattern
+      if (paint?.key && !this.library.has(paint.key)) {
+        if (color!.swatch) {
+          const own = color!.clone()
+          own.swatch = null
+          style[key] = own
+        } else {
+          style[key] = null
+        }
+      }
+    }
   }
 
   // Gives each layer that is new to the committed state the color that the

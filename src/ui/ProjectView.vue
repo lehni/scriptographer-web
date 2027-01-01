@@ -93,6 +93,7 @@ import {
 } from '@vueuse/core'
 import { Group, Matrix, Rectangle } from 'paper/hosted'
 import { Artboards, maxSide } from '../project/artboards.ts'
+import { addDefaultSwatches } from '../project/swatches.ts'
 import { placeSymbol, symbolType } from '../project/symbols.ts'
 import {
   clipboardType,
@@ -246,6 +247,9 @@ onMounted(() => {
   project = new Project(canvas.value!, { renderer: 'webgpu, canvas' })
   if (file) {
     loadProject(project, file)
+  } else {
+    addDefaultSwatches(project)
+    project.adopt()
   }
   sheets.value = project.sheets
   // Follows the file when that is renamed:

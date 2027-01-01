@@ -145,6 +145,24 @@
             <Icon name="delete" :size="14" />
           </button>
         </template>
+        <template v-else-if="id === 'swatches'">
+          <button
+            class="icon"
+            title="Make a swatch of the color in front"
+            :disabled="!swatchesPanel?.canCreate"
+            @click="swatchesPanel?.add()"
+          >
+            <Icon name="plus" />
+          </button>
+          <button
+            class="icon"
+            title="Delete the swatch, and leave its color where it is used"
+            :disabled="!swatchesPanel?.canDelete"
+            @click="swatchesPanel?.remove()"
+          >
+            <Icon name="delete" :size="14" />
+          </button>
+        </template>
         <button
           v-else-if="id === 'scripts'"
           class="icon"
@@ -242,6 +260,11 @@
             ref="symbolsPanel"
             :project="project"
           />
+          <SwatchesPanel
+            v-else-if="id === 'swatches'"
+            ref="swatchesPanel"
+            :project="project"
+          />
         </template>
         <PaletteView
           v-if="palettes.has(id)"
@@ -337,6 +360,7 @@ import { checkFile } from './project/checkFile.ts'
 import { serializeProject } from './project/file.ts'
 import type { Project } from './project/Project.ts'
 import { withScratchProject } from './project/scratch.ts'
+import { addDefaultSwatches } from './project/swatches.ts'
 import { useProjects } from './project/useProjects.ts'
 import { Console } from './scripts/Console.ts'
 import { createShareHash, readShareHash } from './scripts/share.ts'
@@ -382,6 +406,7 @@ import PropertiesPanel from './ui/PropertiesPanel.vue'
 import ScriptEditor from './ui/ScriptEditor.vue'
 import ScriptsPanel from './ui/ScriptsPanel.vue'
 import StyleChips from './ui/StyleChips.vue'
+import SwatchesPanel from './ui/SwatchesPanel.vue'
 import SymbolsPanel from './ui/SymbolsPanel.vue'
 import ToolBar from './ui/ToolBar.vue'
 import { useAppearance } from './ui/useAppearance.ts'
@@ -473,7 +498,8 @@ const shellPanels: Record<
   properties: { title: 'Properties', side: 'right' },
   layers: { title: 'Layers', side: 'right' },
   artboards: { title: 'Artboards', side: 'right', nextTo: 'layers' },
-  symbols: { title: 'Symbols', side: 'right', nextTo: 'layers' }
+  symbols: { title: 'Symbols', side: 'right', nextTo: 'layers' },
+  swatches: { title: 'Swatches', side: 'right', nextTo: 'properties' }
 }
 const layout = reactive(createDefaultLayout())
 // The shell's panels, then the palettes of scripts, known by their script
@@ -520,6 +546,7 @@ const view = useTemplateRef('view')
 const layersPanel = useTemplateRef('layersPanel')
 const artboardsPanel = useTemplateRef('artboardsPanel')
 const symbolsPanel = useTemplateRef('symbolsPanel')
+const swatchesPanel = useTemplateRef('swatchesPanel')
 const scriptsPanel = useTemplateRef('scriptsPanel')
 const input = useTemplateRef('input')
 const projectInput = useTemplateRef('projectInput')
@@ -701,7 +728,7 @@ function createDefaultLayout() {
   const layout = createLayout(
     {
       left: [['scripts'], ['editor'], ['console']],
-      right: [['properties'], ['layers', 'artboards', 'symbols']],
+      right: [['properties', 'swatches'], ['layers', 'artboards', 'symbols']],
       bottom: []
     },
     { left: 400, right: 264, bottom: 200 }
@@ -814,6 +841,7 @@ async function createProject() {
       name,
       withScratchProject(project => {
         project.sheets.set(1, { bounds: { x: 0, y: 0, width, height } })
+        addDefaultSwatches(project)
         project.commit('Create')
         return serializeProject(project)
       })
