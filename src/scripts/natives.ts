@@ -1,4 +1,10 @@
 import type { Project } from '../project/Project.ts'
+import {
+  canDeletePaint,
+  getPaintName,
+  getPaints
+} from '../project/swatches.ts'
+import type { Paint } from '../project/swatches.ts'
 import type { Component } from '../ui/ComponentsForm.vue'
 
 // What Scriptographer Core's bundle asks of its host, see its NATIVES.md. A
@@ -17,6 +23,7 @@ export type Natives = {
   ask(question: Question): unknown
   canvas: { properties: string[]; release(): void }
   artboards: typeof artboards
+  swatches: typeof swatches
   evaluate(source: string, url: string): Promise<unknown>
   getScriptURL(file: string): string | undefined
 }
@@ -72,6 +79,32 @@ const artboards = {
   remove: ({ sheets }: Project, id: number) => sheets.remove(id)
 }
 
+// The swatches and patterns of the project that a script asks for, in the
+// order of their panel:
+const swatches = {
+  getKeys: (project: Project) =>
+    JSON.stringify(getPaints(project).map(({ key }) => key)),
+  getGroup: () => null,
+  add({ library }: Project, paint: Paint, group: string | null) {
+    if (group != null) {
+      throw new Error('Groups of swatches are not supported here.')
+    }
+    library.create(paint)
+  },
+  // Core gives the colors that refer to it colors of their own before:
+  remove(project: Project, key: string) {
+    const paint = getPaints(project).find(it => it.key === key)
+    if (paint) {
+      if (!canDeletePaint(project, paint)) {
+        throw new Error(
+          `Unable to remove '${getPaintName(paint)}': it is in use.`
+        )
+      }
+      project.library.remove([key])
+    }
+  }
+}
+
 export function createNatives({
   print,
   readModule,
@@ -87,6 +120,7 @@ export function createNatives({
     readModule,
     evaluate,
     artboards,
+    swatches,
     // Kept for the errors of handlers called after the script loaded:
     getScriptURL: file => scriptURLs.get(file),
 

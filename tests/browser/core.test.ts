@@ -168,4 +168,48 @@ describe('Scriptographer Core in the page', () => {
     await run('print(new Project([10, 10]).artboards.length)')
     expect(printed).toEqual(['0'])
   })
+
+  it('gives scripts the swatches of the project', async () => {
+    project.name = 'Untitled'
+    await run(
+      `var ink = project.addSwatch(
+        new SwatchDefinition({ name: 'Ink', color: '#ff0000' })
+      )
+      print(project.swatches.length, ink.name, ink.group)
+      new Path.Circle({ center: [0, 0], radius: 5, fillColor: { swatch: ink } })`
+    )
+    expect(printed).toEqual(['1 Ink null'])
+    project.commit('Run')
+    const [swatch] = project.definitions.swatches
+    const circle = project.activeLayer.lastChild!
+    expect(circle.fillColor!.swatch).toBe(swatch)
+    await run('project.swatches[0].remove(); print(project.swatches.length)')
+    expect(printed.at(-1)).toBe('0')
+    project.commit('Run')
+    expect(circle.fillColor!.swatch).toBe(null)
+    expect(circle.fillColor!.toCss(true)).toBe('#ff0000')
+    project.undo()
+    expect(circle.fillColor!.swatch).toBe(swatch)
+    expect(project.library.list.length).toBe(1)
+  })
+
+  it('tells scripts of swatches that the project can not take', async () => {
+    project.name = 'Untitled'
+    await expect(
+      run(
+        `project.addSwatch(
+          new SwatchDefinition({ color: '#ff0000' }), { group: 'Inks' }
+        )`
+      )
+    ).rejects.toThrow('Groups of swatches are not supported')
+    await expect(
+      run(
+        `var pattern = project.addSwatch(
+          new PatternDefinition(new Path.Circle([0, 0], 3))
+        )
+        new Path.Circle({ center: [0, 0], radius: 50, fillColor: { pattern } })
+        pattern.remove()`
+      )
+    ).rejects.toThrow('it is in use')
+  })
 })

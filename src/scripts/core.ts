@@ -16,6 +16,8 @@ export type PaletteEventType = ComponentEventType | 'close'
 export type Core = {
   // Gives projects their artboards for scripts, through the natives:
   setupArtboards(paper: PaperScope): void
+  // And their swatches:
+  setupSwatches(paper: PaperScope): void
   // Each script runs in a scope of its own, and Core keeps its state there:
   executeScript(
     scope: PaperScope,
@@ -63,5 +65,6 @@ async function load(natives: Natives) {
   await import('../../vendor/scriptographer.js')
   const core = natives as Natives & Core
   core.setupArtboards(scope)
+  core.setupSwatches(scope)
   return core
 }
