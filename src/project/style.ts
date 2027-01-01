@@ -1,4 +1,4 @@
-import { Color, Layer } from 'paper/hosted'
+import { Color, Layer, SymbolItem } from 'paper/hosted'
 import type { Project } from './Project.ts'
 
 // What stands for the values of several items that differ:
@@ -32,9 +32,11 @@ export function getShared<T>(values: T[]): T | typeof mixed {
 }
 
 // The selected items whose style shows and changes, or else the style of
-// new items:
+// new items. What symbols hold has its own:
 export function getStyleTargets(project: Project) {
-  const items = project.selectedItems.filter(item => !(item instanceof Layer))
+  const items = project.selectedItems.filter(
+    item => !(item instanceof Layer || item instanceof SymbolItem)
+  )
   return items.length ? items : [project.currentStyle]
 }
 

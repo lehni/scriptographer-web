@@ -1,4 +1,10 @@
-import { ChangeFlag, Group, Layer, Project as PaperProject } from 'paper/hosted'
+import {
+  ChangeFlag,
+  Group,
+  Layer,
+  Project as PaperProject,
+  SymbolItem
+} from 'paper/hosted'
 import type { ChangeEvent, Item } from 'paper/hosted'
 
 import { Artboards, isSameArtboards } from './artboards.ts'
@@ -188,9 +194,13 @@ export class Project extends PaperProject {
       }
     }
     if (!step.isEmpty) {
-      // The selection's style becomes the one of new items:
+      // The selection's style becomes the one of new items, except for that of
+      // symbols, whose content has its own:
       const [selected] = this.selectedItems
-      if (selected && !(selected instanceof Layer)) {
+      if (
+        selected &&
+        !(selected instanceof Layer || selected instanceof SymbolItem)
+      ) {
         const entries = styleKeys
           .map(key => [key, selected[key]] as const)
           .filter(([, value]) => value !== undefined)

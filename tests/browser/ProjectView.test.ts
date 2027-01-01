@@ -4,6 +4,7 @@ import type { App } from 'vue'
 import { Group, Path, Rectangle, SymbolDefinition } from 'paper/hosted'
 import type { SymbolItem } from 'paper/hosted'
 import { clipboardType } from '../../src/project/clipboard.ts'
+import { symbolType } from '../../src/project/symbols.ts'
 import { serializeProject } from '../../src/project/file.ts'
 import type { Project } from '../../src/project/Project.ts'
 import { BrowserStorage } from '../../src/storage/BrowserStorage.ts'
@@ -102,6 +103,31 @@ describe('ProjectView', () => {
     dispatch('paste', newer)
     expect(layer.children!.length).toBe(3)
     expect(layer.lastChild!.selected).toBe(true)
+  })
+
+  it('places a symbol where it drops', async () => {
+    const project = await mount()
+    new SymbolDefinition(Path.circle([0, 0], 10)).place([50, 50])
+    project.commit('Draw')
+    const [definition] = project.definitions.symbols
+    const dataTransfer = new DataTransfer()
+    dataTransfer.setData(symbolType, definition.key!)
+    root
+      .querySelector('canvas')!
+      .dispatchEvent(
+        new DragEvent('drop', {
+          dataTransfer,
+          clientX: 120,
+          clientY: 80,
+          bubbles: true
+        })
+      )
+    const placed = project.activeLayer.lastChild as SymbolItem
+    expect(placed.definition).toBe(definition)
+    const { x, y } = project.view!.projectToView(placed.position)
+    expect(x).toBeCloseTo(120)
+    expect(y).toBeCloseTo(80)
+    expect(project.history.undoLabel).toBe('Place Symbol')
   })
 
   it('shows the task bar below the box, also when it is turned', async () => {

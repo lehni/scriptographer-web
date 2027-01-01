@@ -261,7 +261,8 @@ function getIcon(item: Item): Name {
         Path: 'path',
         Shape: 'shape',
         PointText: 'text',
-        Raster: 'image'
+        Raster: 'image',
+        SymbolItem: 'symbol'
       } as Record<string, Name>
     )[item.className] ?? 'shape'
   )

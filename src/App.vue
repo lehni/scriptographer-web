@@ -127,6 +127,24 @@
             <Icon name="delete" :size="14" />
           </button>
         </template>
+        <template v-else-if="id === 'symbols'">
+          <button
+            class="icon"
+            title="Make a symbol of the selection"
+            :disabled="!symbolsPanel?.canCreate"
+            @click="symbolsPanel?.add()"
+          >
+            <Icon name="plus" />
+          </button>
+          <button
+            class="icon"
+            title="Delete the symbol, and leave what is placed as art"
+            :disabled="!symbolsPanel?.canDelete"
+            @click="symbolsPanel?.remove()"
+          >
+            <Icon name="delete" :size="14" />
+          </button>
+        </template>
         <button
           v-else-if="id === 'scripts'"
           class="icon"
@@ -218,6 +236,11 @@
             ref="artboardsPanel"
             :project="project"
             @fit="view!.fit()"
+          />
+          <SymbolsPanel
+            v-else-if="id === 'symbols'"
+            ref="symbolsPanel"
+            :project="project"
           />
         </template>
         <PaletteView
@@ -359,6 +382,7 @@ import PropertiesPanel from './ui/PropertiesPanel.vue'
 import ScriptEditor from './ui/ScriptEditor.vue'
 import ScriptsPanel from './ui/ScriptsPanel.vue'
 import StyleChips from './ui/StyleChips.vue'
+import SymbolsPanel from './ui/SymbolsPanel.vue'
 import ToolBar from './ui/ToolBar.vue'
 import { useAppearance } from './ui/useAppearance.ts'
 import type { Appearance } from './ui/useAppearance.ts'
@@ -448,7 +472,8 @@ const shellPanels: Record<
   console: { title: 'Console', side: 'left' },
   properties: { title: 'Properties', side: 'right' },
   layers: { title: 'Layers', side: 'right' },
-  artboards: { title: 'Artboards', side: 'right', nextTo: 'layers' }
+  artboards: { title: 'Artboards', side: 'right', nextTo: 'layers' },
+  symbols: { title: 'Symbols', side: 'right', nextTo: 'layers' }
 }
 const layout = reactive(createDefaultLayout())
 // The shell's panels, then the palettes of scripts, known by their script
@@ -494,6 +519,7 @@ const redoLabel = computed(() => {
 const view = useTemplateRef('view')
 const layersPanel = useTemplateRef('layersPanel')
 const artboardsPanel = useTemplateRef('artboardsPanel')
+const symbolsPanel = useTemplateRef('symbolsPanel')
 const scriptsPanel = useTemplateRef('scriptsPanel')
 const input = useTemplateRef('input')
 const projectInput = useTemplateRef('projectInput')
@@ -675,7 +701,7 @@ function createDefaultLayout() {
   const layout = createLayout(
     {
       left: [['scripts'], ['editor'], ['console']],
-      right: [['properties'], ['layers', 'artboards']],
+      right: [['properties'], ['layers', 'artboards', 'symbols']],
       bottom: []
     },
     { left: 400, right: 264, bottom: 200 }

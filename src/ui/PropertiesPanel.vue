@@ -86,9 +86,39 @@
           </option>
         </select>
       </div>
+      <div v-if="symbols.length" class="group fields">
+        <div class="label">Symbol</div>
+        <div class="label" />
+        <select
+          title="Symbol"
+          :value="symbol === mixed ? '' : symbol"
+          @change="swapSymbol(getText($event))"
+        >
+          <option v-if="symbol === mixed" value="" disabled>—</option>
+          <option
+            v-for="{ key, name } in project.definitions.symbols"
+            :key="key!"
+            :value="key"
+          >
+            {{ name || 'Symbol' }}
+          </option>
+        </select>
+        <button
+          class="break-link"
+          title="Turn it into art of its own"
+          @click="breakLinks(project, symbols)"
+        >
+          Break Link
+        </button>
+      </div>
     </template>
     <p v-else class="empty">The style below is the one of new items.</p>
-    <div v-for="paint in paints" :key="paint.key" class="group">
+    <!-- What symbols hold has its own style: -->
+    <div
+      v-for="paint in symbols.length ? [] : paints"
+      :key="paint.key"
+      class="group"
+    >
       <div class="title">
         {{ paint.label }}
         <button
@@ -216,6 +246,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
+import { SymbolItem } from 'paper/hosted'
 import type { Color, Item } from 'paper/hosted'
 import { getPreset, maxSide, presets } from '../project/artboards.ts'
 import type { Artboard } from '../project/artboards.ts'
@@ -230,6 +261,11 @@ import {
   styleKeys
 } from '../project/style.ts'
 import type { StyleKey } from '../project/style.ts'
+import {
+  breakLinks,
+  getSelectedSymbols,
+  swapSymbols
+} from '../project/symbols.ts'
 import Icon from './Icon.vue'
 import { useProjectState } from './useProjectState.ts'
 
@@ -273,6 +309,15 @@ const items = computed(() => {
 })
 
 const first = computed(() => items.value[0])
+// If nothing else is selected:
+const symbols = computed(() => {
+  version.value
+  return getSelectedSymbols(project)
+})
+const symbol = computed(() => {
+  version.value
+  return getShared(symbols.value.map(({ definition }) => definition.key))
+})
 // What the paints show: the selection's, or the style of new items.
 const style = computed(() => {
   version.value
@@ -311,7 +356,9 @@ function getLabel(mode: string) {
 }
 
 function getName(item: Item) {
-  return item.name || item.className
+  return item instanceof SymbolItem
+    ? item.name || item.definition.name || 'Symbol'
+    : item.name || item.className
 }
 
 function round(value: number) {
@@ -332,6 +379,11 @@ function onBounds(event: Event, key: keyof typeof boundsFields) {
 function onArtboardName(event: Event) {
   changeArtboard({ name: getText(event).trim() }, 'Rename Artboard')
   ;(event.target as HTMLInputElement).value = artboard.value.name
+}
+
+function swapSymbol(key: string) {
+  const symbol = project.definitions.symbols.find(it => it.key === key)!
+  swapSymbols(project, symbols.value, symbol)
 }
 
 function setBounds(key: keyof typeof boundsFields, value: number) {
@@ -562,6 +614,11 @@ function onNumber(
 
 input:disabled {
   opacity: 0.4;
+}
+
+.break-link {
+  height: 26px;
+  background: var(--control);
 }
 
 .empty {

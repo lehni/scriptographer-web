@@ -3,6 +3,7 @@
     ref="container"
     class="project-view"
     :style="{ '--cursor': getCursor(cursor) }"
+    @drop="onDrop"
   >
     <!-- The artboards are the shell's, not items of the project. A single one
     needs neither a name nor a mark: -->
@@ -92,6 +93,7 @@ import {
 } from '@vueuse/core'
 import { Group, Matrix, Rectangle } from 'paper/hosted'
 import { Artboards, maxSide } from '../project/artboards.ts'
+import { placeSymbol, symbolType } from '../project/symbols.ts'
 import {
   clipboardType,
   copyItems,
@@ -486,6 +488,20 @@ useEventListener(window, 'keydown', (event: KeyboardEvent) => {
     }
   }
 })
+
+// Places a symbol that is dragged here from its panel:
+function onDrop({ dataTransfer, clientX, clientY }: DragEvent) {
+  const key = dataTransfer!.getData(symbolType)
+  const symbol = project.definitions.symbols.find(it => it.key === key)
+  if (symbol) {
+    const { left, top } = canvas.value!.getBoundingClientRect()
+    placeSymbol(
+      project,
+      symbol,
+      project.view!.viewToProject([clientX - left, clientY - top])
+    )
+  }
+}
 
 // The clipboard holds the selection as it is, and as SVG for other apps:
 useEventListener(document, 'copy', (event: ClipboardEvent) => onCopy(event))

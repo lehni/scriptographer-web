@@ -66,48 +66,34 @@
         </li>
       </template>
     </ul>
-    <template v-if="menu">
-      <div
-        class="backdrop"
-        @pointerdown="menu = null"
-        @contextmenu.prevent="menu = null"
-      />
-      <div
-        class="menu card"
-        :style="{ left: `${menu.x}px`, top: `${menu.y}px` }"
+    <ContextMenu v-if="menu" :x="menu.x" :y="menu.y" @close="menu = null">
+      <button v-if="running.includes(menu.url)" @click="emit('stop', menu.url)">
+        Stop
+      </button>
+      <button v-else @click="emit('run', menu.url)">Run</button>
+      <button @click="emit('select', menu.url)">Edit</button>
+      <button @click="startRename(menu.url)">Rename</button>
+      <hr />
+      <button
+        @click="
+          scripts.setStartup(
+            menu.url,
+            !scripts.startup.value.includes(menu.url)
+          )
+        "
       >
-        <button
-          v-if="running.includes(menu.url)"
-          @click="choose(url => emit('stop', url))"
-        >
-          Stop
-        </button>
-        <button v-else @click="choose(url => emit('run', url))">Run</button>
-        <button @click="choose(url => emit('select', url))">Edit</button>
-        <button @click="choose(startRename)">Rename</button>
-        <hr />
-        <button
-          @click="
-            choose(url =>
-              scripts.setStartup(url, !scripts.startup.value.includes(url))
-            )
-          "
-        >
-          <span class="check">
-            <Icon
-              v-if="scripts.startup.value.includes(menu.url)"
-              name="check"
-              :size="14"
-            />
-          </span>
-          Run at Startup
-        </button>
-        <hr />
-        <button class="danger" @click="choose(url => emit('remove', url))">
-          Delete
-        </button>
-      </div>
-    </template>
+        <span class="check">
+          <Icon
+            v-if="scripts.startup.value.includes(menu.url)"
+            name="check"
+            :size="14"
+          />
+        </span>
+        Run at Startup
+      </button>
+      <hr />
+      <button class="danger" @click="emit('remove', menu.url)">Delete</button>
+    </ContextMenu>
   </section>
 </template>
 
@@ -115,6 +101,7 @@
 import { nextTick, ref, useTemplateRef } from 'vue'
 import { getFileName } from '../scripts/useScripts.ts'
 import type { Scripts } from '../scripts/useScripts.ts'
+import ContextMenu from './ContextMenu.vue'
 import Icon from './Icon.vue'
 
 const { scripts, selected, running, tools } = defineProps<{
@@ -140,12 +127,6 @@ const nameInput = useTemplateRef<HTMLInputElement[]>('nameInput')
 
 // The app creates scripts, and has their names edited here:
 defineExpose({ startRename })
-
-function choose(action: (url: string) => void) {
-  const { url } = menu.value!
-  menu.value = null
-  action(url)
-}
 
 async function startRename(url: string) {
   renaming.value = url
@@ -263,44 +244,8 @@ li.running .run {
   color: var(--muted);
 }
 
-.backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 40;
-}
-
-.menu {
-  position: fixed;
-  z-index: 41;
-  display: flex;
-  flex-direction: column;
-  width: 180px;
-  padding: 4px;
-  box-shadow: var(--shadow-raised);
-}
-
-.menu button {
-  justify-content: flex-start;
-  gap: 4px;
-}
-
-.menu button:hover {
-  background: var(--selected);
-}
-
 .check {
   display: flex;
   width: 14px;
-}
-
-hr {
-  width: 100%;
-  margin: 4px 0;
-  border: none;
-  border-top: 1px solid var(--divider);
-}
-
-.danger {
-  color: var(--bad);
 }
 </style>

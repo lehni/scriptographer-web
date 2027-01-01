@@ -127,6 +127,24 @@ export class Library {
     }
   }
 
+  // Paper.js can't rename the definitions of its host itself.
+  rename(key: string, name: string) {
+    const json = JSON.parse(this.getContent(key)!)
+    // After the dictionary, if there is one:
+    const content = Array.isArray(json[0]) ? json[1] : json
+    const index = getType(key) === 'SwatchDefinition' ? 1 : 2
+    if ((content[index]?.name ?? '') !== name) {
+      content[index] = { ...content[index], name: name || undefined }
+      const entry = { key, content: JSON.stringify(json) }
+      this.list = this.list.map(it => (it.key === key ? entry : it))
+    }
+  }
+
+  // Nothing may use them any more:
+  remove(keys: string[]) {
+    this.list = this.list.filter(({ key }) => !keys.includes(key))
+  }
+
   // The definitions that the given content uses, also through others, in their
   // order in the list.
   getUsed(content: string) {
@@ -141,6 +159,14 @@ export class Library {
     }
     use(content)
     return this.list.filter(({ key }) => used.has(key))
+  }
+
+  // The keys of the definitions that no item uses, also not through others.
+  getUnused(type: DefinitionType) {
+    const used = new Set(
+      this.getUsed(this.#project.exportJson()).map(({ key }) => key)
+    )
+    return this.getKeys(type).filter(key => !used.has(key))
   }
 
   // Brings back the definitions that the given content refers to and that left
