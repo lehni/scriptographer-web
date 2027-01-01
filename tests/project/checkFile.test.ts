@@ -68,7 +68,7 @@ describe('checkFile()', () => {
     ]) {
       expect(() => check(file)).toThrow(message)
     }
-    expect(() => check({ ...parse(), version: 3 })).toThrow('newer version')
+    expect(() => check({ ...parse(), version: 4 })).toThrow('newer version')
   })
 
   it('takes only items', () => {

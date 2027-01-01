@@ -1,5 +1,6 @@
 import { checkBounds } from './artboards.ts'
 import { loadProject } from './file.ts'
+import { getReferences, getType } from './library.ts'
 import { withScratchProject } from './scratch.ts'
 
 const itemTypes = [
@@ -24,12 +25,12 @@ const appTypes = [
 // as files from elsewhere may be, by loading it into a project that nobody
 // sees.
 export function checkFile(bytes: Uint8Array) {
-  const { version, layers } = parse(bytes)
-  if (version > 2) {
+  const { version, layers, definitions = [] } = parse(bytes)
+  if (version > 3) {
     throw new Error('It comes from a newer version of Scriptographer.')
   }
   if (
-    version !== 2 ||
+    !(version === 2 || version === 3) ||
     !Array.isArray(layers) ||
     !layers.length ||
     !layers.every(node => isNode(node, ['Layer']))
@@ -37,8 +38,17 @@ export function checkFile(bytes: Uint8Array) {
     throw new Error("It isn't a Scriptographer project.")
   }
   try {
+    checkDefinitions(definitions)
     const { list } = withScratchProject(project => {
       loadProject(project, bytes)
+      // Reading them loads them all, also what nothing uses:
+      const { symbols, swatches, patterns } = project.definitions
+      if (
+        symbols.length + swatches.length + patterns.length !==
+        project.library.list.length
+      ) {
+        throw new Error('Invalid definitions.')
+      }
       return project.sheets
     })
     const ids = new Set(list.map(({ id }) => id))
@@ -56,7 +66,45 @@ export function checkFile(bytes: Uint8Array) {
   }
 }
 
-type File = { version?: unknown; layers?: unknown[] }
+type File = {
+  version?: unknown
+  layers?: unknown[]
+  definitions?: unknown
+}
+
+// Each definition has a key of its own that tells its type, and refers only to
+// others that are there and that don't refer back to it, which would never
+// end to load.
+function checkDefinitions(definitions: unknown) {
+  const references = new Map<unknown, string[]>()
+  for (const [key, content] of definitions as [unknown, unknown][]) {
+    const [type, item] = getItem(content)
+    if (
+      typeof key !== 'string' ||
+      references.has(key) ||
+      type !== getType(key) ||
+      type !== 'SwatchDefinition' && !isItem(item)
+    ) {
+      throw new Error(`Invalid definition: '${key}'.`)
+    }
+    references.set(key, getReferences(JSON.stringify(content)))
+  }
+  const checked = new Set<string>()
+  const check = (key: string, users: string[]) => {
+    if (!references.has(key) || users.includes(key)) {
+      throw new Error(`Invalid reference: '${key}'.`)
+    }
+    if (!checked.has(key)) {
+      for (const reference of references.get(key)!) {
+        check(reference, [...users, key])
+      }
+      checked.add(key)
+    }
+  }
+  for (const key of references.keys()) {
+    check(key as string, [])
+  }
+}
 
 function parse(bytes: Uint8Array): File & { version: number } {
   try {
@@ -77,12 +125,29 @@ function parse(bytes: Uint8Array): File & { version: number } {
 // given types, down the tree.
 function isNode(node: unknown, types: string[]): boolean {
   const [content, children] = Array.isArray(node) ? node : []
-  // Definitions come in a dictionary before the item:
-  const item = Array.isArray(content?.[0]) ? content[1] : content
+  const item = getItem(content)
   return (
-    Array.isArray(item) &&
-    types.includes(item[0]) &&
+    types.includes(item[0] as string) &&
     Array.isArray(children) &&
     children.every(child => isNode(child, itemTypes))
   )
+}
+
+// Whether the JSON is one of an item with all that it holds, as definitions
+// have it.
+function isItem(json: unknown): boolean {
+  const [type, props] = Array.isArray(json) ? json : []
+  const { children = [] } = Object(props)
+  return (
+    itemTypes.includes(type) &&
+    Array.isArray(children) &&
+    children.every(isItem)
+  )
+}
+
+// What comes after the dictionary that holds the definitions of the JSON, if it
+// has one.
+function getItem(json: unknown): unknown[] {
+  const item = Array.isArray(json) && Array.isArray(json[0]) ? json[1] : json
+  return Array.isArray(item) ? item : []
 }

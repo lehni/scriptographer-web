@@ -1,11 +1,12 @@
 import { ChangeFlag, Group, Layer, Project as PaperProject } from 'paper/hosted'
 import type { ChangeEvent, Item } from 'paper/hosted'
 
-type ProjectChange = NonNullable<ReturnType<PaperProject['takeChanges']>>[0]
 import { Artboards, isSameArtboards } from './artboards.ts'
 import type { Artboard } from './artboards.ts'
 import { History, Step, isSameList } from './history.ts'
 import type { Owner } from './history.ts'
+import { Library } from './library.ts'
+import type { DefinitionType, Entry, ProjectChange } from './library.ts'
 import { styleKeys } from './style.ts'
 
 // The colors in which layers show their selection, starting with Paper.js's
@@ -30,11 +31,14 @@ export class Project extends PaperProject {
   name: string | null = null
   // Not `artboards`, which Core adds to projects for scripts:
   sheets = new Artboards()
+  // Nor `definitions`, where Paper.js lists them for scripts:
+  library = new Library(this)
   history = new History()
   // The committed state, for the items that the document holds or held:
   #contents = new WeakMap<Item, string>()
   #lists = new WeakMap<Owner, readonly Item[]>()
   #artboards: readonly Artboard[] = this.sheets.list
+  #definitions: readonly Entry[] = []
   // What a unit of work changed before an undo or redo took the changes:
   #pending: ProjectChange[] = []
   #hasPendingContent = false
@@ -45,9 +49,12 @@ export class Project extends PaperProject {
 
   constructor(...args: ConstructorParameters<typeof PaperProject>) {
     super(...args)
-    // The shell has no document and no renderer of its own. Definitions stay
-    // with the items that use them, which carry them whole:
-    this.host = { draw: true }
+    // The shell has no document and no renderer of its own, only definitions:
+    this.host = {
+      draw: true,
+      getDefinition: key => this.library.getContent(key),
+      getDefinitionKeys: type => this.library.getKeys(type as DefinitionType)
+    }
     this.trackChanges = true
     // New items take the current style, as in drawing apps:
     this.currentStyle = { fillColor: 'white', strokeColor: 'black' }
@@ -71,9 +78,13 @@ export class Project extends PaperProject {
     return this.#artboards
   }
 
-  // Takes the items and artboards as they are as the committed state, without
-  // a step: after loading. `contents` gives the content of items where it is
-  // known.
+  // The committed definitions.
+  getDefinitions() {
+    return this.#definitions
+  }
+
+  // Takes all as it is as the committed state, without a step: after loading.
+  // `contents` gives the content of items where it is known.
   adopt(contents?: Map<Item, string>) {
     const adopt = (item: Item) => {
       this.#contents.set(item, contents?.get(item) ?? this.exportContent(item))
@@ -87,6 +98,7 @@ export class Project extends PaperProject {
     this.#lists.set(this, layers)
     layers.forEach(adopt)
     this.#artboards = this.sheets.list
+    this.#definitions = this.library.list
     this.#dropChanges()
   }
 
@@ -109,7 +121,10 @@ export class Project extends PaperProject {
         }
       }
     }
-    for (const { item, flags } of this.#pending.concat(this.takeChanges()!)) {
+    const changes = this.#pending.concat(this.takeChanges()!)
+    // Before the items are exported, which refer to them by their keys:
+    this.library.take(changes)
+    for (const { item, flags } of changes) {
       if (item) {
         const changed = getDocumentItem(item)
         const isInserted = changed.isInserted()
@@ -129,6 +144,9 @@ export class Project extends PaperProject {
       const before = this.#contents.get(item)
       const content = this.exportContent(item)
       this.#contents.set(item, content)
+      if (item.isInserted()) {
+        this.library.bringBack(content)
+      }
       if (before === undefined) {
         bytes += content.length
       } else {
@@ -149,7 +167,15 @@ export class Project extends PaperProject {
       step.artboards = { before: this.#artboards, after: list }
       this.#artboards = list
     }
-    const isStep = !step.isEmpty && (isContentChange || !!step.artboards)
+    const { list: definitions } = this.library
+    if (this.#definitions !== definitions) {
+      step.definitions = { before: this.#definitions, after: definitions }
+      this.#definitions = definitions
+    }
+    const isStep = (
+      !step.isEmpty &&
+      (isContentChange || !!step.artboards || !!step.definitions)
+    )
     if (isStep) {
       this.history.push(step, step.getBytes() + bytes)
     } else {
@@ -193,6 +219,14 @@ export class Project extends PaperProject {
       // its commit:
       const pending = this.takeChanges()!
       this.#hasPendingContent ||= takeContentChange(this)
+      // Before the items that refer to them:
+      if (step.definitions) {
+        // The library learns what they are at now, to bring them back from it.
+        // This replaces also what changed since the last step, unlike with
+        // items:
+        this.library.take(pending)
+        this.library.list = this.#definitions = step.definitions[side]
+      }
       // All leave before any enters, so that items can swap their places:
       const other = side === 'before' ? 'after' : 'before'
       for (const lists of step.lists.values()) {
@@ -209,10 +243,10 @@ export class Project extends PaperProject {
       }
       for (const [item, contents] of step.contents) {
         this.importContent(item, contents[side])
-        // Definitions import as new ones, which export with other ids:
+        // Gradients import as new ones, which export with other ids:
         this.#contents.set(item, this.exportContent(item))
       }
-      // Replaces also what changed since the last step, unlike with items:
+      // As with the definitions:
       if (step.artboards) {
         this.sheets.list = this.#artboards = step.artboards[side]
       }

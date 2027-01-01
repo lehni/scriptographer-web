@@ -1,11 +1,13 @@
 import type { Item, Project } from 'paper/hosted'
 import type { Artboard } from './artboards.ts'
+import type { Entry as Definition } from './library.ts'
 
 // Whose list of children changed: a container, or the project for its layers.
 export type Owner = Item | Project
 
 // One undo or redo step: what a unit of work changed, as the content of its
-// items, the children of their owners and the artboards, before and after.
+// items, the children of their owners, the artboards and the definitions,
+// before and after.
 export class Step {
   label: string
   // By item, as Project#exportContent() gives it:
@@ -13,13 +15,19 @@ export class Step {
   // By owner. The lists are never changed:
   lists = new Map<Owner, { before: readonly Item[]; after: readonly Item[] }>()
   artboards: Record<'before' | 'after', readonly Artboard[]> | null = null
+  definitions: Record<'before' | 'after', readonly Definition[]> | null = null
 
   constructor(label: string) {
     this.label = label
   }
 
   get isEmpty() {
-    return !this.contents.size && !this.lists.size && !this.artboards
+    return (
+      !this.contents.size &&
+      !this.lists.size &&
+      !this.artboards &&
+      !this.definitions
+    )
   }
 
   // Content that changes again, as with the selections that follow a step,
@@ -44,6 +52,14 @@ export class Step {
     let bytes = 0
     for (const { before, after } of this.contents.values()) {
       bytes += before.length + after.length
+    }
+    // Lists share the definitions that didn't change:
+    if (this.definitions) {
+      const { before, after } = this.definitions
+      const shared = new Set(before).intersection(new Set(after))
+      for (const definition of [...before, ...after]) {
+        bytes += shared.has(definition) ? 0 : definition.content.length
+      }
     }
     return bytes
   }

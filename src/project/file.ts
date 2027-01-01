@@ -7,8 +7,8 @@ import type { Project } from './Project.ts'
 type Node = [content: unknown[], children: Node[]]
 
 // Writes the project's committed state as a file, from the content that the
-// project keeps of each item: `{ "version": 2, "artboards": Artboard[],
-// "layers": Node[] }`.
+// project keeps of each item and definition: `{ "version": 3, "artboards":
+// Artboard[], "definitions": [key, content][], "layers": Node[] }`.
 export function serializeProject(project: Project): Uint8Array {
   const serialize = (item: Item): string =>
     `[${project.getContent(item)},[${getChildren(item)}]]`
@@ -16,8 +16,14 @@ export function serializeProject(project: Project): Uint8Array {
     project.getChildren(owner)?.map(serialize).join(',') ?? ''
   )
   const artboards = JSON.stringify(project.getArtboards())
+  const definitions = project
+    .getDefinitions()
+    .map(({ key, content }) => `[${JSON.stringify(key)},${content}]`)
+    .join(',')
   return new TextEncoder().encode(
-    `{"version":2,"artboards":${artboards},"layers":[${getChildren(project)}]}`
+    `{"version":3,"artboards":${artboards},"definitions":[${
+      definitions
+    }],"layers":[${getChildren(project)}]}`
   )
 }
 
@@ -31,8 +37,8 @@ export function loadProject(project: Project, bytes: Uint8Array) {
   const contents = new Map<Item, string>()
   const load = ([content, children]: Node, parent: Item) => {
     const item = parent.addChild(project.importJson(content) as Item)!
-    // Definitions, in a dictionary before the item, import as new ones,
-    // which export with other ids:
+    // Gradients, in a dictionary before the item, import as new ones, which
+    // export with other ids:
     if (!isRecords && !Array.isArray(content[0])) {
       contents.set(item, JSON.stringify(content))
     }
@@ -45,6 +51,14 @@ export function loadProject(project: Project, bytes: Uint8Array) {
   }
   project.activate()
   project.clear()
+  project.library.load(
+    (file.definitions ?? []).map(
+      ([key, content]: [string, unknown]) => ({
+        key,
+        content: JSON.stringify(content)
+      })
+    )
+  )
   // Layers import into themselves, as Project#importJson() would import them
   // into the active layer while that is empty:
   const items = layers.map(([content]) =>
@@ -56,7 +70,14 @@ export function loadProject(project: Project, bytes: Uint8Array) {
   layers.forEach(([, children], index) => loadChildren(children, items[index]))
   // Files of before have no artboards, and get the one that they had:
   project.sheets = new Artboards(file.artboards)
+  // In files of before, each item holds copies of the definitions that it uses:
+  const isUnited = project.library.take(project.takeChanges()!, {
+    isUniting: true
+  })
   project.adopt(contents)
+  if (isUnited) {
+    loadProject(project, serializeProject(project))
+  }
 }
 
 type RecordsFile = {
