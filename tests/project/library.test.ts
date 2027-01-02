@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { beforeEach, describe, expect, it } from 'vitest'
 import {
   Color,
@@ -56,8 +57,6 @@ describe('Library', () => {
   beforeEach(() => {
     new PaperScope().activate()
     project = new Project()
-    // Symbols lose a null in their content to the style of the symbol item:
-    project.currentStyle = { strokeColor: null }
   })
 
   it('takes the definitions that items use', () => {
@@ -82,7 +81,7 @@ describe('Library', () => {
     const [first, second] = project.library.list
     expect(first.key).toBe(inner.key)
     expect(second.key).toBe(definition.key)
-    expect(second.content).toContain(`["@${inner.key}"]`)
+    expect(second.content).toContain(`{"$":"${inner.key}"}`)
   })
 
   it('keeps symbols together through undo and redo', () => {
@@ -272,21 +271,7 @@ describe('Library', () => {
 
   it('unites equal definitions also within others', () => {
     // In an item, and in a symbol that is placed next to it:
-    const fillColor = {
-      swatch: new SwatchDefinition({ color: '#ff0000', name: 'Ink' })
-    }
-    const symbol = new SymbolDefinition(createCircle(fillColor))
-    const items = [symbol.place([50, 50]), createCircle(fillColor)]
-    const file = {
-      version: 2,
-      layers: [
-        [
-          ['Layer', {}],
-          items.map(item => [item.exportJson({ asString: false }), []])
-        ]
-      ]
-    }
-    const loaded = reload(new TextEncoder().encode(JSON.stringify(file)))
+    const loaded = reload(readFileSync('tests/project/files/version-2.json'))
     const [placed, circle] = loaded.layers[0].children as [SymbolItem, Path]
     const [swatch, ...others] = loaded.definitions.swatches
     expect(others).toEqual([])
@@ -311,9 +296,14 @@ describe('Library', () => {
     createSymbols()
     const file = JSON.parse(new TextDecoder().decode(serializeProject(project)))
     const [[key, content]] = file.definitions
-    const [type, item] = content
-    const place = (key: string) => ['SymbolItem', { definition: [`@${key}`] }]
-    const swatch = ['SwatchDefinition', { color: [1, 0, 0] }]
+    const wrap = (...$definitions: unknown[]) => ({
+      $definitions,
+      $root: { $: 0 }
+    })
+    const wrapSymbol = (item: unknown) => wrap({ $SymbolDefinition: [item] })
+    const wrapPlaced = (key: string) =>
+      wrapSymbol({ $SymbolItem: { definition: { $: key } } })
+    const swatch = wrap({ $SwatchDefinition: { color: [1, 0, 0] } })
     for (const definitions of [
       null,
       {},
@@ -326,11 +316,13 @@ describe('Library', () => {
       [[key, content], ['other/1', swatch]],
       [[key, content], ['swatch/a"b', swatch]],
       [[key, content], ['swatch/1', content]],
-      [[key, [type, ['Layer', {}]]]],
-      [[key, [type, ['Group', { children: [['Color', 1, 0, 0]] }]]]],
-      [[key, [type, place(key)]]],
-      [[key, [type, place('symbol/a')]], ['symbol/a', [type, place(key)]]],
-      [[key, [type, place('symbol/unknown')]]]
+      [[key, content.$definitions[0]]],
+      [[key, { ...content, $root: { $: 1 } }]],
+      [[key, wrapSymbol({ $Layer: {} })]],
+      [[key, wrapSymbol({ $Group: { children: [{ $Color: [1, 0, 0] }] } })]],
+      [[key, wrapPlaced(key)]],
+      [[key, wrapPlaced('symbol/a')], ['symbol/a', wrapPlaced(key)]],
+      [[key, wrapPlaced('symbol/unknown')]]
     ]) {
       expect(
         () =>
@@ -340,6 +332,6 @@ describe('Library', () => {
         JSON.stringify(definitions)
       ).toThrow('It is damaged.')
     }
-    expect(item[0]).toBe('Path')
+    expect(Object.keys(content.$definitions[0])).toEqual(['$SymbolDefinition'])
   })
 })

@@ -225,7 +225,7 @@ describe('symbols', () => {
     expect(countPlacements(project).get(symbol)).toBe(2)
     const bounds = outer.bounds.toString()
     deleteSymbols(project, [symbol])
-    expect(project.library.getUsed(`["@${symbol.key}"]`)).toEqual([])
+    expect(project.library.getUsed(`{"$":"${symbol.key}"}`)).toEqual([])
     expect(outer.bounds.toString()).toBe(bounds)
     expect(outer.definition.item).toBeInstanceOf(Path)
     expect(pattern.item.firstChild).toBeInstanceOf(Path)

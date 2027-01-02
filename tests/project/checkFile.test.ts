@@ -64,25 +64,34 @@ describe('checkFile()', () => {
       [],
       { version: 2, layers: [] },
       { version: 2, layers: [[123, []]] },
-      { version: 2, layers: [[{ 0: 'Layer' }, []]] }
+      { version: 2, layers: [[{ 0: 'Layer' }, []]] },
+      { version: 3, layers: [[['Path', {}], []]] },
+      { version: 4, layers: [[['Layer', {}], []]] }
     ]) {
       expect(() => check(file)).toThrow(message)
     }
-    expect(() => check({ ...parse(), version: 4 })).toThrow('newer version')
+    expect(() => check({ ...parse(), version: 5 })).toThrow('newer version')
   })
 
   it('takes only items', () => {
     const { tool } = scope
     for (const type of ['Tool', 'Project', 'Layer', 'Unknown']) {
       const file = parse()
-      file.layers[0][1].push([[type, {}], []])
+      file.layers[0][1].push([{ [`$${type}`]: {} }, []])
       expect(() => check(file)).toThrow("It isn't a Scriptographer project.")
     }
     // Paper.js makes instances of what is anywhere in the file:
     for (const type of ['Tool', 'Project', 'PaperScope']) {
       const file = parse()
-      file.layers[0][0][1].data = { deep: [[type]] }
+      file.layers[0][0].$Layer.data = { deep: [{ [`$${type}`]: [] }] }
       expect(() => check(file)).toThrow("It isn't a Scriptographer project.")
+      const old = [['Layer', { data: { deep: [[type]] } }], []]
+      expect(() => check({ version: 3, layers: [old] })).toThrow(
+        "It isn't a Scriptographer project."
+      )
+      // Data that only looks like it stays data:
+      file.layers[0][0].$Layer.data = { [`$$${type}`]: `{"$${type}":[]}` }
+      check(file)
     }
     expect(scope.tool).toBe(tool)
   })

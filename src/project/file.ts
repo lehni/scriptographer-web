@@ -1,15 +1,25 @@
 import { Layer } from 'paper/hosted'
 import type { Item } from 'paper/hosted'
 import { Artboards } from './artboards.ts'
-import type { Entry } from './library.ts'
+import type { Artboard } from './artboards.ts'
+import { convertFile } from './convertFile.ts'
+import type { DefinitionJson, Entry } from './library.ts'
 import type { Project } from './Project.ts'
 
 // An item's own content and its children, down the tree:
-export type Node = [content: unknown[], children: Node[]]
+export type Node = [content: object, children: Node[]]
+
+export type File = {
+  version?: number
+  artboards?: Artboard[]
+  definitions?: [key: string, content: DefinitionJson][]
+  layers: Node[]
+}
+
+export const fileVersion = 4
 
 // Writes the project's committed state as a file, from the content that the
-// project keeps of each item and definition: `{ "version": 3, "artboards":
-// Artboard[], "definitions": [key, content][], "layers": Node[] }`.
+// project keeps of each item and definition.
 export function serializeProject(project: Project): Uint8Array {
   const serialize = (item: Item): string =>
     `[${project.getContent(item)},[${getChildren(item)}]]`
@@ -20,7 +30,9 @@ export function serializeProject(project: Project): Uint8Array {
   const definitions = serializeEntries(project.getDefinitions())
   const layers = getChildren(project)
   return new TextEncoder().encode(
-    `{"version":3,"artboards":${artboards},${definitions},"layers":[${layers}]}`
+    `{"version":${fileVersion},"artboards":${artboards},${
+      definitions
+    },"layers":[${layers}]}`
   )
 }
 
@@ -32,18 +44,14 @@ export function serializeEntries(entries: readonly Entry[]) {
 }
 
 // Loads a file into the project as its committed state, in place of what it
-// holds. Also reads the files of before, which held the items as records.
+// holds. Also reads the files of before.
 export function loadProject(project: Project, bytes: Uint8Array) {
-  const file = JSON.parse(new TextDecoder().decode(bytes))
-  // The records hold other texts than the items export:
-  const isRecords = !!file.nodes
-  const layers: Node[] = isRecords ? getRecordNodes(file) : file.layers
+  const file = parseFile(new TextDecoder().decode(bytes))
+  const { version, layers } = file
   const contents = new Map<Item, string>()
   const load = (children: Node[], parent: Item) =>
     loadNodes(project, children, parent, (item, content) => {
-      // Gradients, in a dictionary before the item, import as new ones, which
-      // export with other ids:
-      if (!isRecords && !Array.isArray(content[0])) {
+      if (version === fileVersion) {
         contents.set(item, JSON.stringify(content))
       }
     })
@@ -75,12 +83,14 @@ export function loadProject(project: Project, bytes: Uint8Array) {
   }
 }
 
+// Returns the file with the JSON that Paper.js imports, also of one of before.
+export function parseFile(json: string): File {
+  const file = JSON.parse(json)
+  return file.version === fileVersion ? file : convertFile(file)
+}
+
 // The definitions of a file. Files of before have none:
-export function getEntries({
-  definitions = []
-}: {
-  definitions?: [key: string, content: unknown][]
-}): Entry[] {
+export function getEntries({ definitions = [] }: File): Entry[] {
   return definitions.map(([key, content]) => ({
     key,
     content: JSON.stringify(content)
@@ -93,7 +103,7 @@ export function loadNodes(
   project: Project,
   nodes: Node[],
   parent: Item,
-  onLoad?: (item: Item, content: unknown[]) => void
+  onLoad?: (item: Item, content: object) => void
 ): Item[] {
   return nodes.map(([content, children]) => {
     const item = parent.addChild(project.importJson(content) as Item)!
@@ -101,18 +111,4 @@ export function loadNodes(
     loadNodes(project, children, item, onLoad)
     return item
   })
-}
-
-type RecordsFile = {
-  nodes: { key: number; content: string; children: number[] }[]
-  layers: number[]
-}
-
-function getRecordNodes({ nodes, layers }: RecordsFile): Node[] {
-  const records = new Map(nodes.map(node => [node.key, node]))
-  const getNode = (key: number): Node => {
-    const { content, children } = records.get(key)!
-    return [JSON.parse(content), children.map(getNode)]
-  }
-  return layers.map(getNode)
 }

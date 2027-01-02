@@ -259,8 +259,7 @@ export class Project extends PaperProject {
       }
       for (const [item, contents] of step.contents) {
         this.importContent(item, contents[side])
-        // Gradients import as new ones, which export with other ids:
-        this.#contents.set(item, this.exportContent(item))
+        this.#contents.set(item, contents[side])
       }
       // As with the definitions:
       if (step.artboards) {

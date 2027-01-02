@@ -27,6 +27,13 @@ const kinds = {
 
 export type DefinitionType = keyof typeof kinds
 
+// The JSON that an entry holds: the definition itself comes after those that it
+// uses without a key, as gradients.
+export type DefinitionJson = { $definitions: object[]; $root: { $: number } }
+
+type Props = { name?: string }
+type Value = Props | [item: object, props?: Props]
+
 // The symbols, swatches and patterns of a project, in the order of their
 // panels, which its items refer to by their keys. As with the artboards, the
 // list never changes in place: each change makes a new one, which steps of
@@ -141,11 +148,11 @@ export class Library {
   // Paper.js can't rename the definitions of its host itself.
   rename(key: string, name: string) {
     const json = JSON.parse(this.getContent(key)!)
-    // After the dictionary, if there is one:
-    const content = Array.isArray(json[0]) ? json[1] : json
-    const index = getType(key) === 'SwatchDefinition' ? 1 : 2
-    if ((content[index]?.name ?? '') !== name) {
-      content[index] = { ...content[index], name: name || undefined }
+    const [value] = Object.values(getDefinition(json)) as Value[]
+    // Symbols and patterns have their item before their properties:
+    const props = Array.isArray(value) ? (value[1] ??= {}) : value
+    if ((props.name ?? '') !== name) {
+      props.name = name || undefined
       const entry = { key, content: JSON.stringify(json) }
       this.list = this.list.map(it => (it.key === key ? entry : it))
     }
@@ -219,29 +226,28 @@ export function getType(key: string) {
   )
 }
 
-// Returns the keys of the definitions that JSON refers to, as `["@key"]`. The
-// quotes in texts are escaped, so they never match.
+// Returns the keys of the definitions that JSON refers to, as `{"$":"key"}`.
+// The quotes in texts are escaped, so they never match.
 export function getReferences(content: string) {
-  return [...content.matchAll(/\["@([^"\\]+)"\]/g)].map(([, key]) => key)
+  return [...content.matchAll(/\{"\$":"([^"\\]+)"\}/g)].map(([, key]) => key)
+}
+
+// Returns the definition itself:
+export function getDefinition({ $definitions, $root }: DefinitionJson) {
+  return $definitions[$root.$]
 }
 
 // The JSON of the whole definition. Those with a key export as a reference to
 // it, but not their copies.
 function getContent(definition: Definition) {
   const copy = definition.clone()
-  const [[, definitions], [, id]] = exportJson(copy, {
-    asString: false
-  }) as [[string, Record<string, unknown>], [string, string]]
+  const content = exportJson(copy)
   if ('item' in copy) {
     // The symbols that it places keep a list of where they are placed, which
     // would hold the copy forever:
     copy.item = new Group({ insert: false })
   }
-  const { [id]: content, ...others } = definitions
-  // The gradients that it uses stay in a dictionary of its own:
-  return JSON.stringify(
-    Object.keys(others).length ? [['dictionary', others], content] : content
-  )
+  return content
 }
 
 function createId() {

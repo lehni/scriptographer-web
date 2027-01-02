@@ -3,7 +3,13 @@ import type { Item } from 'paper/hosted'
 import { scope } from '../scope.ts'
 import { checkFile } from './checkFile.ts'
 import { getSelection } from './edit.ts'
-import { getEntries, loadNodes, serializeEntries } from './file.ts'
+import {
+  fileVersion,
+  getEntries,
+  loadNodes,
+  parseFile,
+  serializeEntries
+} from './file.ts'
 import type { Project } from './Project.ts'
 
 // How the clipboard holds items between projects, next to the SVG for other
@@ -19,7 +25,9 @@ export function copyItems(project: Project) {
   }
   const nodes = getSelection(project).map(serialize).join(',')
   const definitions = serializeEntries(project.library.getUsed(nodes))
-  return `{"version":3,${definitions},"layers":[[["Layer",{}],[${nodes}]]]}`
+  return `{"version":${fileVersion},${definitions},"layers":[[{"$Layer":{}},[${
+    nodes
+  }]]]}`
 }
 
 // Adds the items to the active layer, selected, and the definitions that the
@@ -28,7 +36,7 @@ export function copyItems(project: Project) {
 export function pasteItems(project: Project, json: string) {
   checkFile(new TextEncoder().encode(json))
   scope.activate()
-  const file = JSON.parse(json)
+  const file = parseFile(json)
   project.library.add(getEntries(file))
   project.deselectAll()
   const [[, nodes]] = file.layers

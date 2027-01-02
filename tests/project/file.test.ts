@@ -1,6 +1,8 @@
+import { readFileSync } from 'node:fs'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { CompoundPath, Group, Layer, PaperScope, Path } from 'paper/hosted'
-import type { Color } from 'paper/hosted'
+import type { Color, Item, PointText, SymbolItem } from 'paper/hosted'
+import { checkFile } from '../../src/project/checkFile.ts'
 import { getSelectionColor } from '../../src/project/edit.ts'
 import { loadProject, serializeProject } from '../../src/project/file.ts'
 import { Project } from '../../src/project/Project.ts'
@@ -19,11 +21,6 @@ describe('file', () => {
     const loaded = createProject()
     loadProject(loaded, bytes)
     return loaded
-  }
-
-  // Definitions export under the ids of their objects, which differ:
-  function withoutIds(json: string) {
-    return json.replace(/"#\d+"/g, '"#"')
   }
 
   function createGradientPath() {
@@ -64,9 +61,7 @@ describe('file', () => {
     expect(loaded.layers[0].children!.map(item => item.className)).toEqual([
       'Group', 'CompoundPath', 'Path'
     ])
-    expect(withoutIds(loaded.exportJson())).toBe(
-      withoutIds(project.exportJson())
-    )
+    expect(loaded.exportJson()).toBe(project.exportJson())
   })
 
   it('keeps empty layers, and what the layers after them hold', () => {
@@ -163,11 +158,50 @@ describe('file', () => {
   it('saves the same file again after loading', () => {
     new Group([createGradientPath(), Path.line([20, 0], [30, 10])])
     project.commit('Draw')
-    const decode = (bytes: Uint8Array) =>
-      withoutIds(new TextDecoder().decode(bytes))
-    expect(decode(serializeProject(reload()))).toBe(
-      decode(serializeProject(project))
-    )
+    expect(serializeProject(reload())).toEqual(serializeProject(project))
+  })
+
+  it('loads a file of before, and saves it as one of now', () => {
+    // With all kinds of definitions, written with Paper.js 1.0.0-rc.10:
+    const bytes = readFileSync('tests/project/files/version-3.json')
+    checkFile(bytes)
+    project = createProject()
+    loadProject(project, bytes)
+    const { symbols, swatches, patterns } = project.definitions
+    const getNames = (definitions: readonly { name: string | null }[]) =>
+      definitions.map(({ name }) => name)
+    expect(getNames(symbols)).toEqual(['Sun', 'Tree'])
+    expect(getNames(swatches)).toEqual(['Ink', 'Sun'])
+    const [tree, dotted, shining, art, line, text] = project.activeLayer
+      .children as Path[]
+    expect((tree as Item as SymbolItem).definition).toBe(symbols[1])
+    expect(tree.bounds.width).toBe(52)
+    const [sun, leaf] = symbols[1].item.children!
+    expect((sun as SymbolItem).definition).toBe(symbols[0])
+    expect(leaf.fillColor!.swatch).toBe(swatches[0])
+    expect(leaf.fillColor!.tint).toBe(0.5)
+    expect(dotted.fillColor!.pattern).toBe(patterns[0])
+    expect(patterns[0].size!.width).toBe(30)
+    expect(shining.fillColor!.swatch).toBe(swatches[1])
+    expect(art.fillColor!.gradient!.stops.length).toBe(2)
+    expect(art.data).toEqual({
+      list: ['#ff0000'],
+      note: '["@symbol/1"]',
+      $price: 5
+    })
+    expect(line.dashArray).toEqual([6, 3])
+    expect((text as Item as PointText).content).toBe('Say "hi"')
+    // Nothing of it changed, and changes don't take more with them:
+    expect(project.commit('Nothing')).toBe(false)
+    const file = serializeProject(project)
+    for (const item of [tree, dotted, shining, art, line, text]) {
+      item.position.x += 10
+    }
+    expect(project.commit('Move')).toBe(true)
+    expect(project.library.list.length).toBe(5)
+    project.undo()
+    expect(serializeProject(project)).toEqual(file)
+    expect(serializeProject(reload())).toEqual(file)
   })
 
   it('loads a file of records', () => {

@@ -1,6 +1,7 @@
 import { checkBounds } from './artboards.ts'
-import { loadProject } from './file.ts'
-import { getReferences, getType } from './library.ts'
+import { fileVersion, loadProject, parseFile } from './file.ts'
+import type { File } from './file.ts'
+import { getDefinition, getReferences, getType } from './library.ts'
 import { withScratchProject } from './scratch.ts'
 
 const itemTypes = [
@@ -17,23 +18,17 @@ const itemTypes = [
 
 // What Paper.js would also make of a file, wherever it is in it, and which
 // would take over the app:
-const appTypes = [
-  'PaperScope', 'Project', 'View', 'CanvasView', 'Tool', 'Tween'
-]
+const appTypePattern = /"\$(PaperScope|Project|View|CanvasView|Tool|Tween)":/
 
 // Throws an error for a file that isn't one of a project or can't be loaded,
 // as files from elsewhere may be, by loading it into a project that nobody
 // sees.
 export function checkFile(bytes: Uint8Array) {
-  const { version, layers, definitions = [] } = parse(bytes)
-  if (version > 3) {
-    throw new Error('It comes from a newer version of Scriptographer.')
-  }
+  const { layers, definitions = [] } = parse(bytes)
   if (
-    !(version === 2 || version === 3) ||
-    !Array.isArray(layers) ||
     !layers.length ||
-    !layers.every(node => isNode(node, ['Layer']))
+    !layers.every(node => isNode(node, ['Layer'])) ||
+    appTypePattern.test(JSON.stringify([layers, definitions]))
   ) {
     throw new Error("It isn't a Scriptographer project.")
   }
@@ -66,24 +61,18 @@ export function checkFile(bytes: Uint8Array) {
   }
 }
 
-type File = {
-  version?: unknown
-  layers?: unknown[]
-  definitions?: unknown
-}
-
 // Each definition has a key of its own that tells its type, and refers only to
 // others that are there and that don't refer back to it, which would never
 // end to load.
-function checkDefinitions(definitions: unknown) {
+function checkDefinitions(definitions: NonNullable<File['definitions']>) {
   const references = new Map<unknown, string[]>()
-  for (const [key, content] of definitions as [unknown, unknown][]) {
-    const [type, item] = getItem(content)
+  for (const [key, content] of definitions) {
+    const [type, value] = getTyped(getDefinition(content))
     if (
       typeof key !== 'string' ||
       references.has(key) ||
       type !== getType(key) ||
-      type !== 'SwatchDefinition' && !isItem(item)
+      type !== 'SwatchDefinition' && !isItem((value as unknown[])[0])
     ) {
       throw new Error(`Invalid definition: '${key}'.`)
     }
@@ -106,18 +95,25 @@ function checkDefinitions(definitions: unknown) {
   }
 }
 
-function parse(bytes: Uint8Array): File & { version: number } {
+function parse(bytes: Uint8Array): File {
+  const json = new TextDecoder().decode(bytes)
+  const { version, layers } = attempt(() => Object(JSON.parse(json)))
+  if (version > fileVersion) {
+    throw new Error('It comes from a newer version of Scriptographer.')
+  }
+  return attempt(() => {
+    if (!(version >= 2) || !Array.isArray(layers)) {
+      throw new Error(`Invalid version: '${version}'.`)
+    }
+    return parseFile(json)
+  })
+}
+
+function attempt<T>(read: () => T): T {
   try {
-    return Object(
-      JSON.parse(new TextDecoder().decode(bytes), (key, value) => {
-        if (Array.isArray(value) && appTypes.includes(value[0])) {
-          throw new Error(`Invalid type: '${value[0]}'.`)
-        }
-        return value
-      })
-    )
-  } catch {
-    throw new Error("It isn't a Scriptographer project.")
+    return read()
+  } catch (error) {
+    throw new Error("It isn't a Scriptographer project.", { cause: error })
   }
 }
 
@@ -125,9 +121,9 @@ function parse(bytes: Uint8Array): File & { version: number } {
 // given types, down the tree.
 function isNode(node: unknown, types: string[]): boolean {
   const [content, children] = Array.isArray(node) ? node : []
-  const item = getItem(content)
+  const [type] = getTyped(content?.$root ?? content)
   return (
-    types.includes(item[0] as string) &&
+    types.includes(type) &&
     Array.isArray(children) &&
     children.every(child => isNode(child, itemTypes))
   )
@@ -136,7 +132,7 @@ function isNode(node: unknown, types: string[]): boolean {
 // Whether the JSON is one of an item with all that it holds, as definitions
 // have it.
 function isItem(json: unknown): boolean {
-  const [type, props] = Array.isArray(json) ? json : []
+  const [type, props] = getTyped(json)
   const { children = [] } = Object(props)
   return (
     itemTypes.includes(type) &&
@@ -145,9 +141,8 @@ function isItem(json: unknown): boolean {
   )
 }
 
-// What comes after the dictionary that holds the definitions of the JSON, if it
-// has one.
-function getItem(json: unknown): unknown[] {
-  const item = Array.isArray(json) && Array.isArray(json[0]) ? json[1] : json
-  return Array.isArray(item) ? item : []
+// The type of an object in Paper.js's JSON, `{ "$Type": value }`, and its value.
+function getTyped(json: unknown): [type: string, value?: unknown] {
+  const [[key, value] = [''], ...others] = Object.entries(Object(json))
+  return key.startsWith('$') && !others.length ? [key.slice(1), value] : ['']
 }

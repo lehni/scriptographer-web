@@ -7,7 +7,7 @@ const directory = process.env.PAPER_JS
 
 export function getPaperAlias() {
   return directory
-    ? ['hosted', 'node', 'paperscript']
+    ? ['hosted', 'legacy', 'node', 'paperscript']
         .map(name => ({
           find: new RegExp(`^paper/${name}$`),
           replacement: path.resolve(directory, `src/${name}/index.ts`)
